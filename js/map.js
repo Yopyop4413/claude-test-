@@ -7,7 +7,7 @@ class OrbitMap {
   constructor(cv) { this.cv = cv; this.g = cv.getContext('2d'); this.focus = 1; this.z = 0; this.px = 0; this.py = 0; this.pts = []; this.at = -1; this.stars = Array.from({ length: 160 }, () => [Math.random(), Math.random(), Math.random()]); }
   resize(w, h) { this.w = w; this.h = h; const d = Math.min(devicePixelRatio || 1, 2); this.cv.width = w * d; this.cv.height = h * d; this.g.setTransform(d, 0, 0, d, 0, 0); }
   fit(f) { this.focus = f.body; const o = f.orb, b = f.b, r = isFinite(o.ap) && o.ap < b.soi ? Math.max(o.ap, b.R * 1.4) : Math.min(b.soi, Math.max(f.r * 1.6, b.R * 3)); this.z = Math.min(this.w, this.h) * 0.27 / r; this.px = 0; this.py = -this.h * 0.08; }
-  zoom(k, x = this.w / 2, y = this.h / 2) { const z = clamp(this.z * k, 1e-8, 0.02), q = z / this.z; this.px = (x - this.w / 2) - ((x - this.w / 2) - this.px) * q; this.py = (y - this.h / 2) - ((y - this.h / 2) - this.py) * q; this.z = z; }
+  zoom(k, x = this.w / 2, y = this.h / 2) { const z = clamp(this.z * k, 5e-10, 0.02), q = z / this.z; this.px = (x - this.w / 2) - ((x - this.w / 2) - this.px) * q; this.py = (y - this.h / 2) - ((y - this.h / 2) - this.py) * q; this.z = z; }
   look(i) { this.focus = i; this.px = this.py = 0; const b = BODIES[i], far = b.kids.length ? Math.max(...b.kids.map(k => k.a)) * 1.15 : b.R * 5; this.z = Math.min(this.w, this.h) * 0.45 / far; }
   xy(x, y) { return [this.w / 2 + this.px + (x - this.ox) * this.z, this.h / 2 + this.py - (y - this.oy) * this.z]; }
   // Each path is drawn around where its world will be when you get there.
@@ -41,7 +41,7 @@ class OrbitMap {
       if (b.parent >= 0) { const q = absPos(BODIES[b.parent], t), [cx, cy] = this.xy(q.x, q.y), R = b.a * this.z; if (R > 14 && R < 2e5) { g.strokeStyle = b.col; g.globalAlpha = 0.4; g.lineWidth = 1.2; g.beginPath(); if (R < 4000) g.arc(cx, cy, R, 0, TAU); else { const a = Math.atan2(y - cy, x - cx), s = Math.min(3, 3000 / R); g.arc(cx, cy, R, a - s, a + s); } g.stroke(); g.globalAlpha = 1; } else if (R <= 14) continue;
         const S = b.soi * this.z; if (S > 10 && S < 4000 && b.i !== 1) { g.globalAlpha = 0.09; g.fillStyle = b.col; g.beginPath(); g.arc(x, y, S, 0, TAU); g.fill(); g.globalAlpha = 1; } }
       if (x + r < -50 || x - r > w + 50 || y + r < -50 || y - r > h + 50) continue;
-      if (b.atm && r > 8) { g.strokeStyle = `rgb(${b.sky.map(v => v * 255)})`; g.globalAlpha = 0.35; g.lineWidth = b.atm * this.z; g.beginPath(); g.arc(x, y, r + g.lineWidth / 2, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+      if (b.atm && r > 8) { g.strokeStyle = `rgb(${b.sky.map(v => v * 255)})`; g.globalAlpha = 0.35; g.lineWidth = (b.haze || b.atm) * this.z; g.beginPath(); g.arc(x, y, r + g.lineWidth / 2, 0, TAU); g.stroke(); g.globalAlpha = 1; }
       g.fillStyle = b.col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
       if (b.i && r > 6) { const a = Math.atan2(sun[1] - y, sun[0] - x); g.fillStyle = 'rgba(16,19,42,.5)'; g.beginPath(); g.arc(x, y, r, a + Math.PI / 2, a - Math.PI / 2); g.fill(); }
       r > 60 ? this.tag(b.name, x, y + 5, '#fff') : this.tag(b.name, x, y + r + 17, b.col);

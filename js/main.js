@@ -9,21 +9,24 @@ const dur = s => { if (!isFinite(s)) return '–'; s = Math.max(0, Math.round(s)
 window.UI = { km, dur };
 
 const view = new View($('view')), map = new OrbitMap($('map'));
-let design = store.get('design', null), flight, yard = true, showMap = false, sel = -1, past = [], future = [], got = store.get('got', []), muted = store.get('muted', false), plan = {}, planAge = 9, paused = false;
+let design = store.get('design2', null), flight, yard = true, showMap = false, sel = -1, past = [], future = [], got = store.get('got', []).filter(id => GOALS.some(g => g.id === id)), muted = store.get('muted', false), plan = {}, planAge = 9, paused = false;
+{ // rockets from the first, smaller-scale version keep a slot of their own
+  const old = store.get('design', null), mine = store.get('mine', {}); if (!design && Array.isArray(old) && old.length && !store.get('moved', false)) { mine[Object.keys(mine).length + 1] = old; store.set('mine', mine); store.set('moved', true); }
+}
 if (!Array.isArray(design) || !design.every(p => PARTS[p.id])) design = copy(PRESETS.Postcard);
 
 // ---------- Stamps ----------
 const ART = {
-  hop: ['#55bcc9', '<path d="M0 78 Q50 66 100 80V100H0z" fill="#d97f6b"/><path d="M50 22c9 9 10 24 8 38H42c-2-14-1-29 8-38z" fill="#fff"/><path d="M42 60l-8 9h8zM58 60l8 9h-8z" fill="#2a56c6"/><path d="M44 62h12l-6 18z" fill="#ffd479"/>'],
-  edge: ['#1d2440', '<path d="M-10 110 Q50 40 110 110z" fill="#e39a78"/><path d="M-10 98 Q50 28 110 98" fill="none" stroke="#55bcc9" stroke-width="7"/><path d="M62 16l9 5-14 26-10-6z" fill="#fff"/>'],
-  home: ['#f3b7a2', '<path d="M22 44a28 26 0 0156 0z" fill="#d3273e"/><path d="M40 44a10 26 0 0120 0z" fill="#fff"/><path d="M22 44l24 26M78 44L54 70M50 44v24" stroke="#1d2440" stroke-width="1.5"/><path d="M43 68h14l5 15H38z" fill="#fff"/><path d="M0 88h100v12H0z" fill="#1fa3ad"/>'],
-  orbit: ['#2a56c6', '<circle cx="50" cy="50" r="21" fill="#e39a78"/><path d="M33 38q14 6 34 1M30 56q18 7 40 0" stroke="#1fa3ad" stroke-width="5" fill="none"/><ellipse cx="50" cy="50" rx="40" ry="15" fill="none" stroke="#fff" stroke-width="2.5" transform="rotate(-25 50 50)"/><circle cx="86" cy="33" r="5" fill="#d3273e" stroke="#fff" stroke-width="2"/>'],
-  pipfly: ['#4b4677', '<circle cx="58" cy="54" r="27" fill="#d9d4ee"/><circle cx="50" cy="46" r="6" fill="#a9a3cf"/><circle cx="68" cy="60" r="8" fill="#a9a3cf"/><path d="M8 88Q18 22 90 10" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 4"/>'],
-  pipland: ['#1d2440', '<path d="M0 70Q50 58 100 72V100H0z" fill="#d9d4ee"/><path d="M36 38h28v26H36z" fill="#cf9f66"/><path d="M47 38h6v26h-6zM36 48h28v5H36z" fill="#d3273e"/><circle cx="82" cy="22" r="8" fill="#e39a78"/>'],
-  pipback: ['#d9d4ee', '<path d="M18 30h64v42H18z" fill="#fff"/><path d="M18 30l32 25 32-25" fill="none" stroke="#1d2440" stroke-width="2.5"/><circle cx="68" cy="62" r="13" fill="none" stroke="#d3273e" stroke-width="3"/><path d="M62 62l5 5 8-10" fill="none" stroke="#d3273e" stroke-width="3"/>'],
-  oonaland: ['#2f7f7c', '<path d="M0 74L24 50l18 20 20-32 38 36v26H0z" fill="#d5f0e4"/><path d="M62 38l9 9-6 5-9-4z" fill="#fff"/><path d="M36 66h18v16H36z" fill="#cf9f66"/><path d="M43 66h4v16h-4z" fill="#d3273e"/>'],
-  saffly: ['#d3273e', '<circle cx="50" cy="52" r="26" fill="#f2c65a"/><path d="M25 46q24 9 50-1M27 62q22 7 46 0" stroke="#e08a2c" stroke-width="5" fill="none"/><path d="M6 24h26M12 32h26" stroke="#fff" stroke-width="3"/>'],
-  safland: ['#f2c65a', '<circle cx="74" cy="26" r="11" fill="#fff"/><path d="M0 72q28-22 54-4t46-8v40H0z" fill="#c9702c"/><path d="M34 44h26v24H34z" fill="#cf9f66"/><path d="M44 44h6v24h-6z" fill="#d3273e"/><path d="M70 66V42l14 5-14 6" fill="#2a56c6" stroke="#1d2440" stroke-width="1.5"/>']
+  hop: ['#6fa8dc', '<path d="M0 80h100v20H0z" fill="#4c6a38"/><path d="M62 84h38v16H62z" fill="#1d5f7d"/><path d="M50 14c8 9 9 26 8 44H42c-1-18 0-35 8-44z" fill="#fff"/><path d="M42 40h16v7H42z" fill="#d3273e"/><path d="M43 60h14l-7 24z" fill="#ffb347"/>'],
+  edge: ['#0b1024', '<path d="M-10 112Q50 52 110 112z" fill="#1d5f7d"/><path d="M-10 104Q50 44 110 104" fill="none" stroke="#6fa8dc" stroke-width="5"/><path d="M62 16l9 5-14 26-10-6z" fill="#fff"/><circle cx="20" cy="22" r="1.6" fill="#fff"/><circle cx="84" cy="44" r="1.4" fill="#fff"/><circle cx="34" cy="40" r="1.2" fill="#fff"/>'],
+  home: ['#a9d0ee', '<path d="M18 42a32 28 0 0164 0z" fill="#d3273e"/><path d="M40 42a10 28 0 0120 0z" fill="#fff"/><path d="M18 42l28 28M82 42L54 70M50 42v26" stroke="#1d2440" stroke-width="1.5"/><path d="M44 68h12l7 16H37z" fill="#fff"/><path d="M0 86h100v14H0z" fill="#1d5f7d"/>'],
+  orbit: ['#1d2440', '<circle cx="50" cy="50" r="23" fill="#1d5f7d"/><path d="M36 40q8-8 16-3t-3 14-12 2zM56 58q9-4 11 3t-8 7z" fill="#5d8a45"/><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#fff" stroke-width="2.5" transform="rotate(-25 50 50)"/><circle cx="87" cy="33" r="5" fill="#d3273e" stroke="#fff" stroke-width="2"/>'],
+  pipfly: ['#2a3358', '<circle cx="58" cy="54" r="27" fill="#d6d3cd"/><circle cx="50" cy="46" r="7" fill="#a09d98"/><circle cx="68" cy="62" r="9" fill="#a09d98"/><circle cx="62" cy="38" r="3" fill="#a09d98"/><path d="M8 88Q18 22 90 10" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 4"/>'],
+  moonorb: ['#d3273e', '<circle cx="50" cy="50" r="22" fill="#d6d3cd"/><path d="M50 28a22 22 0 010 44z" fill="#8b8883"/><circle cx="50" cy="50" r="37" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="24" cy="24" r="6" fill="#fff"/>'],
+  pipland: ['#0b1024', '<path d="M0 72Q50 62 100 74V100H0z" fill="#bdbab4"/><path d="M36 38h28v24H36z" fill="#cf9f66"/><path d="M47 38h6v24h-6zM36 47h28v5H36z" fill="#d3273e"/><path d="M38 62l-9 12M62 62l9 12" stroke="#fff" stroke-width="3"/><circle cx="80" cy="22" r="10" fill="#1d5f7d"/><path d="M75 18q5-5 9 0t-4 5z" fill="#fff"/>'],
+  pipback: ['#d6d3cd', '<path d="M18 30h64v42H18z" fill="#fff"/><path d="M18 30l32 25 32-25" fill="none" stroke="#1d2440" stroke-width="2.5"/><circle cx="68" cy="62" r="13" fill="none" stroke="#d3273e" stroke-width="3"/><path d="M62 62l5 5 8-10" fill="none" stroke="#d3273e" stroke-width="3"/>'],
+  saffly: ['#2a56c6', '<circle cx="54" cy="52" r="26" fill="#c4704a"/><path d="M34 44q20 8 38 0M31 60q22 8 44 0" stroke="#8f4c2f" stroke-width="4" fill="none"/><path d="M42 29q12-6 24 0z" fill="#fff"/><path d="M6 24h24M10 32h22" stroke="#fff" stroke-width="3"/>'],
+  safland: ['#dba67c', '<circle cx="76" cy="24" r="7" fill="#fff"/><path d="M0 72q28-20 54-4t46-8v40H0z" fill="#8f4c2f"/><path d="M34 42h26v22H34z" fill="#cf9f66"/><path d="M44 42h6v22h-6z" fill="#d3273e"/><path d="M36 64l-7 9M58 64l7 9" stroke="#1d2440" stroke-width="3"/>']
 };
 const stamp = id => { let d = ''; for (let i = 0; i < 9; i++) d += `<circle cx="${7 + i * 13.25}" cy="0" r="3.6"/><circle cx="${7 + i * 13.25}" cy="120" r="3.6"/><circle cx="0" cy="${7 + i * 13.25}" r="3.6"/><circle cx="120" cy="${7 + i * 13.25}" r="3.6"/>`; return `<svg viewBox="0 0 120 120" aria-hidden="true"><mask id="m-${id}"><path d="M0 0h120v120H0z" fill="#fff"/><g fill="#000">${d}</g></mask><path d="M0 0h120v120H0z" fill="#f1efe8" mask="url(#m-${id})"/><svg x="10" y="10" width="100" height="100" viewBox="0 0 100 100"><path d="M0 0h100v100H0z" fill="${ART[id][0]}"/>${ART[id][1]}</svg></svg>`; };
 
@@ -33,6 +36,8 @@ const snd = { on() { if (this.c || muted) return; try { const c = this.c = new (
   thud(v = 0.5, f = 300, len = 0.4) { if (!this.c || muted) return; const c = this.c, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.buf; q.type = 'lowpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(q).connect(g).connect(c.destination); s.start(t, Math.random()); s.stop(t + len); },
   ding() { if (!this.c || muted) return; [660, 880, 1320].forEach((f, i) => { const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.11; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.55); }); } };
 
+// Launch control: the Mac's own speech voice, if the page is allowed to use it
+const voice = { say(t, cut) { if (muted) return; try { const s = window.speechSynthesis; if (!s) return; if (cut) s.cancel(); const u = new SpeechSynthesisUtterance(t), v = s.getVoices().filter(q => /^en/i.test(q.lang)); u.voice = v.find(q => /Samantha|Alex|Daniel/.test(q.name)) || v[0] || null; u.rate = 1.08; u.pitch = 0.9; s.speak(u); } catch {} } };
 function toast(html, cls = '', ms = 3200) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), ms); }
 function ask(html, acts) { const d = $('dlg'); d.innerHTML = html + `<div class="acts">${acts.map((a, i) => `<button data-i="${i}" class="${i ? '' : 'main'}">${a[0]}</button>`).join('')}</div>`; d.querySelectorAll('.acts button').forEach(b => b.onclick = () => { d.close(); acts[b.dataset.i][1]?.(); }); if (!d.open) d.showModal(); }
 $('dlg').addEventListener('close', () => { keys.clear(); $('view').focus(); });
@@ -44,7 +49,7 @@ function drawShelf() {                 // photograph each real 3D part once for 
   const groups = {}; Object.values(PARTS).forEach(p => (groups[KS[p.kind]] ||= []).push(p));
   $('shelf').innerHTML = Object.entries(groups).map(([k, a]) => `<h2>${k}</h2>` + a.map(p => {
     const g = p.kind === 'side' && p.id !== 'kettle' ? View.sideMesh(p.slot, 0) : View.partMesh(p.id), b = new THREE.Box3().setFromObject(g), m = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()).length(); g.position.sub(m); s.add(g); c.position.set(0.55, 0.35, 1).normalize().multiplyScalar(z * 1.75 + 0.6); c.lookAt(0, 0, 0); r.render(s, c); const u = r.domElement.toDataURL(); s.remove(g);
-    const t = p.F ? `${p.F} kN, ${(p.dry + (p.fuel || 0)).toFixed(1)} t` : p.fuel ? `${(p.dry + p.fuel).toFixed(1)} t full` : `${p.dry} t`;
+    const t = p.F ? `${p.F.toLocaleString('en-US')} kN, ${+(p.dry + (p.fuel || 0)).toFixed(1)} t` : p.fuel ? `${(+(p.dry + p.fuel).toFixed(1)).toLocaleString('en-US')} t full` : `${p.dry} t`;
     return `<button data-p="${p.id}" title="${p.d}"><img src="${u}" alt=""><span>${p.name}<small>${t}. ${p.d}</small></span></button>`; }).join('')).join('');
   r.dispose(); r.forceContextLoss();
 }
@@ -60,17 +65,17 @@ function addPart(id) {
   edit(() => { const i = p.kind === 'nose' ? 0 : sel >= 0 ? sel + 1 : design.length; design.splice(i, 0, { id }); sel = i; });
 }
 function rebuild() {
-  store.set('design', design); if (sel >= design.length) sel = design.length - 1;
-  flight = new Flight(design.length ? design : [{ id: 'probe' }]); view.items = design; view.setShip(flight); view.ship.visible = !!design.length; view.dist = clamp(view.H * 2.1 + 6, 12, 90); view.select(sel);
+  store.set('design2', design); if (sel >= design.length) sel = design.length - 1;
+  flight = new Flight(design.length ? design : [{ id: 'probe' }]); view.items = design; view.setShip(flight); view.ship.visible = !!design.length; view.dist = clamp(view.H * 1.75 + 8, 14, 420); view.select(sel);
   $('stack').innerHTML = design.map((d, i) => { const p = PARTS[d.id], s = Object.entries(d.side || {}).filter(q => q[1]).map(([k, n]) => `${n} ${k}`).join(', '); return `<li data-i="${i}" class="${i === sel ? 'on' : ''} ${d.id === 'ring' ? 'ring' : ''}"><span>${p.name} <small>${s}</small></span><button data-a="up" aria-label="Move up">↑</button><button data-a="dn" aria-label="Move down">↓</button><button data-a="rm" aria-label="Remove">✕</button></li>`; }).join('');
   $('stack').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   const t = sel >= 0 && PARTS[design[sel].id].kind === 'tank';
   $('sides').innerHTML = t ? [['fins', 'Fins'], ['legs', 'Legs'], ['kettles', 'Boosters']].map(([k, n]) => `<div class="step"><span>${n}</span><button data-s="${k}" data-d="-1" aria-label="Fewer ${n}">−</button><b>${design[sel].side?.[k] || 0}</b><button data-s="${k}" data-d="1" aria-label="More ${n}">+</button></div>`).join('') : '';
   const st = Sim.stats(design), pr = Sim.problems(design), live = st.stages.filter(s => s.dv > 0), mx = Math.max(1, ...live.map(s => s.dv));
-  $('sum').innerHTML = `<div class="t"><span class="big">${Math.round(st.dv).toLocaleString('en-US')} m/s</span><span>${st.mass.toFixed(1)} t</span></div>` + live.map((s, i) => `<div class="s" title="Speed this stage can add, and thrust compared with weight"><span>Stage ${i + 1}</span><i><b style="width:${s.dv / mx * 100}%"></b></i><span>${Math.round(s.dv)} · ${(i ? s.twr : s.sea).toFixed(1)}×</span></div>`).join('') + (pr.length ? pr.map(p => `<div class="warn">${p}</div>`).join('') : `<div>${reach(st.dv)}</div>`);
+  $('sum').innerHTML = `<div class="t"><span class="big">${Math.round(st.dv).toLocaleString('en-US')} m/s</span><span>${st.mass < 100 ? st.mass.toFixed(1) : Math.round(st.mass).toLocaleString('en-US')} t</span></div>` + live.map((s, i) => `<div class="s" title="Speed this stage can add, and thrust compared with weight"><span>Stage ${i + 1}</span><i><b style="width:${s.dv / mx * 100}%"></b></i><span>${Math.round(s.dv)} · ${(i ? s.twr : s.sea).toFixed(1)}×</span></div>`).join('') + (pr.length ? pr.map(p => `<div class="warn">${p}</div>`).join('') : `<div>${reach(st.dv)}</div>`);
   $('go').disabled = Sim.fatal(design); $('undo').disabled = !past.length;
 }
-const reach = v => 'Enough for ' + (v > 5400 ? 'Saffra, with care' : v > 4600 ? 'a Pip landing and back' : v > 3000 ? 'a trip past Pip' : v > 2300 ? 'orbit' : v > 700 ? 'a quick hop above the air' : 'a small hop') + '.';
+const reach = v => 'Enough for ' + (v > 18300 ? 'a Moon landing and back, or Mars' : v > 15500 ? 'a one-way Moon landing' : v > 12900 ? 'a trip past the Moon' : v > 9500 ? 'orbit' : v > 2300 ? 'a hop into space' : 'a small hop') + '.';
 $('shelf').onclick = e => { const b = e.target.closest('[data-p]'); if (b) addPart(b.dataset.p); };
 $('stack').onclick = e => { const li = e.target.closest('li'); if (!li) return; const i = +li.dataset.i, a = e.target.dataset.a; if (!a) { sel = sel === i ? -1 : i; return rebuild(); } if (a === 'rm') return edit(() => { design.splice(i, 1); sel = Math.min(i, design.length - 1); }); const j = i + (a === 'up' ? -1 : 1); if (j < 0 || j >= design.length) return; edit(() => { [design[i], design[j]] = [design[j], design[i]]; sel = j; }); };
 $('sides').onclick = e => { const { s, d } = e.target.dataset; if (s) edit(() => { const o = design[sel].side ||= {}; o[s] = clamp((o[s] || 0) + +d, 0, 6); if (o[s] === 1 && s !== 'fins') o[s] = +d > 0 ? 2 : 0; }); };
@@ -81,24 +86,24 @@ $('preset').onchange = e => { const v = e.target.value, mine = store.get('mine',
 // ---------- Screens ----------
 function mode(y) { yard = y; document.body.className = y ? 'yard' : 'fly'; if (y) setMap(false); keys.clear(); bar(); }
 function toYard() { view.clear(); mode(true); rebuild(); view.yaw = 0.5; view.pitch = 0.06; }
-function launch() { if (Sim.fatal(design)) return; view.select(-1); flight = new Flight(design); view.clear(); view.setShip(flight); mode(false); view.dist = clamp(view.H * 2.2 + 8, 16, 90); toast('Space to launch. G lets the autopilot fly you to orbit.', '', 6000); $('view').focus(); planAge = 9; hud(true); }
-function resume(s) { flight = new Flight(null, s); view.clear(); view.setShip(flight); mode(false); view.dist = 40; planAge = 9; map.z = 0; hud(true); }
+function launch() { if (Sim.fatal(design)) return; view.select(-1); flight = new Flight(design); view.clear(); view.setShip(flight); mode(false); view.dist = clamp(view.H * 2.25 + 10, 18, 420); toast('Space starts the countdown. G lets the autopilot fly to orbit.', '', 6000); $('view').focus(); planAge = 9; hud(true); }
+function resume(s) { flight = new Flight(null, s); view.clear(); view.setShip(flight); mode(false); view.dist = clamp(view.H * 2 + 10, 25, 420); planAge = 9; map.z = 0; hud(true); }
 function setMap(v) { showMap = v; $('map').hidden = !v; if (v) { map.fit(flight); planAge = 9; } map.hover = null; bar(); $('burn').hidden = !(v || flight.node); }
 function bar() {
   const b = yard ? [['album', 'Stamps'], ['help', 'Controls'], ['snd', muted ? 'Sound off' : 'Sound on'], ['full', 'Full screen']] : [['map', 'Map', showMap], ['album', 'Stamps'], ['help', 'Controls'], ['snd', muted ? 'Sound off' : 'Sound on'], ['full', 'Full screen'], ['yard', 'Back to yard']];
-  if (yard && store.get('flight', null)) b.unshift(['resume', 'Resume flight']); if (innerWidth < 760) b.splice(b.findIndex(q => q[0] === 'full'), 1); if (innerWidth < 600) b.splice(b.findIndex(q => q[0] === 'snd'), 1);
+  if (yard && store.get('flight2', null)) b.unshift(['resume', 'Resume flight']); if (innerWidth < 760) b.splice(b.findIndex(q => q[0] === 'full'), 1); if (innerWidth < 600) b.splice(b.findIndex(q => q[0] === 'snd'), 1);
   $('menu').innerHTML = b.map(([k, n, p]) => `<button data-m="${k}" ${p === undefined ? '' : `aria-pressed="${p}"`}>${n}</button>`).join('');
 }
 $('menu').onclick = e => { const m = e.target.dataset.m; e.target.blur(); if (m) act[m](); };
 const act = {
-  map: () => !yard && setMap(!showMap), resume: () => resume(store.get('flight', null)),
+  map: () => !yard && setMap(!showMap), resume: () => resume(store.get('flight2', null)),
   yard: () => { if (flight.launched && !flight.dead) saveFlight(); toYard(); },
-  snd: () => { muted = !muted; store.set('muted', muted); if (!muted) snd.on(); bar(); },
+  snd: () => { muted = !muted; store.set('muted', muted); if (!muted) snd.on(); else try { speechSynthesis.cancel(); } catch {} bar(); },
   full: () => { const d = document, e = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const p = (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e); p?.catch?.(() => toast('Full screen is blocked here.')); } },
   album: () => ask(`<h2>${got.length} of ${GOALS.length} stamps</h2><div id="album">${GOALS.map(g => `<div class="${got.includes(g.id) ? '' : 'no'}">${stamp(g.id)}<b>${g.name}</b>${g.d}</div>`).join('')}</div>`, [['Close']]),
-  help: () => ask(`<h2>Controls</h2><p>Go up, then tip over to the right and keep burning. Orbit is about going sideways fast enough to keep missing the ground.</p><div class="keys">${[['Launch, next stage', 'Space'], ['Steer', 'A D or ← →'], ['Throttle', 'W S or ↑ ↓'], ['Full, cut engine', 'Z, X'], ['Hold, forward, back, up, burn', '1 to 5'], ['Open canopy', 'P'], ['Orbit map', 'M'], ['Slower, faster time', ', and .'], ['Autopilot to orbit', 'G'], ['Autopilot landing', 'L'], ['Quicksave, load', 'K, J'], ['Pause', 'Esc'], ['Zoom', 'Pinch or scroll'], ['Turn camera', 'Drag or swipe sideways'], ['Undo, redo in the yard', '⌘Z, ⇧⌘Z'], ['Remove a part', 'Delete']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`, [['Got it']])
+  help: () => ask(`<h2>Controls</h2><p>Climb straight for ten seconds, then tip slowly to the right, over the sea. Keep the nose near the green marker while the air is thick or the rocket breaks. Orbit takes about 7.8 km/s sideways, and roughly eight minutes.</p><div class="keys">${[['Countdown, next stage', 'Space'], ['Steer', 'A D or ← →'], ['Throttle', 'W S or ↑ ↓'], ['Full, cut engine', 'Z, X'], ['Hold, forward, back, up, burn', '1 to 5'], ['Open canopy', 'P'], ['Orbit map', 'M'], ['Slower, faster time', ', and .'], ['Autopilot to orbit', 'G'], ['Autopilot landing', 'L'], ['Quicksave, load', 'K, J'], ['Pause', 'Esc'], ['Zoom', 'Pinch or scroll'], ['Turn camera', 'Drag or swipe sideways'], ['Undo, redo in the yard', '⌘Z, ⇧⌘Z'], ['Remove a part', 'Delete']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`, [['Got it']])
 };
-function saveFlight() { store.set('flight', flight.save()); }
+function saveFlight() { store.set('flight2', flight.save()); }
 function over() { ask(`<h2>Lost in the post</h2><p>${flight.dead}</p><p>Flew for ${dur(flight.met)} and got as high as ${km(flight.maxAlt)}.</p>`, [['Try again', launch], ...(quick ? [['Load quicksave', () => resume(quick)]] : []), ['Back to yard', toYard]]); }
 let quick = null;
 
@@ -109,7 +114,7 @@ $('modes').onclick = e => { const k = e.target.dataset.sas; if (k) setSas(k); e.
 function setSas(k) { const f = flight; if (k === 'node' && !f.node) return toast('Plan a burn on the map first.'); if (f.auto) f.setAuto(null); f.sas = f.sas === k ? 'off' : k; f.holdAng = f.ang; }
 $('throttle').oninput = e => { flight.thr = e.target.value / 100; }; $('throttle').onchange = e => e.target.blur();
 $('clock').innerHTML = '<button id="slow" aria-label="Slower time" title="Key ,">◀◀</button><b id="warp">1×</b><button id="fast" aria-label="Faster time" title="Key .">▶▶</button><span id="met"></span>';
-const warp = d => { const f = flight; if (f.auto && d) f.setAuto(null); const w = f.warp; f.setWarp(w + d); if (d > 0 && f.warp === w) toast(f.landed ? 'Time warp works after your first landing.' : f.thrusting ? 'Cut the engine to warp faster.' : w >= WARPS.length - 1 ? 'That is as fast as time goes.' : 'Get above the air to warp faster.'); };
+const warp = d => { const f = flight; if (f.auto && d) f.setAuto(null); const w = f.warp; f.setWarp(w + d); if (d > 0 && f.warp === w) toast(!f.launched ? 'Time warp works once you are flying.' : f.landed ? 'Time warp works after your first landing.' : f.thrusting ? 'Cut the engine to warp faster.' : w >= WARPS.length - 1 ? 'That is as fast as time goes.' : 'Get above the air to warp faster.'); };
 $('slow').onclick = e => { warp(-1); e.target.blur(); }; $('fast').onclick = e => { warp(1); e.target.blur(); };
 $('stages').onclick = e => { const a = e.target.dataset.a; e.target.blur(); if (a === 'stage') flight.stage(); if (a === 'chute') chute(); if (a) auto(a); };
 function auto(a) { const f = flight; if (a !== 'ascend' && a !== 'land') return; if (f.auto) return f.setAuto(null); if (a === 'land' && f.landed) return toast('Already on the ground.'); if (a === 'ascend' && !f.landed && f.orb.pe > f.b.floor) return toast('Already in orbit.'); f.setAuto(a); toast(a === 'land' ? 'Autopilot is landing. Steer to take over.' : 'Autopilot is flying to orbit. Steer to take over.'); }
@@ -118,22 +123,22 @@ let hudT = 0; const put = (id, h) => { const e = $(id); if (e._h !== h) { e._h =
 function hud(force) {
   const f = flight, o = f.orb, b = f.b; gauge(f); if (document.activeElement !== $('throttle')) $('throttle').value = f.thr * 100; $('thrv').textContent = Math.round(f.thr * 100) + '%';
   if (!force && (hudT += 1) % 6) return;
-  const low = f.agl < 5e3 || !b.atm && f.agl < 2e4;
-  put('nums', `<span>${low ? 'Above ground' : 'Altitude'}</span><div class="big">${km(low ? Math.max(0, f.agl) : f.alt)}</div><div><span>Speed</span><b>${f.speed < 100 ? f.speed.toFixed(1) : Math.round(f.speed)} m/s</b></div><div><span>Climb</span><b>${f.vert.toFixed(Math.abs(f.vert) < 100 ? 1 : 0)} m/s</b></div>${f.landed ? `<div><span>On</span><b>${b.name}</b></div>` : `<div><span>High point</span><b>${isFinite(o.ap) ? km(o.ap - b.R) : 'Escaping'}</b></div><div><span>in</span><b>${dur(o.toAp)}</b></div><div><span>Low point</span><b>${o.pe < b.R ? 'Ground' : km(o.pe - b.R)}</b></div><div><span>Around</span><b>${b.name}</b></div>`}${f.heat > 0.05 ? `<div><span>Heat</span><b>${Math.round(f.heat * 100)}%</b></div><div class="fuel hot"><b style="width:${Math.min(100, f.heat * 100)}%"></b></div>` : ''}`);
-  put('met', dur(f.met)); put('warp', WARPS[f.warp].toLocaleString('en-US') + '×');
+  const low = f.agl < 5e3 || !b.atm && f.agl < 2e4, V = f.low ? f.air.v : f.speed;
+  put('nums', `<span>${low ? 'Above ground' : 'Altitude'}</span><div class="big">${km(low ? Math.max(0, f.agl) : f.alt)}</div><div><span>${f.low ? 'Speed' : 'Orbital speed'}</span><b>${V < 100 ? V.toFixed(1) : Math.round(V).toLocaleString('en-US')} m/s</b></div><div><span>Climb</span><b>${f.vert.toFixed(Math.abs(f.vert) < 100 ? 1 : 0)} m/s</b></div><div><span>Crew feels</span><b>${f.gf.toFixed(1)} g</b></div>${f.mach > 0.05 ? `<div><span>Mach</span><b>${f.mach.toFixed(1)}</b></div>` : ''}${f.q > 0.1 ? `<div><span>Air pressure</span><b>${f.q.toFixed(1)} kPa</b></div>` : ''}${f.landed ? `<div><span>On</span><b>${b.name}</b></div>` : `<div><span>High point</span><b>${isFinite(o.ap) ? km(o.ap - b.R) : 'Escaping'}</b></div><div><span>in</span><b>${dur(o.toAp)}</b></div><div><span>Low point</span><b>${o.pe < b.R ? 'Ground' : km(o.pe - b.R)}</b></div><div><span>Around</span><b>${b.name}</b></div>`}${f.heat > 0.05 ? `<div><span>Skin</span><b>${Math.round(f.temp - 273).toLocaleString('en-US')} °C</b></div><div class="fuel hot"><b style="width:${Math.min(100, f.heat * 100)}%"></b></div>` : ''}`);
+  put('met', f.count !== null ? `T− ${dur(Math.ceil(f.count))}` : f.launched ? `T+ ${dur(f.met)}` : 'On the pad'); put('warp', WARPS[f.warp].toLocaleString('en-US') + '×');
   const g = b.mu / f.r ** 2, a = f.nextAction(), n = f.secs.length;
-  put('stages', f.secs.map((s, i) => { const dv = s.F && s.fuel > 0 ? s.F / s.mdot * Math.log(Sim.massOf(f.secs.slice(i)) / (Sim.massOf(f.secs.slice(i)) - s.fuel)) : 0; return `<div class="s ${i ? '' : 'on'}"><div><span>${s.cap ? 'Fuel' : s.command ? 'Capsule' : 'Stage'}</span><span>${s.cap ? Math.round(dv) + ' m/s' : ''}</span></div>${s.cap ? `<div class="fuel"><b style="width:${s.fuel / s.cap * 100}%"></b></div>` : ''}${s.kn && !s.kgone ? `<div>Boosters</div><div class="fuel"><b style="width:${s.kf / PARTS.kettle.fuel * 100}%;background:var(--red)"></b></div>` : ''}</div>`; }).reverse().join('') + `<div>Push ${(f.engineForce(1) / f.mass / g).toFixed(1)}× weight</div>` + (a ? `<button class="${a === 'Separate' && f.secs[0].fuel > 0 ? '' : 'main'}" data-a="stage">${a}</button>` : '') + (f.secs.some(s => s.chutes) && !f.chute && a !== 'Open canopy' ? '<button data-a="chute">Open canopy</button>' : '') + `<button data-a="${f.landed || f.vert > 0 && o.pe < b.floor ? 'ascend' : 'land'}" aria-pressed="${!!f.auto}">${f.auto ? 'Autopilot on' : f.landed || f.vert > 0 && o.pe < b.floor ? 'Fly to orbit' : 'Land for me'}</button>`);
+  put('stages', f.secs.map((s, i) => { const dv = s.F && s.fuel > 0 ? s.F / s.mdot * Math.log(Sim.massOf(f.secs.slice(i)) / (Sim.massOf(f.secs.slice(i)) - s.fuel)) : 0; return `<div class="s ${i ? '' : 'on'}"><div><span>${s.cap ? 'Fuel' : s.command ? 'Capsule' : 'Stage'}</span><span>${s.cap ? Math.round(dv) + ' m/s' : ''}</span></div>${s.cap ? `<div class="fuel"><b style="width:${s.fuel / s.cap * 100}%"></b></div>` : ''}${s.kn && !s.kgone ? `<div>Boosters</div><div class="fuel"><b style="width:${s.kf / PARTS.kettle.fuel * 100}%;background:var(--red)"></b></div>` : ''}</div>`; }).reverse().join('') + `<div>Push ${((f.secs[0].lit || f.secs[0].klit ? f.engineForce(1) : f.secs[0].mdsl * Math.min(1, f.rho() / 1.225) + f.secs[0].F * (1 - Math.min(1, f.rho() / 1.225)) + (f.secs[0].kn && !f.secs[0].kgone ? f.secs[0].kn * 3030 : 0)) / f.mass / g).toFixed(1)}× weight</div>` + (a ? `<button class="${a === 'Separate' && f.secs[0].fuel > 0 || a === 'Hold countdown' ? '' : 'main'}" data-a="stage">${a}</button>` : '') + (f.secs.some(s => s.chutes) && !f.chute && a !== 'Open canopy' ? '<button data-a="chute">Open canopy</button>' : '') + `<button data-a="${f.landed || f.vert > 0 && o.pe < b.floor ? 'ascend' : 'land'}" aria-pressed="${!!f.auto}">${f.auto ? 'Autopilot on' : f.landed || f.vert > 0 && o.pe < b.floor ? 'Fly to orbit' : 'Land for me'}</button>`);
   document.querySelectorAll('#modes button').forEach(q => q.setAttribute('aria-pressed', f.sas === q.dataset.sas));
   burnCard();
 }
 // The dial: horizon behind, your rocket in the middle, markers around the rim.
 function gauge(f) {
   const c = $('gauge'), g = c.getContext('2d'), R = 180, up = f.up, scr = a => -(a - up) - Math.PI / 2; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 360, 360); g.translate(R, R);
-  g.save(); g.beginPath(); g.arc(0, 0, 146, 0, 7); g.clip(); g.fillStyle = f.inAir ? `rgb(${f.b.sky.map(v => v * 235)})` : '#2b3263'; g.fillRect(-R, -R, 360, 360); g.fillStyle = f.b.col; g.fillRect(-R, 0, 360, R); g.fillStyle = '#fff'; g.fillRect(-R, -2, 360, 4); g.restore();
+  g.save(); g.beginPath(); g.arc(0, 0, 146, 0, 7); g.clip(); g.fillStyle = f.inAir ? `rgb(${f.b.sky.map(v => v * 225 + 25)})` : '#2b3263'; g.fillRect(-R, -R, 360, 360); g.fillStyle = f.b.sea ? '#6f8450' : f.b.col; g.fillRect(-R, 0, 360, R); g.fillStyle = '#fff'; g.fillRect(-R, -2, 360, 4); g.restore();
   g.lineWidth = 5; g.strokeStyle = '#1d2440'; g.beginPath(); g.arc(0, 0, 146, 0, 7); g.stroke();
   for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, l = i % 6 ? 8 : 16; g.lineWidth = i % 6 ? 3 : 5; g.beginPath(); g.moveTo(Math.cos(a) * 143, Math.sin(a) * 143); g.lineTo(Math.cos(a) * (143 - l), Math.sin(a) * (143 - l)); g.stroke(); }
   const mark = (a, col, d) => { a = scr(a); g.save(); g.rotate(a); g.translate(161, 0); g.rotate(-a); g.fillStyle = col; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 4.5; g.lineCap = 'round'; g.beginPath(); d(); g.restore(); };
-  if (f.speed > 1) { const v = Math.atan2(f.vy, f.vx); mark(v + Math.PI, '#d3273e', () => { g.moveTo(-6, -6); g.lineTo(6, 6); g.moveTo(6, -6); g.lineTo(-6, 6); g.stroke(); }); mark(v, '#1b8a5a', () => { g.arc(0, 0, 6, 0, 7); g.stroke(); }); }
+  const w = f.low ? f.air : { x: f.vx, y: f.vy, v: f.speed }; if (w.v > 1) { const v = Math.atan2(w.y, w.x); mark(v + Math.PI, '#d3273e', () => { g.moveTo(-6, -6); g.lineTo(6, 6); g.moveTo(6, -6); g.lineTo(-6, 6); g.stroke(); }); mark(v, '#1b8a5a', () => { g.arc(0, 0, 6, 0, 7); g.stroke(); }); }
   if (f.node) mark(Math.atan2(f.node.by, f.node.bx), '#d9820f', () => { g.moveTo(-6, 0); g.lineTo(6, 0); g.moveTo(0, -6); g.lineTo(0, 6); g.stroke(); });
   g.rotate(scr(f.ang) + Math.PI / 2); g.fillStyle = '#fff'; g.strokeStyle = '#1d2440'; g.lineWidth = 5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -92); g.quadraticCurveTo(28, -50, 22, 40); g.lineTo(42, 66); g.lineTo(-42, 66); g.lineTo(-22, 40); g.quadraticCurveTo(-28, -50, 0, -92); g.fill(); g.stroke(); g.fillStyle = '#d3273e'; g.fillRect(-20, 6, 40, 13); g.fillStyle = '#2a56c6'; g.fillRect(-20, 19, 40, 11);
   g.strokeStyle = '#d3273e'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -100); g.lineTo(0, -140); g.stroke();
@@ -165,7 +170,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (e.key === 'Meta') keys.clear(); });
 addEventListener('blur', () => keys.clear());
 document.querySelectorAll('[data-hold]').forEach(b => { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); keys.add(b.dataset.hold > 0 ? 'a' : 'd'); }; b.onpointerup = b.onpointercancel = () => { keys.delete('a'); keys.delete('d'); }; });
-const zoom = (k, x, y) => showMap ? map.zoom(1 / k, x, y) : view.dist = clamp(view.dist * k, 7, yard ? 160 : 4000);
+const zoom = (k, x, y) => showMap ? map.zoom(1 / k, x, y) : view.dist = clamp(view.dist * k, 7, yard ? 600 : 6000);
 const turn = (dx, dy) => { if (showMap) { map.px += dx; map.py += dy; } else { view.yaw -= dx * 0.006; view.pitch = clamp(view.pitch + dy * 0.005, yard ? -0.03 : -1.35, 1.35); } };
 const pts = new Map(); let moved = 0, gap = 0;
 for (const c of cv) {
@@ -183,15 +188,18 @@ function handle(e) {
   const f = flight;
   switch (e.type) {
     case 'debris': view.drop(e, f); view.setShip(f); snd.thud(0.6, 700, 0.3); break;
-    case 'stage': if (e.a === 'Launch') snd.thud(0.8, 200, 1.2); break;
+    case 'stage': if (e.a === 'Start countdown') { toast('Countdown started'); voice.say('Ten', 1); } else if (e.a === 'Separate') { toast('Stage separation'); voice.say('Stage separation'); } else if (e.a === 'Hold countdown') { toast('Countdown stopped'); voice.say('Hold, hold, hold', 1); } else if (e.a === 'Drop boosters') { toast('Booster separation'); voice.say('Booster separation'); } break;
+    case 'count': voice.say(String(e.n), 1); break;
+    case 'abort': toast('Launch aborted: not enough thrust to leave the pad.', '', 6000); voice.say('Abort', 1); break;
+    case 'call': toast(e.text); voice.say(e.text, e.text === 'Liftoff'); if (e.text === 'Ignition') snd.thud(1, 260, 2.5); if (e.text === 'Supersonic') snd.thud(0.7, 500, 0.6); break;
     case 'dry': toast(f.secs.length > 1 ? 'Stage empty. Space to separate.' : 'Out of fuel.'); break;
     case 'kdry': toast('Boosters empty. Space to drop them.'); break;
     case 'chute': toast('Canopy armed. It opens when it is safe.'); break; case 'open': snd.thud(0.5, 900, 0.5); break;
-    case 'soi': toast(`Now in ${BODIES[e.body].name}’s pull`); map.z = 0; if (showMap) map.fit(f); break;
-    case 'floor': toast(f.b.atm ? 'Entering the air' : 'Getting low'); break;
+    case 'soi': toast(`Now in ${BODIES[e.body].name === 'Moon' ? 'the Moon' : BODIES[e.body].name}’s pull`); map.z = 0; if (showMap) map.fit(f); break;
+    case 'floor': toast(f.b.atm ? 'Entering the atmosphere' : 'Getting low'); break;
     case 'nodedone': toast('Burn complete'); break; case 'autooff': toast('Autopilot off. You have control.'); break;
-    case 'land': snd.thud(0.5, 250, 0.4); toast(`${e.wet ? 'Splashdown' : 'Touchdown'} on ${BODIES[e.body].name} at ${e.v.toFixed(1)} m/s`, '', 5000); saveFlight(); break;
-    case 'boom': view.boom(f); snd.thud(1, 500, 1.8); store.set('flight', null); setTimeout(() => { if (flight === f && !yard) over(); }, 1700); break;
+    case 'land': voice.say(e.wet ? 'Splashdown' : 'Touchdown'); snd.thud(0.5, 250, 0.4); toast(`${e.wet ? 'Splashdown' : 'Touchdown'} on ${BODIES[e.body].name === 'Moon' ? 'the Moon' : BODIES[e.body].name} at ${e.v.toFixed(1)} m/s`, '', 5000); saveFlight(); break;
+    case 'boom': view.boom(f); snd.thud(1, 500, 1.8); store.set('flight2', null); setTimeout(() => { if (flight === f && !yard) over(); }, 1700); break;
     case 'goal': if (!got.includes(e.id)) { got.push(e.id); store.set('got', got); const g = GOALS.find(q => q.id === e.id); snd.ding(); toast(`${stamp(e.id).replaceAll('m-' + e.id, 't-' + e.id)}<span><b>${g.name}</b>New stamp for your album</span>`, 'goal', 5500); } break;
   }
 }
@@ -204,10 +212,10 @@ function frame(now) {
   if (!yard && !paused) {
     const L = keys.has('a') || keys.has('arrowleft'), R = keys.has('d') || keys.has('arrowright'); f.input.turn = (L ? 1 : 0) - (R ? 1 : 0); if (f.input.turn && f.warp > 2) f.setWarp(0);
     const up = keys.has('w') || keys.has('arrowup') || keys.has('+') || keys.has('='), dn = keys.has('s') || keys.has('arrowdown') || keys.has('-'); if (up || dn) { f.thr = clamp(f.thr + (up ? 1 : -1) * dt * 0.8, 0, 1); if (f.auto) f.setAuto(null); }
-    if (nudge && (nudge.t += dt) > 0.3) tweak(dt * (nudge.t < 1.5 ? 12 : nudge.t < 3.5 ? 60 : 200));
+    if (nudge && (nudge.t += dt) > 0.3) tweak(dt * (nudge.t < 1.5 ? 15 : nudge.t < 3 ? 100 : 500));
     f.advance(dt); while (f.events.length) handle(f.events.shift());
     if ((saveT += dt) > 5) { saveT = 0; if (f.launched && !f.dead && (f.canRail() || f.landed)) saveFlight(); }
-    if ((planAge += dt) > (f.thrusting ? 0.1 : 0.5) && (showMap || f.node)) { planAge = 0; plan = f.landed ? {} : { legs: f.path(4), next: f.node ? f.nodePath(4) : null }; if (f.node && !f.node.used && f.node.t < f.t - 600 && !f.auto) f.node = null; }
+    if ((planAge += dt) > (f.thrusting ? 0.1 : 0.5) && (showMap || f.node)) { planAge = 0; plan = f.landed ? {} : { legs: f.path(4), next: f.node ? f.nodePath(4) : null }; if (f.node && !f.node.used && f.node.t < f.t - 1500 && !f.auto) f.node = null; }
     hud();
   }
   const F = f.secs[0].lit && !f.dead && !paused && !yard ? Math.min(1, f.engineForce() / Math.max(60, f.secs[0].F + f.secs[0].kn * 190)) : 0; snd.set(f.thrusting ? 0.35 + F * 0.65 : 0, Math.min(1, f.rho()));

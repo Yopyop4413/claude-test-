@@ -15,7 +15,7 @@ kbd{font:600 13px Barlow,system-ui,sans-serif;opacity:.7;margin-left:6px}
 .card{position:fixed;background:var(--paper);border-radius:10px;padding:16px 12px 12px;box-shadow:0 6px 24px rgba(16,19,42,.28)}
 .card::before{content:"";position:absolute;inset:0 0 auto;height:6px;border-radius:10px 10px 0 0;background:var(--air)}
 .row{display:flex;gap:8px;align-items:center}.row>select{flex:1}
-#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#55bcc9;color:#fff;z-index:9}#load h1{font-size:64px}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#5b93c9;color:#fff;z-index:9}#load h1{font-size:64px}
 #bar{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;gap:10px;pointer-events:none}
 #bar>*{pointer-events:auto}#bar strong{font-size:30px;color:#fff;text-shadow:0 1px 6px rgba(16,19,42,.55)}#menu{display:flex;gap:6px}
 #menu button{background:rgba(255,255,255,.92)}#menu button[aria-pressed=true]{background:var(--blue)}
@@ -37,6 +37,7 @@ kbd{font:600 13px Barlow,system-ui,sans-serif;opacity:.7;margin-left:6px}
 
 #nums{left:12px;top:58px;width:206px}#nums .big{font-size:40px}#nums div{display:flex;justify-content:space-between}#nums div span,#nums>span{color:var(--soft)}#nums .hot{height:8px;margin-top:6px}#nums .hot b{background:var(--red)}
 #clock{top:58px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:12px 10px 6px;white-space:nowrap}#clock b{min-width:64px;text-align:center}#clock button{width:38px;padding:0}
+#met{min-width:92px;text-align:right;font-weight:700}
 #stages{right:12px;top:58px;width:206px;display:grid;gap:8px}#stages .s{display:grid;gap:3px;font-size:14px;color:var(--soft)}#stages .s.on{color:var(--ink);font-weight:600}#stages .s div{display:flex;justify-content:space-between}
 #dial{left:50%;bottom:12px;transform:translateX(-50%);display:grid;grid-template-columns:54px 172px 96px;gap:10px;align-items:center;padding-top:14px}
 #gauge{width:172px;height:172px;grid-column:2;grid-row:1}#thr{grid-column:1;grid-row:1;display:grid;justify-items:center;height:172px;font-weight:700;font-size:14px}
@@ -65,3 +66,4 @@ dialog h2{font-size:34px;margin-bottom:10px}dialog p{margin:0 0 14px;max-width:6
  #burn{right:8px;left:8px;width:auto;bottom:250px}
 }
 @media(max-height:620px){#dial{grid-template-columns:44px 128px 90px}#gauge{width:128px;height:128px}#thr{height:134px}#throttle{height:112px}#modes button{min-height:25px;font-size:13px}#modes{gap:2px}}
+@media(min-width:861px){#toast{left:12px;top:auto;bottom:12px;transform:none;justify-items:start;width:320px}}
