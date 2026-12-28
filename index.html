@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Farpost</title>
+<meta name="claude:search" content="Farpost is a 3D rocket building and spaceflight game. Stack parts into a postal rocket, launch it by hand or with autopilot, reach orbit, plan burns on an orbit map and deliver parcels to two moons and another planet. Paper-white panels with airmail stripes over a turquoise sky and coral land. Space flight simulator, rocket builder, orbital mechanics game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="yard">
+<canvas id="view" tabindex="0" aria-label="Rocket view"></canvas>
+<canvas id="map" hidden aria-label="Orbit map"></canvas>
+<div id="load"><h1>Farpost</h1><p>Sorting the mail…</p></div>
+
+<header id="bar">
+  <strong>Farpost</strong>
+  <span id="menu"></span>
+</header>
+
+<aside id="parts" class="card only-yard" aria-label="Parts"><div class="scroll" id="shelf"></div></aside>
+
+<aside id="ship" class="card only-yard" aria-label="Your rocket">
+  <div class="row"><select id="preset" aria-label="Load a rocket"></select><button id="undo" title="Undo (⌘Z)">Undo</button></div>
+  <ol id="stack"></ol>
+  <div id="sides"></div>
+  <div id="sum"></div>
+  <button id="go" class="main">Launch <kbd>Space</kbd></button>
+</aside>
+
+<section id="nums" class="only-fly card"></section>
+<section id="clock" class="only-fly card"></section>
+<section id="stages" class="only-fly card"></section>
+<section id="dial" class="only-fly card">
+  <canvas id="gauge" width="360" height="360"></canvas>
+  <label id="thr"><span id="thrv">100%</span><input id="throttle" type="range" min="0" max="100" value="100" aria-label="Throttle"></label>
+  <div id="modes"></div>
+</section>
+<section id="burn" class="only-fly card" hidden></section>
+<div id="touch" class="only-fly"><button data-hold="1" aria-label="Turn left">⟲</button><button data-hold="-1" aria-label="Turn right">⟳</button></div>
+<div id="toast" role="status"></div>
+<dialog id="dlg" class="card"></dialog>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/view.js"></script>
+<script src="js/map.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
