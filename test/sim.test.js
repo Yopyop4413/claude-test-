@@ -1,7 +1,7 @@
 // Flies the preset rockets headlessly. Run all at once:
-// for m in math orbit moon mars; do node test/sim.test.js $m & done; wait
+// for m in math orbit moon mars dock; do node test/sim.test.js $m & done; wait
 const S = require('../js/sim.js'), A = require('assert'), what = process.argv[2] || 'math';
-const { BODIES: B, Flight, PRESETS } = S;
+const { BODIES: B, Flight } = S, PRESETS = require('./rockets.js');
 const run = (f, stop, max = 4e5) => { let i = 0; while (!f.dead && !stop(f) && i++ < max) { f.advance(1 / 30); for (const e of f.events) if (['call', 'stage', 'open', 'land', 'soi', 'boom', 'dry', 'kdry'].includes(e.type)) console.log(`   T+${f.met.toFixed(0)}`, e.type, e.text || e.a || e.why || '', `${(f.alt / 1e3).toFixed(1)}km air=${f.air.v.toFixed(0)} q=${f.q.toFixed(1)}kPa g=${f.gf.toFixed(1)}`); f.events.length = 0; } return i; };
 const left = f => f.secs.map((s, i) => s.F ? Math.round(s.F / s.mdot * Math.log(S.massOf(f.secs.slice(i)) / (S.massOf(f.secs.slice(i)) - s.fuel))) : 0);
 const say = (n, f) => console.log(n.padEnd(18), `T+${f.met.toFixed(0)} ${B[f.body].name} alt=${(f.alt / 1e3).toFixed(1)}km v=${f.speed.toFixed(0)} dv=[${left(f)}] ${f.landed ? 'landed' : `pe=${((f.orb.pe - f.b.R) / 1e3).toFixed(0)} ap=${((f.orb.ap - f.b.R) / 1e3).toFixed(0)}`} ${f.dead || ''}`);
@@ -52,4 +52,29 @@ if (what === 'mars') {
   goTo(f, 3); trim(f, 3600, 3, B[3].R + 34e3); say('at Mars', f); A(f.got.includes('saffly'));
   f.setAuto('land'); f.autoStep = 1; let g = 0, T = 0; run(f, f => { g = Math.max(g, f.gf); T = Math.max(T, f.temp); return f.landed; }); console.log('   entry g', g.toFixed(1), 'peak °C', (T - 273).toFixed(0)); say('Mars landing', f); A(f.landed && f.got.includes('safland'));
 }
+if (what === 'dock') {
+  const base = toOrbit('Depot'); base.goal; const rec = { id: 'a', name: 'Depot', s: base.save() };
+  { const f = new Flight(null, rec.s); f.t; const p = S.where(rec, f.t + 50000), k = S.kepler(f, 50000, mu); A(Math.hypot(p.x - k.x, p.y - k.y) < 1, 'parked ship follows its orbit'); }
+  const f = new Flight(PRESETS.Ferry, null, 86400); f.others = [rec]; f.setAuto('ascend'); run(f, f => !f.auto); say('ferry up', f); A(!f.dead);
+  f.tgt = 'a'; f.setAuto('meet'); let last = -1; run(f, f => { const key = f.auto === 'node' ? 'node' : f.autoStep; if (key !== last) { last = key; const q = f.relative(); console.log('   step', f.auto, f.autoStep, 'T+' + f.met.toFixed(0), q ? (q.d / 1e3).toFixed(2) + 'km ' + q.v.toFixed(1) + 'm/s' : '', 'gas', f.gas.toFixed(2)); } for (const e of f.events) if (e.type === 'say') console.log(e.text); return f.mated || !f.auto; });
+  say('docked', f); A(f.mated, 'should dock'); A(f.got.includes('dock')); const m0 = f.mass, a0 = f.mated.fuel; for (let i = 0; i < 600; i++) f.pump(1, 1 / 60); A(Math.abs(f.mass - m0) < 1e-6 && f.mated.fuel < a0, 'fuel moves, mass stays');
+  const back = f.undock(); A(back && f.others.length === 1); run(f, f => f.met > back.s.t - 86400 + 60 + 0 || f.relative().d > 20); A(f.relative().d > 10, 'drifts apart'); A(Math.abs(f.mass + S.massOf(back.s.secs) - m0) < 1e-6);
+  const c = S.makePart({ id: 'c1', type: 'engine', name: 'Big', r: 1.85, F: 5000, n: 3, fuel: 'lift' }), t = S.makePart({ id: 'c2', type: 'tank', r: 1.85, h: 20 }); A(c.dry > 3 && t.fuel > 180 && t.fuel < 230); A(!S.fatal([{ id: 'pod' }, { id: 'c2' }, { id: 'c1' }]));
+}
+if (what === 'land') {                // short hops down with weak, strong and absurdly strong engines
+  for (const [body, tank, eng] of [[2, 'tankS', 'wren'], [2, 'tankM', 'finch'], [2, 'tankL', 'finch'], [4, 'tankS', 'wren'], [4, 'tankM', 'finch'], [7, 'tankM', 'finch'], [8, 'tankS', 'wren'], [9, 'tankM', 'finch']]) for (const h of [1500, 6000]) for (const full of [0.35, 1]) {
+    const f = new Flight([{ id: 'pod' }, { id: tank, side: { legs: 4 } }, { id: eng }]), b = B[body], a = 2.4, r = b.R + h, w = b.w || 0; f.secs[0].fuel *= full; Object.assign(f, { body, x: r * Math.cos(a), y: r * Math.sin(a), vx: -w * r * Math.sin(a), vy: w * r * Math.cos(a), ang: a, holdAng: a, landed: false, launched: true, sas: 'up' }); f.secs[0].lit = true; f.setAuto('land'); f.autoStep = 1; let v = 0; for (let i = 0; i < 6e5 && !f.landed && !f.dead; i++) { v = f.vert; f.advance(1 / 60); }
+    console.log('  ', b.name, tank, eng, h, full, f.dead || 'down at ' + v.toFixed(1)); A(f.landed && !f.dead);
+  }
+}
+if (what === 'career') {
+  const C = require('../js/career.js'), c = C.fresh(); C.offers(c); A(c.offers.length > 0); A(new Set(c.offers.map(j => j.text)).size === c.offers.length, 'no repeats');
+  A(C.locked(c, 'gannet')); A(!C.locked(c, 'swift')); A(C.canMake(c, { type: 'engine', r: 1, F: 9000, fuel: 'lift' })); A(!C.canMake(c, { type: 'tank', r: 1.85, h: 9 }));
+  // a first hop from the starting parts must be affordable, reach space and pay for the first research
+  const D = [{ id: 'chute' }, { id: 'pod' }, { id: 'shield' }, { id: 'ring' }, { id: 'tankM', side: { fins: 4 } }, { id: 'swift' }]; for (const d of D) A(!C.locked(c, d.id)); A(S.priceOf(D) < c.money / 3); const j = c.offers.find(q => q.k === 'alt'); A(C.take(c, j.id, 0)); const m = c.money, f = new Flight(D), seen = new Set(); f.thr = 1; f.stage(); let done = 0;
+  run(f, f => { if (f.launched) { if (C.worth(c, f)) seen.add(C.read(c, f).text); done += C.check(c, f).length; } if (f.orb.ap - f.b.R > 125e3) f.thr = 0; if (f.launched && f.vert < 0 && f.secs.length > 1) { f.sas = 'retro'; f.stage(); } if (f.launched && f.vert < 0 && !f.chute) f.openChute();  return f.launched && f.landed && f.met > 60; });
+  say('first hop', f); console.log([...seen], c.points, done); A(!f.dead && f.landed); A(done === 1 && c.money > m); A(c.points >= 6, 'enough for a first unlock'); A(C.research(c, 'lift')); A(!C.locked(c, 'heron')); A(!C.research(c, 'nuke')); A(C.salvage(f) > 3);
+  for (let i = 0; i < 300; i++) { c.done = i % 20; c.offers = []; for (const q of C.offers(c)) A(q.pay > 0 && !/undefined|NaN/.test(q.text), q.text); }
+}
+if (what === 'worlds') { for (const b of B) if (b.i) { A(b.soi > b.R * 1.5, b.name + ' pull'); A(Math.abs(b.mu / b.R ** 2 / { earth: 9.82, moon: 1.62, mars: 3.73, mercury: 3.7, venus: 8.87, jupiter: 24.8, io: 1.796, europa: 1.314, ganymede: 1.428, saturn: 10.44, titan: 1.354 }[b.id] - 1) < 0.015, b.name + ' gravity'); if (b.parent > 0) A(b.a < B[b.parent].soi); } }
 console.log(what, 'ok');

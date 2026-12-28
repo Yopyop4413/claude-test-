@@ -1,0 +1,62 @@
+// Career rules: money, jobs, readings and research. No browser code, so tests can run it.
+(function (root) {
+'use strict';
+const S = root.Sim || require('./sim.js'), { BODIES, PARTS } = S, idx = id => BODIES.findIndex(b => b.id === id);
+const the = b => (b.id === 'moon' ? 'the ' : '') + b.name;
+const START = ['chute', 'pod', 'probe', 'shield', 'ring', 'cone', 'tankS', 'tankM', 'swift', 'fins'];
+const TECH = [
+  { id: 'lift', name: 'Heavy lifting', cost: 6, parts: ['heron', 'tankL', 'tankG', 'mast'], d: 'Workshop: up to 12,000 kN and 2.6 m radius.' },
+  { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo'], d: 'Workshop: vacuum engines.' },
+  { id: 'solid', name: 'Solid boosters', cost: 14, parts: ['kettle'], d: 'Cheap push for liftoff.', need: 'lift' },
+  { id: 'lander', name: 'Landing gear', cost: 22, parts: ['wren', 'legs', 'packs'], d: 'Workshop: lander engines.', need: 'upper' },
+  { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'puffer'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
+  { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk'], d: 'Workshop: every size and thrust.', need: 'lift' },
+  { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab'], d: 'The lab doubles every reading.', need: 'dock' },
+  { id: 'nuke', name: 'Nuclear engines', cost: 110, parts: ['petrel'], d: 'Workshop: nuclear engines.', need: 'giant' }
+];
+const FAR = { earth: 1, moon: 3, venus: 5, mars: 6, mercury: 8, jupiter: 8, io: 11, europa: 11, ganymede: 10, saturn: 11, titan: 13, sun: 4 };
+const WHERE = { pad: ['on the ground', 0.8], ground: ['on the ground', 6], low: ['low in the air', 2.5], high: ['high in the air', 3.5], near: ['in low space', 5], far: ['in deep space', 5], sample: ['from the soil', 8] };
+const situation = f => f.landed ? (f.body === S.HOME ? 'pad' : 'ground') : f.b.atm && f.alt < f.b.atm ? (f.alt < f.b.H * 2 ? 'low' : 'high') : f.alt < f.b.R * 0.4 ? 'near' : 'far';
+const PAY = v => Math.round(v * 0.6 / 5) * 5;
+const fresh = () => ({ money: 100, points: 0, tech: [], read: {}, taken: [], offers: [], done: 0, n: 0, t: 0 });
+const unlocked = c => new Set([...START, ...TECH.filter(t => c.tech.includes(t.id)).flatMap(t => t.parts)]);
+const canMake = (c, q) => {                    // is this workshop part allowed yet?
+  const h = id => c.tech.includes(id), big = h('giant'), r = big ? 5 : h('lift') ? 2.6 : 1.9, F = big ? 90000 : h('lift') ? 12000 : 1500;
+  if (q.r > r) return `Up to ${r} m radius for now.`; if (q.type !== 'engine') return ''; if (q.F > F) return `Up to ${F.toLocaleString('en-US')} kN for now.`;
+  const t = { vac: 'upper', land: 'lander', nuke: 'nuke' }[q.fuel]; return t && !h(t) ? `Needs ${TECH.find(k => k.id === t).name} research.` : '';
+};
+const locked = (c, id) => { const p = PARTS[id]; return p.custom ? canMake(c, p.custom) : unlocked(c).has(id) ? '' : 'Needs research.'; };
+function research(c, id) { const t = TECH.find(q => q.id === id); if (!t || c.tech.includes(id) || c.points < t.cost || t.need && !c.tech.includes(t.need)) return false; c.points -= t.cost; c.tech.push(id); return true; }
+// what a reading here is worth, or 0 if it was already taken
+function worth(c, f, kind = situation(f)) { const k = f.b.id + ':' + kind; return c.read[k] ? 0 : +(WHERE[kind][1] * FAR[f.b.id] * (f.secs.some(s => (s.mate ? s.mate.s.secs : [s]).some(q => q.items.some(i => i.id === 'lab'))) ? 2 : 1)).toFixed(1); }
+function read(c, f, kind = situation(f)) { const v = worth(c, f, kind); if (v) { c.read[f.b.id + ':' + kind] = 1; c.points = +(c.points + v).toFixed(1); } return { v, text: `Reading ${WHERE[kind][0]}, ${the(f.b)}` }; }
+// ---- jobs
+function makeJob(c) {
+  const R = Math.random, lvl = c.done, pick = a => a[Math.floor(R() * a.length)], id = 'j' + ++c.n;
+  const worlds = ['moon', ...(lvl > 6 ? ['mars', 'venus'] : []), ...(lvl > 9 ? ['mercury', 'jupiter'] : []), ...(lvl > 12 ? ['io', 'europa', 'ganymede', 'titan', 'saturn'] : [])], solid = worlds.filter(w => !BODIES[idx(w)].gas);
+  const kinds = [...(lvl < 4 ? ['alt'] : []), ...(lvl > 0 ? ['orbit', 'home'] : []), ...(lvl > 2 ? ['fly', 'dock'] : []), ...(lvl > 3 ? ['round', 'drop', 'walk'] : [])], k = pick(kinds), w = pick(worlds), s = pick(solid), far = q => 0.55 + 0.45 * FAR[q];
+  if (k === 'alt') { const n = [30, 60, 90, 120, 180, 250][Math.min(5, lvl + Math.floor(R() * 4))]; return { id, k, n, pay: PAY(45 + Math.round(n * 0.3)), text: `Fly higher than ${n} km` }; }
+  if (k === 'orbit') { const lo = 160 + Math.floor(R() * 8) * 40, hi = lo + 120; return { id, k, lo, hi, pay: PAY(150 + Math.round(lo * 0.12)), text: `Park a ship in Earth orbit, all of it between ${lo} and ${hi} km` }; }
+  if (k === 'home') return { id, k, pay: PAY(170), text: 'Reach orbit, then bring the cabin home in one piece' };
+  if (k === 'dock') return { id, k, pay: PAY(260), text: 'Dock two ships in space' };
+  if (k === 'fly') return { id, k, w, pay: PAY(Math.round(330 * far(w))), text: `Fly a ship close to ${the(BODIES[idx(w)])}` };
+  if (k === 'round') return { id, k, w, pay: PAY(Math.round(420 * far(w))), text: `Go into orbit around ${the(BODIES[idx(w)])}` };
+  if (k === 'drop') return { id, k, w: s, pay: PAY(Math.round(640 * far(s))), text: `Land a Parcel bay on ${the(BODIES[idx(s)])}` };
+  return { id, k, w: s, pay: PAY(Math.round(720 * far(s))), text: `Walk on ${the(BODIES[idx(s)])}` };
+}
+function offers(c) { for (let i = 0; c.offers.length < 4 && i < 40; i++) { const j = makeJob(c); if (![...c.offers, ...c.taken].some(q => q.text === j.text || q.k === j.k && ['orbit', 'dock', 'home'].includes(j.k))) c.offers.push(j); } return c.offers; }
+function take(c, id, t) { const i = c.offers.findIndex(j => j.id === id); if (i < 0 || c.taken.length > 3) return false; const j = c.offers.splice(i, 1)[0]; j.t = t; j.adv = Math.round(j.pay * 0.2); c.money += j.adv; c.taken.push(j); offers(c); return true; }
+function drop(c, id) { const j = c.taken.find(q => q.id === id); if (!j) return; c.money -= j.adv; c.taken = c.taken.filter(q => q !== j); offers(c); }
+function met(j, f, walking) {
+  if (f.t - f.met < j.t && f.t < j.t + 1) return false; const o = f.orb, on = j.w ? f.b.id === j.w : f.body === S.HOME, after = f.t - f.met >= j.t - 1;   // launched after the job was taken
+  switch (j.k) {
+    case 'alt': return after && on && f.alt > j.n * 1e3; case 'dock': return !!f.mated && f.t >= j.t; case 'fly': return after && on;
+    case 'orbit': return after && on && !f.landed && !f.thrusting && o.pe - f.b.R > j.lo * 1e3 && o.ap - f.b.R < j.hi * 1e3; case 'home': return after && on && f.landed && f.got.includes('orbit') && f.secs.some(s => s.items.some(i => i.id === 'pod' || i.id === 'coach'));
+    case 'round': return after && on && !f.landed && !f.thrusting && isFinite(o.ap) && o.ap < f.b.soi && o.pe > f.b.floor; case 'drop': return after && on && f.landed && f.secs.some(s => s.cargo); case 'walk': return on && !!walking;
+  }
+}
+function check(c, f, walking) { if (f.dead || !f.launched) return []; const d = c.taken.filter(j => met(j, f, walking)); for (const j of d) { c.money += j.pay - j.adv; c.done++; } if (d.length) { c.taken = c.taken.filter(j => !d.includes(j)); offers(c); } return d; }
+const salvage = f => f.secs.reduce((a, s) => a + s.items.reduce((q, i) => q + S.cost(PARTS[i.id]) * 0.7, 0), 0);
+const api = { TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, the, idx };
+if (typeof module !== 'undefined') module.exports = api; root.Career = api;
+})(typeof window !== 'undefined' ? window : globalThis);

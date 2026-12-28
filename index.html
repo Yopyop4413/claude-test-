@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Farpost</title>
-<meta name="claude:search" content="Farpost is a realistic 3D rocket launch and spaceflight simulator. Build a full-size rocket, run a spoken countdown, fly through Max Q and stage separation to orbit around the real-scale Earth, then deliver parcels to the Moon and Mars with an orbit map and autopilot. White rockets with airmail stripes at a coastal launch pad, paper-white panels. Space flight simulator, rocket builder, orbital mechanics game.">
+<meta name="claude:search" content="Farpost is a realistic 3D rocket building and spaceflight simulator. Design your own tanks and engines, launch from Earth, dock ships in orbit, walk on other worlds, and run a career with jobs and research across the real-scale solar system from Mercury to Titan. Orbit map, autopilot, spoken countdown. Space flight simulator, rocket builder, orbital mechanics game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -21,6 +21,7 @@
 <aside id="parts" class="card only-yard" aria-label="Parts"><div class="scroll" id="shelf"></div></aside>
 
 <aside id="ship" class="card only-yard" aria-label="Your rocket">
+  <input id="name" maxlength="24" aria-label="Ship name" placeholder="Name your ship" autocomplete="off" spellcheck="false">
   <div class="row"><select id="preset" aria-label="Load a rocket"></select><button id="undo" title="Undo (⌘Z)">Undo</button></div>
   <ol id="stack"></ol>
   <div id="sides"></div>
@@ -38,11 +39,15 @@
 </section>
 <section id="burn" class="only-fly card" hidden></section>
 <div id="touch" class="only-fly"><button data-hold="1" aria-label="Turn left">⟲</button><button data-hold="-1" aria-label="Turn right">⟳</button></div>
+<section id="outside" class="only-fly card" hidden></section>
+<div id="mark" hidden></div>
 <div id="toast" role="status"></div>
 <dialog id="dlg" class="card"></dialog>
 
 <script src="vendor/three.min.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/career.js"></script>
+<script src="js/crew.js"></script>
 <script src="js/view.js"></script>
 <script src="js/map.js"></script>
 <script src="js/main.js"></script>

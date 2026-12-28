@@ -7,7 +7,7 @@ class OrbitMap {
   constructor(cv) { this.cv = cv; this.g = cv.getContext('2d'); this.focus = 1; this.z = 0; this.px = 0; this.py = 0; this.pts = []; this.at = -1; this.stars = Array.from({ length: 160 }, () => [Math.random(), Math.random(), Math.random()]); }
   resize(w, h) { this.w = w; this.h = h; const d = Math.min(devicePixelRatio || 1, 2); this.cv.width = w * d; this.cv.height = h * d; this.g.setTransform(d, 0, 0, d, 0, 0); }
   fit(f) { this.focus = f.body; const o = f.orb, b = f.b, r = isFinite(o.ap) && o.ap < b.soi ? Math.max(o.ap, b.R * 1.4) : Math.min(b.soi, Math.max(f.r * 1.6, b.R * 3)); this.z = Math.min(this.w, this.h) * 0.27 / r; this.px = 0; this.py = -this.h * 0.08; }
-  zoom(k, x = this.w / 2, y = this.h / 2) { const z = clamp(this.z * k, 5e-10, 0.02), q = z / this.z; this.px = (x - this.w / 2) - ((x - this.w / 2) - this.px) * q; this.py = (y - this.h / 2) - ((y - this.h / 2) - this.py) * q; this.z = z; }
+  zoom(k, x = this.w / 2, y = this.h / 2) { const z = clamp(this.z * k, 1e-10, 0.02), q = z / this.z; this.px = (x - this.w / 2) - ((x - this.w / 2) - this.px) * q; this.py = (y - this.h / 2) - ((y - this.h / 2) - this.py) * q; this.z = z; }
   look(i) { this.focus = i; this.px = this.py = 0; const b = BODIES[i], far = b.kids.length ? Math.max(...b.kids.map(k => k.a)) * 1.15 : b.R * 5; this.z = Math.min(this.w, this.h) * 0.45 / far; }
   xy(x, y) { return [this.w / 2 + this.px + (x - this.ox) * this.z, this.h / 2 + this.py - (y - this.oy) * this.z]; }
   // Each path is drawn around where its world will be when you get there.
@@ -48,10 +48,20 @@ class OrbitMap {
     }
     if (!f.landed && plan.legs) { this.path(plan.legs, LINE); if (plan.next) this.path(plan.next, ['#ffb347', '#ff7ac0', '#9be28a', '#8fd0ff'], true); }
     if (f.node) { const n = f.node, L = { body: n.body, k: Sim.orbit(n, BODIES[n.body].mu), t0: n.t }, q = this.origin(L, t), [x, y] = this.xy(q.x + n.x, q.y + n.y); g.fillStyle = '#ffb347'; g.strokeStyle = '#10132a'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 8, 0, TAU); g.fill(); g.stroke(); this.tag('Burn', x, y + 25, '#ffb347'); this.nxy = [x, y]; }
-    const p = absPos(f.b, t), [x, y] = this.xy(p.x + f.x, p.y + f.y); this.sxy = [x, y];
+    this.ships(f); const p = absPos(f.b, t), [x, y] = this.xy(p.x + f.x, p.y + f.y); this.sxy = [x, y];
     g.save(); g.translate(x, y); g.rotate(-f.ang + Math.PI / 2); g.fillStyle = '#d3273e'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
     if (this.hover) { g.strokeStyle = '#ffb347'; g.lineWidth = 2; g.beginPath(); g.arc(this.hover[0], this.hover[1], 7, 0, TAU); g.stroke(); this.tag(f.node ? 'Move burn here' : 'Plan a burn here', this.hover[0], this.hover[1] - 15, '#ffb347'); }
   }
+  // other ships: orbit line, dot and name
+  ships(f) {
+    const g = this.g; this.pins = []; if (!f.others) return;
+    for (const rec of f.others) {
+      const q = Sim.where(rec, f.t); if (!q) continue; const o = absPos(BODIES[q.body], f.t), [x, y] = this.xy(o.x + q.x, o.y + q.y), on = rec.id === f.tgt, c = on ? '#7ff0c0' : '#9aa5cc';
+      if (!q.landed && q.leg && isFinite(q.leg.k.T)) { const R = q.leg.k.ap * this.z; if (R > 10 && R < 6e3) { g.strokeStyle = c; g.globalAlpha = on ? 0.9 : 0.4; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i <= 120; i++) { const p = kepler(q.leg.s, q.leg.k.T * i / 120, BODIES[q.body].mu), [u, v] = this.xy(o.x + p.x, o.y + p.y); i ? g.lineTo(u, v) : g.moveTo(u, v); } g.stroke(); g.globalAlpha = 1; } }
+      g.fillStyle = c; g.strokeStyle = '#10132a'; g.lineWidth = 2; g.beginPath(); g.rect(x - 5, y - 5, 10, 10); g.fill(); g.stroke(); if (on || f.others.length < 9) this.tag(rec.name, x, y + 21, c); this.pins.push([x, y, rec.id]);
+    }
+  }
+  ship(x, y) { let b = null, d = 16; for (const p of this.pins || []) { const q = Math.hypot(p[0] - x, p[1] - y); if (q < d) { d = q; b = p[2]; } } return b; }
   near(x, y, r = 16) { let b = null, d = r; for (const p of this.pts) { const q = Math.hypot(p[0] - x, p[1] - y); if (q < d) { d = q; b = p; } } return b; }
 }
 window.OrbitMap = OrbitMap;

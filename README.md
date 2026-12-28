@@ -1,18 +1,27 @@
 # Farpost
 
-An original, realistic 3D rocket launch and spaceflight game. You run a post office with a launch pad: build a full-size rocket, reach orbit around a real-scale Earth, and deliver parcels to the Moon and Mars.
+An original, realistic 3D rocket launch and spaceflight game. You run a post office with a launch pad: design your own rockets and parts, launch from a real-scale Earth, dock ships in orbit, walk on other worlds, and run a career.
 
 **Play:** double-click `index.html` (Safari or Chrome). There is nothing to install and it works offline.
 
-**Real:** sizes, masses and distances of the Sun, Earth, Moon and Mars; day lengths; Earth's air density by height; engine efficiency, thrust and minimum throttle; drag through the speed of sound; heating; g-forces.
-**Simplified:** everything flies in one flat plane from the equator, orbits of worlds are perfect circles, gravity comes from one world at a time, and the rocket is a rigid body. The rockets are fictional.
+- **Build:** no ready-made rockets. Stack parts on an empty pad, or design tanks, engines, nose cones and frames in the workshop.
+- **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
+- **Outside:** walk on the ground, float in orbit, plant flags, take samples.
+- **Career (optional):** jobs, money, readings, research and recovered parts.
+- **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan.
 
-- `js/sim.js`: flight model, worlds, parts, autopilot (no browser code)
+**Real:** sizes, masses and distances of the worlds; day lengths; Earth's air density by height; engine efficiency and minimum throttle; drag through the speed of sound; heating; g-forces.
+**Simplified:** everything flies in one flat plane from the equator, orbits of worlds are perfect circles, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. The rockets are fictional.
+
+- `js/sim.js`: flight model, worlds, parts, docking, autopilot (no browser code)
+- `js/career.js`: jobs, research, money (no browser code)
+- `js/crew.js`: walking and floating outside
 - `js/view.js`: 3D view (three.js, in `vendor/`)
 - `js/map.js`: orbit map and burn planning
 - `js/main.js`: screens, controls, sound, voice, saving
+- `test/rockets.js`: rockets used only by the tests
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars; do node test/sim.test.js $m & done; wait
-    for h in a b c; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for m in math orbit moon mars dock land career worlds; do node test/sim.test.js $m & done; wait
+    for h in a b c d e; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
