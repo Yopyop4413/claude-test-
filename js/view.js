@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const { BODIES, HOME, PARTS, noise, height, rawHeight, groundAt, absPos, comOf, bottomOf, topOf, clamp } = Sim;
-const T = THREE, V3 = T.Vector3;
+const { partMesh, shipMesh } = Ship, T = THREE, V3 = T.Vector3;
 const Xax = new V3(1, 0, 0), Zax = new V3(0, 0, 1), Qa = new T.Quaternion(), Qb = new T.Quaternion();
 const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -127,71 +127,17 @@ class Land {
   }
 }
 
-// ---------- Ship parts ----------
+// ---------- Pad, courier and flags (rockets themselves are in ship.js) ----------
 const M = {}; const std = (c, r = 0.55, m = 0.05, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
 Object.assign(M, { red: std('#d3273e', 0.42), white: std('#f6f4ee', 0.5), blue: std('#2a56c6', 0.45), ink: std('#27304f', 0.6), metal: std('#aeb6c6', 0.35, 0.45), dark: std('#4a4f63', 0.5, 0.4), glass: std('#17304a', 0.12, 0.3), ply: std('#cf9f66', 0.8), char: std('#5b4038', 0.95), canopy: std('#d3273e', 0.8, 0, { side: T.DoubleSide }), canopy2: std('#f6f4ee', 0.8, 0, { side: T.DoubleSide }) });
 const cyl = (r1, r2, h, m, y = 0, s = 28, open) => { const q = new T.Mesh(new T.CylinderGeometry(r1, r2, h, s, 1, !!open), m); q.position.y = y; return q; };
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); return q; };
 const lathe = (pts, m, s = 28) => (pts[0][1] > pts[pts.length - 1][1] && (pts = [...pts].reverse()), 0) || new T.Mesh(new T.LatheGeometry(pts.map(p => new T.Vector2(p[0], p[1])), s), m);
-function bell(g, r, h, y, s = 1) { const q = lathe([[r * 0.34, h / 2], [r * 0.3, h * 0.25], [r * 0.55, -h * 0.05], [r * 0.8, -h * 0.3], [r * 0.9, -h / 2]], M.bell || (M.bell = std('#6a6f86', 0.35, 0.55, { side: T.DoubleSide }))); q.position.y = y; q.scale.setScalar(s); g.add(q); return q; }
 // The striped band is the ship's livery: airmail red, white and blue chevrons.
 function band(r, y, h = 0.34) {
   if (!M.air) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#f6f4ee'; x.fillRect(0, 0, 128, 32); [['#d3273e', 0], ['#2a56c6', 64], ['#d3273e', 128]].forEach(([k, o]) => { x.fillStyle = k; x.beginPath(); x.moveTo(o, 32); x.lineTo(o + 30, 32); x.lineTo(o + 46, 0); x.lineTo(o + 16, 0); x.fill(); x.beginPath(); x.moveTo(o - 128, 32); x.lineTo(o - 98, 32); x.lineTo(o - 82, 0); x.lineTo(o - 112, 0); x.fill(); }); const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.repeat.x = 5; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; M.air = std('#ffffff', 0.5, 0, { map: t }); }
   return cyl(r * 1.012, r * 1.012, h, M.air, y, 28, true);
 }
-const REF = { chute: [0.7, 0.55], cone: [1.6, 1], pod: [1.9, 1], probe: [0.6, 1], cargo: [1.5, 1], shield: [0.3, 1.05], ring: [0.3, 1], wren: [0.9, 0.7], finch: [1.6, 0.95], kettle: [6, 0.6] };
-function partMesh(id) {
-  const p = PARTS[id], q = REF[id]; if (!q) return rawPart(id, p);
-  const o = new T.Group(), g = rawPart(id, { ...p, h: q[0], r: q[1] }); g.scale.set(p.r / q[1], p.h / q[0], p.r / q[1]); o.add(g); return o;
-}
-function cluster(g, n, ring, r, h, y, mid) { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, q = bell(g, r, h, y); q.position.x = Math.cos(a) * ring; q.position.z = Math.sin(a) * ring; } if (mid) bell(g, r, h, y); }
-function rawPart(id, p) {
-  const g = new T.Group(), { h, r } = p, H = h / 2;
-  const add = (...m) => { m.forEach(q => g.add(q)); };
-  switch (id) {
-    case 'chute': add(lathe([[0, H], [r * 0.5, H * 0.75], [r * 0.85, 0], [r, -H]], M.red), cyl(r * 1.06, r * 1.06, 0.12, M.white, -H + 0.06)); break;
-    case 'cone': add(lathe([[0, H], [r * 0.25, H * 0.8], [r * 0.62, H * 0.2], [r * 0.9, -H * 0.5], [r, -H]], M.red)); break;
-    case 'pod': {
-      add(lathe([[0.5, H], [0.58, H * 0.9], [r * 0.97, -H * 0.62], [r, -H * 0.8], [r, -H]], M.white), band(r * 0.995, -H + 0.2, 0.3));
-      for (const s of [0, 1, 2, 3]) { const a = s * Math.PI / 2 + 0.0, w = new T.Mesh(new T.SphereGeometry(0.24, 18, 12), M.glass), k = new T.Mesh(new T.TorusGeometry(0.25, 0.05, 8, 24), M.red); w.scale.z = 0.35; for (const q of [w, k]) { q.position.set(Math.sin(a) * 0.78, 0.12, Math.cos(a) * 0.78); q.rotation.set(-0.27, 0, 0); q.rotation.order = 'YXZ'; q.rotation.y = a; add(q); } } break;
-    }
-    case 'probe': add(cyl(r, r, h * 0.8, M.ink), cyl(r * 0.8, r, 0.08, M.metal, H - 0.04), cyl(r, r, 0.08, M.metal, -H + 0.04)); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const q = box(0.42, 0.26, 0.06, M.blue, Math.sin(a) * r, 0, Math.cos(a) * r); q.rotation.y = a; add(q); } { const m = cyl(0.03, 0.03, 0.8, M.metal, H + 0.3); m.position.x = 0.5; add(m); } break;
-    case 'cargo': add(cyl(r * 0.98, r * 0.98, h, M.ply), cyl(r * 1.01, r * 1.01, 0.12, M.metal, H - 0.06), cyl(r * 1.01, r * 1.01, 0.12, M.metal, -H + 0.06)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; const s = box(0.14, h, 0.05, M.red, Math.sin(a) * r, 0, Math.cos(a) * r); s.rotation.y = a; const l = box(0.62, 0.42, 0.05, M.white, Math.sin(a + 0.75) * r, 0.1, Math.cos(a + 0.75) * r); l.rotation.y = a + 0.75; add(s, l); } break;
-    case 'shield': add(cyl(r, r * 0.86, h, M.char)); break;
-    case 'ring': add(cyl(r, r, h, M.dark), cyl(r * 1.03, r * 1.03, 0.09, M.blue)); break;
-    case 'fairing': break;
-    case 'wren': add(cyl(r * 1.3, r * 0.8, h * 0.4, M.dark, h * 0.3)); bell(g, r, h * 0.7, -h * 0.15); break;
-    case 'finch': add(cyl(r * 0.98, r * 0.6, h * 0.3, M.dark, h * 0.35)); bell(g, r, h * 0.8, -h * 0.1); break;
-    case 'heron': add(cyl(r, r, h * 0.45, M.ink, h * 0.27)); cluster(g, 8, r * 0.7, 0.5, h * 0.5, -h * 0.22, true); break;
-    case 'osprey': add(cyl(r, r * 0.9, h * 0.25, M.dark, h * 0.37)); cluster(g, 6, r * 0.62, 1.25, h * 0.7, -h * 0.12); break;
-    case 'gannet': add(cyl(r, r, h * 0.5, M.ink, h * 0.25)); cluster(g, 18, r * 0.86, 0.66, h * 0.46, -h * 0.25); cluster(g, 9, r * 0.45, 0.66, h * 0.46, -h * 0.25, true); break;
-    case 'kettle': add(cyl(r, r, h * 0.76, M.white, 0.1), lathe([[0, H], [r * 0.5, H * 0.92], [r, H * 0.72]], M.red), cyl(r * 1.02, r * 1.02, 0.5, M.red, -h * 0.2)); bell(g, r, h * 0.14, -h * 0.43); break;
-    case 'port': add(cyl(r * 0.62, r, h * 0.55, M.white, -h * 0.22, 32), cyl(r * 0.6, r * 0.6, h * 0.45, M.metal, h * 0.26, 32, true), cyl(r * 0.66, r * 0.66, 0.08, M.blue, H - 0.04, 32), box(r * 0.8, 0.05, 0.16, M.dark, 0, H * 0.7, 0)); for (let i = 0; i < 3; i++) { const a = i * 2.094, q = box(0.16, 0.26, 0.05, M.red, Math.sin(a) * r * 0.52, H + 0.02, Math.cos(a) * r * 0.52); q.rotation.y = a; add(q); } break;
-    case 'coach': add(cyl(r, r, h * 0.8, M.white, -h * 0.1, 48), cyl(r * 0.72, r, h * 0.1, M.white, H - h * 0.05, 48), band(r, -H + 0.5, 0.5), cyl(r * 1.004, r * 1.004, 0.16, M.blue, h * 0.12, 48, true)); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, w = cyl(0.27, 0.27, 0.1, M.glass, h * 0.02, 20), k = cyl(0.34, 0.34, 0.06, M.red, h * 0.02, 20); for (const q of [k, w]) { q.position.x = Math.sin(a) * r; q.position.z = Math.cos(a) * r; q.rotation.set(Math.PI / 2, 0, 0); q.rotation.order = 'YXZ'; q.rotation.y = a; add(q); } } break;
-    case 'lab': add(cyl(r, r, h, M.white, 0, 48), cyl(r * 1.004, r * 1.004, h * 0.34, M.blue, 0, 48, true)); for (const k of [-1, 1]) { const w = box(3.6, 0.06, 1.5, M.ink, k * (r + 2.1), 0, 0), q = box(3.7, 0.03, 0.08, M.metal, k * (r + 2.1), 0.05, 0); add(w, q); } for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, w = box(0.5, 0.5, 0.05, M.glass, Math.sin(a) * r, 0, Math.cos(a) * r); w.rotation.y = a; add(w); } break;
-    case 'puffer': add(cyl(r, r, h, M.dark, 0, 48)); for (let i = 0; i < 10; i++) { const a = i * 0.6283, q = new T.Mesh(new T.SphereGeometry(h * 0.42, 16, 12), M.red); q.position.set(Math.sin(a) * r * 0.9, 0, Math.cos(a) * r * 0.9); add(q); } break;
-    case 'mast': truss(add, r, h, M.metal); break;
-    case 'swift': add(cyl(r, r * 0.8, h * 0.34, M.dark, h * 0.33), cyl(r * 0.3, r * 0.3, h * 0.3, M.metal, h * 0.1)); bell(g, r * 0.8, h * 0.62, -h * 0.19); break;
-    case 'auk': add(cyl(r, r * 0.55, h * 0.24, M.dark, h * 0.38), cyl(r * 0.4, r * 0.4, h * 0.2, M.red, h * 0.2)); bell(g, r * 1.02, h * 0.74, -h * 0.13); break;
-    case 'petrel': add(cyl(r, r, h * 0.08, M.metal, H - h * 0.04, 40), cyl(r * 0.52, r * 0.52, h * 0.5, M.ink, h * 0.17, 32), cyl(r * 0.56, r * 0.56, 0.16, M.air ? M.air : M.blue, h * 0.3, 32, true)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, q = box(0.1, h * 0.5, 0.1, M.metal, Math.sin(a) * r * 0.75, h * 0.17, Math.cos(a) * r * 0.75); add(q); } bell(g, r * 0.62, h * 0.38, -h * 0.3); break;
-    default: { // tanks, and parts from the workshop
-      const paint = p.colour ? tint(p.colour) : M.white;
-      if (p.look === 'nose') { const q = []; for (let i = 0; i <= 14; i++) { const u = i / 14; q.push([r * Math.pow(Math.sin(u * Math.PI / 2), 0.8), H - u * h]); } add(lathe(q, paint, 40)); break; }
-      if (p.look === 'frame') { truss(add, r, h, paint); break; }
-      if (p.look === 'engine') {
-        const n = p.n; add(cyl(r, r * 0.92, h * 0.3, paint, h * 0.35, 40)); if (n === 1) bell(g, r * 0.95, h * 0.72, -h * 0.14);
-        else { const rings = n <= 7 ? [[n > 4 ? n - 1 : n, n > 4]] : n <= 19 ? [[Math.round((n - 1) * 0.67), false], [n - 1 - Math.round((n - 1) * 0.67), true]] : [[Math.round((n - 1) * 0.6), false], [Math.round((n - 1) * 0.3), false], [n - 1 - Math.round((n - 1) * 0.6) - Math.round((n - 1) * 0.3), true]]; const b = r * Math.min(0.46, 0.95 / Math.sqrt(n)); rings.forEach(([k, mid], i) => cluster(g, k, (r - b * 0.9) * (1 - i / rings.length * 0.95), b, h * 0.68, -h * 0.16, mid)); } break;
-      }
-      add(cyl(r, r, h, paint, 0, 48)); const seam = Math.max(1, Math.round(h / 3.2));
-      for (let i = 0; i <= seam; i++) add(cyl(r * 1.004, r * 1.004, 0.06, M.metal, -H + h * i / seam, 48, true));
-      const duct = box(0.34, h, 0.22, M.metal, 0, 0, r); add(duct);
-      if (h > 8) { add(cyl(r * 1.003, r * 1.003, h * 0.05, M.ink, -H + h * 0.46, 48, true), band(r, H - r * 0.9, r * 0.42)); }
-    }
-  }
-  return g;
-}
-const tints = {}; const tint = c => tints[c] || (tints[c] = std(c, 0.5));
-function truss(add, r, h, m) { const w = r * 0.68, n = Math.max(1, Math.round(h / (r * 1.6))), s = h / n; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(box(0.12, h, 0.12, m, x * w, 0, z * w)); for (let i = 0; i <= n; i++) for (const k of [-1, 1]) add(box(w * 2, 0.09, 0.09, m, 0, -h / 2 + i * s, k * w), box(0.09, 0.09, w * 2, m, k * w, -h / 2 + i * s, 0)); for (let i = 0; i < n; i++) for (const k of [-1, 1]) { const l = Math.hypot(w * 2, s), a = Math.atan2(w * 2, s), d = box(0.07, l, 0.07, m, 0, -h / 2 + (i + 0.5) * s, k * w), e = box(0.07, l, 0.07, m, k * w, -h / 2 + (i + 0.5) * s, 0); d.rotation.z = a * k; e.rotation.x = a * k; add(d, e); } }
 function courier() {                    // a post courier: round helmet, red satchel
   const g = new T.Group(), s = M.white, limb = (x, y, r, l, m) => { const j = new T.Group(); j.position.set(x, y, 0); j.add(cyl(r, r * 0.85, l, m, -l / 2, 14)); const e = new T.Mesh(new T.SphereGeometry(r * 1.25, 14, 10), M.ink); e.position.set(0, -l, 0.03); j.add(e); g.add(j); return j; };
   const body = cyl(0.27, 0.24, 0.6, s, 1.12, 20), head = new T.Mesh(new T.SphereGeometry(0.27, 24, 18), s), visor = new T.Mesh(new T.SphereGeometry(0.25, 24, 18), M.glass); head.position.y = 1.62; visor.position.set(0, 1.62, 0.075); visor.scale.set(0.88, 0.76, 0.95);
@@ -199,44 +145,17 @@ function courier() {                    // a post courier: round helmet, red sat
   g.userData.limb = [limb(-0.13, 0.82, 0.12, 0.72, s), limb(0.13, 0.82, 0.12, 0.72, s), limb(-0.33, 1.36, 0.09, 0.58, s), limb(0.33, 1.36, 0.09, 0.58, s)]; g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return g;
 }
 function flagMesh() { const g = new T.Group(); g.add(cyl(0.03, 0.03, 2.6, M.metal, 1.3, 8)); const q = box(1.1, 0.66, 0.02, M.white, 0.57, 2.2, 0), e = new T.Shape(); e.moveTo(-0.46, 0.22); e.lineTo(0, -0.08); e.lineTo(0.46, 0.22); e.lineTo(0.46, 0.15); e.lineTo(0, -0.16); e.lineTo(-0.46, 0.15); const m = new T.Mesh(new T.ShapeGeometry(e), std('#d3273e', 0.7, 0, { side: T.DoubleSide })); m.position.set(0.57, 2.2, 0.015); const n = m.clone(); n.position.z = -0.015; g.add(q, m, n, box(1.1, 0.03, 0.03, M.metal, 0.57, 2.54, 0)); g.traverse(k => { if (k.isMesh) k.castShadow = true; }); return g; }
-function sideMesh(slot, r) {
-  const g = new T.Group();
-  if (slot === 'packs') { const q = box(0.5, 1.5, 0.75, M.red, r + 0.14, 0, 0), c = box(0.52, 0.16, 0.77, M.white, r + 0.14, 0.45, 0); g.add(q, c); }
-  if (slot === 'fins') { const s = new T.Shape(); s.moveTo(0, 0.9); s.lineTo(1.1, -0.35); s.lineTo(1.1, -1.15); s.lineTo(0, -0.8); const q = new T.Mesh(new T.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false }), M.ink); q.scale.setScalar(2.4); q.position.set(r - 0.1, 0, -0.1); g.add(q); }
-  if (slot === 'legs') { const a = cyl(0.07, 0.07, 2.2, M.metal), b = cyl(0.05, 0.05, 1.5, M.dark), f = cyl(0.36, 0.42, 0.1, M.ink); a.name = 'leg'; a.position.set(r + 0.55, -0.4, 0); a.rotation.z = 0.5; b.position.set(r + 0.5, -0.95, 0); b.rotation.z = 1.15; f.position.set(r + 1.08, -1.36, 0); g.add(a, b, f); g.children.forEach(m => m.position.x -= r); g.scale.setScalar(1.7); const o = new T.Group(); g.position.x = r - 0.15; o.add(g); return o; }
-  if (slot === 'kettles') { const e = PARTS.kettle.r, k = partMesh('kettle'); k.position.x = r + e + 0.3; g.add(k, box(0.7, 0.6, 0.4, M.dark, r + 0.15, 8), box(0.7, 0.6, 0.4, M.dark, r + 0.15, -9)); }
-  return g;
-}
-// secs → group whose y axis is the design's own height scale
-function shipMesh(secs, o = {}) {
-  const G = new T.Group(), all = [];
-  secs.forEach((s, si) => s.items.forEach(i => all.push({ ...i, s, si }))); all.sort((a, b) => a.y - b.y);
-  all.forEach((it, k) => {
-    const g = partMesh(it.id); g.position.y = it.y; g.userData.idx = it.idx; G.add(g); if (it.flip) g.rotation.z = Math.PI;
-    const up = all[k + 1];
-    if (up && !it.flip && !up.flip) { const a = it.r, b = ['pod', 'chute', 'port', 'coach', 'mast'].includes(it.id) || PARTS[it.id].look === 'nose' || PARTS[it.id].look === 'frame' ? a : up.r; if (PARTS[it.id].kind !== 'engine' && Math.abs(a - b) > 0.3 && b < a) { const t = (a - b) * 1.7; g.add(cyl(b * 1.01, a, t, M.white, it.h / 2 + t / 2, 48)); } if (b > a + 0.3 && b - a < 1.2) g.add(cyl(b, a, it.h * 0.5, M.white, it.h * 0.25)); }
-    if (PARTS[it.id].kind === 'engine' && k > 0 && !it.flip) { const dn = all[k - 1]; const top = up ? Math.min(up.r, 1.85 > it.r ? 1.85 : it.r) : it.r; g.add(cyl(Math.max(top, it.r), Math.max(dn.r, it.r), it.h * 1.02, M.ink, 0, 48, true)); }   // interstage
-    const lift = { fins: -it.h / 2 + 2.6, legs: 0, packs: it.h * 0.1, kettles: it.s.ky - it.y };
-    for (const slot of ['fins', 'legs', 'packs', 'kettles']) {
-      const n = it.side[slot]; if (!n || (slot === 'kettles' && it.s.kgone)) continue;
-      for (let q = 0; q < n; q++) { const m = sideMesh(slot, it.r); m.position.y = slot === 'legs' ? it.flip ? -it.h / 2 + 1.5 : Math.min(0, it.s.y0 - it.y + 1.5) : lift[slot]; m.rotation.y = q / n * Math.PI * 2 + (slot === 'kettles' ? 0 : slot === 'legs' ? Math.PI / 4 : n === 4 && it.side.kettles ? Math.PI / 4 : 0); g.add(m); }
-    }
-  });
-  G.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
-  return G;
-}
-
 // ---------- Exhaust + smoke ----------
 const flameMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { w: { value: 1 }, t: { value: 0 }, p: { value: 1 }, k: { value: new T.Color('#ffb36b') } },
   vertexShader: LOGV + 'uniform float w;varying vec2 u;varying float f; void main(){u=uv; vec3 q=position; q.xz*=1.+(w-1.)*sqrt(-q.y); vec4 m=modelViewMatrix*vec4(q,1.); f=abs(dot(normalize(normalMatrix*normal),normalize(m.xyz))); gl_Position=projectionMatrix*m;\n#include <logdepthbuf_vertex>\n}',
-  fragmentShader: LOGF + 'uniform float t,p;uniform vec3 k;varying vec2 u;varying float f; void main(){\n#include <logdepthbuf_fragment>\n float y=1.-u.y; float a=pow(1.-y,1.6)*pow(f,1.3)*(.85+.15*sin(y*38.-t*50.)); vec3 c=mix(vec3(1.,.97,.88),k,smoothstep(0.,.55,y)); gl_FragColor=vec4(c*a*1.5*p,1.);}' });
+  fragmentShader: LOGF + 'uniform float t,p;uniform vec3 k;varying vec2 u;varying float f; void main(){\n#include <logdepthbuf_fragment>\n float y=1.-u.y,h=min(1.,p*1.6); float n=sin(y*31.-t*46.+sin(u.x*25.)*1.6)*.5+.5,n2=sin(y*13.-t*31.+sin(u.x*12.6+t*9.)*2.)*.5+.5; float d=pow(max(0.,sin(y*46.)),6.)*exp(-y*7.)*h; float e=pow(f,1.2); float a=pow(1.-y,1.5)*e*(.72+.16*n+.18*n2)*smoothstep(0.,.02,y+.012); vec3 hot=mix(k,vec3(1.,.9,.66),.72); vec3 c=mix(hot,k,smoothstep(.02,.34,y)); c=mix(c,k*vec3(.85,.5,.42),smoothstep(.35,1.,y)); gl_FragColor=vec4((c*a*1.05+hot*d*e*.6)*(.35+.65*p),1.);}' });
 class Smoke {
   constructor(scene, n = 1600) {
     this.n = n; this.i = 0; this.pos = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.d = new Float32Array(n * 4); // size, alpha, life, shade
     const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(this.pos, 3)); g.setAttribute('d', new T.BufferAttribute(this.d, 4));
-    this.m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 }, l: { value: 1 } },
-      vertexShader: LOGV + 'attribute vec4 d;uniform float h;varying vec2 q; void main(){q=d.yw; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=d.y>0.?min(700.,d.x*h/-m.z):0.;\n#include <logdepthbuf_vertex>\n}',
-      fragmentShader: LOGF + 'uniform float l;varying vec2 q; void main(){\n#include <logdepthbuf_fragment>\n vec2 p=gl_PointCoord*2.-1.; float r=dot(p,p); if(r>1.)discard; vec3 c=q.y>1.?mix(vec3(1.,.35,.12),vec3(1.,.9,.6),q.y-1.):vec3(q.y)*l*(1.05-.25*p.y*.5); gl_FragColor=vec4(c,q.x*(1.-r)*(1.-r*.4)); }' }));
+    this.m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 }, l: { value: 1 }, s: { value: new V3(0, 1, 0) } },
+      vertexShader: LOGV + 'attribute vec4 d;uniform float h;varying vec2 q;varying float w; void main(){q=d.yw; w=float(gl_VertexID)*7.13; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=d.y>0.?min(700.,d.x*h/-m.z):0.;\n#include <logdepthbuf_vertex>\n}',
+      fragmentShader: LOGF + 'uniform float l;uniform vec3 s;varying vec2 q;varying float w; float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.85);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);} void main(){\n#include <logdepthbuf_fragment>\n vec2 p=gl_PointCoord*2.-1.; float m=ns(p*2.2+w)*.62+ns(p*5.3+w)*.38; float r=dot(p,p)+(m-.5)*1.1; if(r>1.||dot(p,p)>1.)discard; vec3 n=normalize(vec3(p.x+(m-.5)*1.3,-p.y+(ns(p*3.1-w)-.5)*1.3,.75)); float g=smoothstep(-.35,.9,dot(n,s)); vec3 c=q.y>1.?mix(vec3(1.,.35,.12),vec3(1.,.9,.6),q.y-1.):mix(vec3(.5,.52,.58),vec3(1.,.975,.94),g)*q.y*l; gl_FragColor=vec4(c,q.x*smoothstep(1.,.35,r)*smoothstep(1.,.7,dot(p,p))); }' }));
     this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
   }
   add(x, y, z, vx, vy, vz, size, a, shade) { const i = this.i = (this.i + 1) % this.n; this.pos.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.d.set([size, a, 1, shade], i * 4); }
@@ -251,7 +170,7 @@ class Smoke {
 class View {
   constructor(canvas) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-    r.setClearColor(0x07070f); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = true;
+    r.setClearColor(0x07070f); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = true; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; this.skies = Ship.skies(r);
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(50, 1, 0.3, 4e12);
     this.yaw = 0.35; this.pitch = 0.1; this.dist = 34; this.sd = 34; this.scale = 1; this.slow = 0;
     this.sun = new T.DirectionalLight(0xfff1dc, 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12;
@@ -416,12 +335,14 @@ class View {
     // light: dim at night, tinted by air
     let day = clamp((S.x * ca + S.y * sa) * 4 + 0.6, 0, 1); if (f.alt > 60e3) { const d = -(f.x * S.x + f.y * S.y); day = d > 0 && f.r * f.r - d * d < b.R * b.R ? 0 : 1; }
     const airy = b.atm ? Math.exp(-Math.max(0, f.alt) / b.H / 1.6) : 0; this.sun.intensity = 3.1 * day; this.sun.position.copy(S).multiplyScalar(320); this.hemi.position.set(ca, sa, 0); this.hemi.intensity = 0.55 + 1.5 * airy * day; if (b.sky) this.hemi.color.setRGB(...mix3([0.75, 0.78, 1], mix3(b.sky, [1, 1, 1], 0.45), airy)); this.hemi.groundColor.set(b.sea ? '#6d7658' : b.col).multiplyScalar(near ? 0.8 : 0.35);
+    Ship.light(airy > 0.12 ? this.skies.air : this.skies.space, airy > 0.12 ? (0.25 + 0.75 * airy) * (0.12 + 0.88 * day) : 0.25 + 0.6 * day);
+    const sc = this.sun.shadow.camera, sw = o.home ? 85 : clamp(Math.max(this.H * 0.62 + 6, this.sd * 0.42), 12, 85); if (Math.abs(sw / sc.right - 1) > 0.08) { sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.02 + sw * 0.0012; }   // tight shadows on small ships
     this.r.shadowMap.autoUpdate = true; this.sun.castShadow = f.agl < 400 || this.sd < 260;
     // ship
     const com = comOf(f.secs); this.ship.rotation.z = f.ang - Math.PI / 2; this.body.position.y = -com;
     const s = f.secs[0], rho = f.rho(), on = !f.dead && !o.yard; let F = 0;
     for (const m of this.flames) { const p = on && (s.lit || s.klit) ? (m.solid ? (s.klit && s.kf > 0 ? 1 : 0) : s.fuel > 0 ? f.lvl : 0) : 0; m.m.visible = p > 0; if (!p) continue; F = Math.max(F, p); const thin = 1 - Math.min(1, rho / 1.2), wide = 1 + thin ** 3 * (m.vac ? 3 : 7), L = m.r * (13 + 9 * p + thin ** 3 * 22) * (1 + 0.05 * Math.random()); m.m.scale.set(1, L, 1); m.m.material.uniforms.w.value = wide * 1.6; m.m.material.uniforms.t.value = this.time; m.m.material.uniforms.p.value = (0.45 + 0.55 * p) * (1 - 0.72 * thin ** 3); }
-    this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) : 0;
+    Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) : 0;
     const c = Math.cos(f.ang), n = Math.sin(f.ang), bl = s.y0 - com; this.glow.intensity = F * 9000; this.glow.position.set(c * (bl - 10), n * (bl - 10), 0);
     const dx = this.last && this.last.b === b.i ? f.x - this.last.x : 0, dy = this.last && this.last.b === b.i ? f.y - this.last.y : 0; this.last = { x: f.x, y: f.y, b: b.i };
     if (Math.hypot(dx, dy) > 4000) this.smoke.clear();
@@ -429,11 +350,11 @@ class View {
     if (F && rho > 0.02 && dt) for (let i = 0; i < 5; i++) {
       const near = f.agl < 90, a = Math.random() * 6.28, j = (Math.random() - 0.5) * W, l = bl - W * (9 + Math.random() * 10); let x = c * l, y = n * l; const g = near && -l > -gy; if (g) { x = ca * gy; y = sa * gy; }
       const v = g ? 30 + 45 * Math.random() : 5, tx = Math.cos(a) * v, tz = Math.sin(a) * v * 0.8;
-      this.smoke.add(x + j, y, j, g ? -sa * -tx : dx / dt * 0.02 + j * 3, g ? sa * 7 + ca * tx : dy / dt * 0.02 + j * 3, g ? tz : j * 4, W * (2.6 + Math.random() * 2.2), 0.5 * Math.min(1, rho * 3), 0.84 + Math.random() * 0.16); }
+      this.smoke.add(x + j, y, j, g ? -sa * -tx : dx / dt * 0.02 + j * 3, g ? sa * 7 + ca * tx : dy / dt * 0.02 + j * 3, g ? tz : j * 4, W * (2.6 + Math.random() * 2.2), 0.62 * Math.min(1, rho * 3), 0.8 + Math.random() * 0.2); }
     if (on && b.i === HOME && f.landed && !f.launched && dt && Math.random() < 0.5) { const e = f.secs[Math.floor(Math.random() * f.secs.length)], k = e.r; this.smoke.add(sa * k, e.y0 + (e.y1 - e.y0) * 0.9 - com, 0.5, 5 + Math.random() * 3, -1.5, Math.random() * 2, 1.4, 0.3, 1); }   // boil-off venting
     if (on && f.vert < 0 && f.heat > 0.3 && dt) for (let i = 0; i < 3; i++) { const v = Math.hypot(f.vx, f.vy) || 1, L = topOf(f.secs) - s.y0; const x = f.vx / v, y = f.vy / v, j = (Math.random() - 0.5) * 5, l = Math.random() * L * 0.4; this.smoke.add(x * l - y * j, y * l + x * j, (Math.random() - 0.5) * 2.4, dx / dt - x * 40, dy / dt - y * 40, 0, 2 + 4 * f.heat, 0.5 * Math.min(1, f.heat * 1.5), 1.2 + 0.8 * Math.random()); }
     if (on && dt && f.puffing && !f.landed) { const tx = f.input.tx || 0, ty = f.input.ty || 0, L = (topOf(f.secs) - s.y0) / 2; for (const k of [-1, 1]) for (const z of [-1, 1]) { const jx = -(c * tx - n * ty), jy = -(n * tx + c * ty); this.smoke.add(c * L * k * 0.8 - n * W * z * Math.abs(tx) + jx * W, n * L * k * 0.8 + c * W * z * Math.abs(tx) + jy * W, (Math.random() - 0.5) * W, jx * 9, jy * 9, (Math.random() - 0.5) * 2, 0.5, 0.35, 1); } }
-    this.smoke.m.material.uniforms.h.value = this.h * this.r.getPixelRatio() / 2 / Math.tan(cam.fov * Math.PI / 360) * 2; this.smoke.m.material.uniforms.l.value = 0.25 + 0.75 * day; this.smoke.step(dt, dx, dy);
+    this.smoke.m.material.uniforms.h.value = this.h * this.r.getPixelRatio() / 2 / Math.tan(cam.fov * Math.PI / 360) * 2; this.smoke.m.material.uniforms.l.value = 0.25 + 0.75 * day; this.smoke.m.material.uniforms.s.value.copy(S).transformDirection(cam.matrixWorldInverse); this.smoke.step(dt, dx, dy);
     for (const d of this.debris) { d.life -= dt; const r = Math.hypot(d.x, d.y), g = -b.mu / r ** 3; const rh = b.atm ? b.rho0 * Math.exp(-(r - b.R) / b.H) : 0, sp = Math.hypot(d.vx, d.vy), k = 1 / (1 + 0.00015 * rh * sp * dt); d.vx = (d.vx + g * d.x * dt) * k; d.vy = (d.vy + g * d.y * dt) * k; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.h.rotation.z += d.w * dt; d.h.position.set(d.x - f.x, d.y - f.y, d.z); if (r < b.R + groundAt(b, d.x, d.y) || f.warp > 0 && f.canRail() || d.life < 0) { d.life = -1; this.scene.remove(d.h); d.h.traverse(m => m.isMesh && m.geometry.dispose()); } } this.debris = this.debris.filter(d => d.life > 0);
     // parachute trails the airflow
     const K = this.canopy, want = f.chute === 2 && !f.landed && !f.dead ? (0.22 + 0.78 * Math.min(1, f.reef * 1.1)) : 0; K.userData.s += (want - K.userData.s) * Math.min(1, dt * 3); K.visible = K.userData.s > 0.03 && !f.dead;
@@ -441,5 +362,5 @@ class View {
     this.r.render(this.scene, cam);
   }
 }
-window.View = View; View.partMesh = partMesh; View.sideMesh = sideMesh; View.courier = courier;
+window.View = View; View.courier = courier;
 })();

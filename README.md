@@ -16,6 +16,7 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - `js/sim.js`: flight model, worlds, parts, docking, autopilot (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
 - `js/crew.js`: walking and floating outside
+- `js/ship.js`: how rocket parts look: shapes, metal and paint surfaces, reflections
 - `js/view.js`: 3D view (three.js, in `vendor/`)
 - `js/map.js`: orbit map and burn planning
 - `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
