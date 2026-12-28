@@ -294,8 +294,12 @@ class View {
     this.tower = lattice(80, 3.2, steel, 5); this.tower.position.set(-11, 0, -3); this.arms = [0, 1, 2].map(() => { const a = new T.Group(); a.add(box(6, 1, 1.4, steel, 5, 0, 0), box(6, 0.2, 1.8, rust, 5, 0.6, 0)); this.tower.add(a); return a; }); this.tower.add(box(8, 1.2, 8, steel, 0, 80, 0)); g.add(this.tower);
     for (const [x, z] of [[-58, -46], [58, -46], [0, 66]]) { const m = lattice(105, 1.6, steel, 8); m.position.set(x, -2, z); const r = cyl(0.18, 0.4, 22, wall, 116, 8); m.add(r); g.add(m); }      // lightning masts
     for (let i = 0; i < 3; i++) { const s = new T.Mesh(new T.SphereGeometry(9, 32, 20), wall); s.position.set(-130 - i * 26, 9, -90 + i * 12); g.add(s); for (let k = 0; k < 6; k++) { const a = k * 1.047, l = cyl(0.4, 0.4, 9, steel, 4, 8); l.position.x = s.position.x + Math.cos(a) * 7.6; l.position.z = s.position.z + Math.sin(a) * 7.6; g.add(l); } }
-    const hall = new T.Group(); hall.add(box(70, 92, 60, wall, 0, 46, 0), box(46, 58, 40, wall, 50, 29, 4), box(13, 82, 0.6, dark, -14, 41, 30.2), box(13, 82, 0.6, dark, 14, 41, 30.2), box(71, 4, 61, std('#2a56c6', 0.7), 0, 90, 0), box(47, 2.4, 41, std('#d3273e', 0.7), 50, 57, 4)); hall.position.set(90, -2, -620); g.add(hall);
+    const hall = new T.Group(); hall.add(box(70, 92, 60, wall, 0, 46, 0), box(46, 58, 40, wall, 50, 29, 4), box(13, 82, 0.6, dark, -14, 41, 30.2), box(13, 82, 0.6, dark, 14, 41, 30.2), box(71, 4, 61, std('#2a56c6', 0.7), 0, 90, 0), box(47, 2.4, 41, std('#d3273e', 0.7), 50, 57, 4)); hall.position.set(165, -2, -330); g.add(hall);
     const water = lattice(46, 3, steel, 6); water.position.set(96, -2, 26); const tank = new T.Mesh(new T.SphereGeometry(8, 28, 18), wall); tank.position.y = 50; tank.scale.y = 0.8; water.add(tank); g.add(water);
+    // tracking dish and post office, both named on the space center screen
+    const dish = new T.Group(), bowl = new T.Mesh(new T.SphereGeometry(20, 36, 14, 0, 6.2832, 0, 1.05), std('#f1efe8', 0.6, 0.05, { side: T.DoubleSide })), horn = cyl(0.5, 0.5, 20, steel, 12, 8), head = new T.Group(); bowl.scale.y = -0.75; bowl.position.y = 15; head.add(bowl, horn, cyl(1.6, 1.6, 2.4, rust, 22, 16)); head.position.y = 24; head.rotation.set(0.5, 0, 0.55); dish.add(cyl(5, 8, 22, wall, 11, 24), box(30, 7, 18, wall, 0, 3.5, 6), box(30.4, 1.6, 18.4, std('#2a56c6', 0.7), 0, 6.4, 6), head); dish.position.set(-175, -2, -250); g.add(dish);
+    const office = new T.Group(), roof = new T.Mesh(new T.CylinderGeometry(0.1, 26, 12, 4), std('#a33a3a', 0.8)); roof.rotation.y = Math.PI / 4; roof.position.y = 24; roof.scale.set(1.35, 1, 0.95); office.add(box(46, 18, 31, std('#cdb48c', 0.85), 0, 9, 0), roof, box(8, 11, 0.6, std('#2a56c6', 0.6), 0, 5.5, 15.8), box(16, 5, 0.6, wall, 0, 14.4, 15.8), cyl(0.3, 0.3, 34, steel, 17, 8)); for (const x of [-17, -10, 10, 17]) office.add(box(4, 6, 0.5, M.glass, x, 8, 15.7)); office.position.set(-78, -2, -110); office.rotation.y = 0.35; g.add(office);
+    this.spots = { yard: [165, 92, -330], pad: [0, 40, 0], ships: [-175, 46, -250], office: [-78, 30, -110] };
     g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = !m.userData.flat; } }); this.scene.add(g); this.padH = groundAt(BODIES[HOME], 0, 1);
   }
   scatter() {
@@ -351,6 +355,16 @@ class View {
     this.halo = new T.Mesh(new T.CylinderGeometry(p.r * 1.07, p.r * 1.07, p.h, 28, 1, true), new T.MeshBasicMaterial({ color: 0x2a56c6, transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false })); g.add(this.halo);
   }
   pick(x, y) { const w = this.r.domElement.getBoundingClientRect(), r = new T.Raycaster(); r.setFromCamera(new T.Vector2((x - w.left) / w.width * 2 - 1, 1 - (y - w.top) / w.height * 2), this.cam); const h = r.intersectObject(this.body, true)[0]; if (!h) return -1; let o = h.object; while (o && o.userData.idx === undefined) o = o.parent; return o ? o.userData.idx : -1; }
+  spot(k) { const [x, y, z] = this.spots[k], v = new V3(x, y, z).add(this.pad.position).project(this.cam); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h }; }
+  // where a dragged part would go: the joint nearest the pointer, and how far off the ship it is
+  slot(x, y) {
+    const n = this.items.length; if (!n) { const v = new V3(0, 0, 0).project(this.cam); return { i: 0, off: Math.abs((v.x + 1) / 2 * this.w - x) * 0.4 }; }
+    let best = 0, d = 1e9, off = 0; const at = i => { const k = Math.min(i, n - 1), g = this.body.children.find(c => c.userData.idx === k), h = PARTS[this.items[k].id].h / 2; return new V3(0, g.position.y + (i === n ? -h : h), 0); };
+    for (let i = 0; i <= n; i++) { const v = this.body.localToWorld(at(i)).project(this.cam), px = (v.x + 1) / 2 * this.w, q = Math.abs((1 - v.y) / 2 * this.h - y); if (q < d) { d = q; best = i; off = Math.abs(px - x); } }
+    return { i: best, off, y: at(best).y };
+  }
+  joint(s) { if (!this.jm) { this.jm = new T.Mesh(new T.TorusGeometry(1, 0.03, 10, 64), new T.MeshBasicMaterial({ color: 0xffc05c, depthTest: false })); this.jm.rotation.x = Math.PI / 2; this.jm.renderOrder = 9; } this.jm.removeFromParent(); if (s && s.y !== undefined) { const r = Math.max(...this.items.map(q => PARTS[q.id].r)); this.jm.scale.setScalar(r * 1.25); this.jm.position.y = s.y; this.body.add(this.jm); } }
+  fade(i, on) { const g = this.body.children.find(c => c.userData.idx === i); if (g) g.visible = !on; }
   drop(e, f) {
     f = this.local(f);
     const g = new T.Group(); let n = [];
@@ -376,7 +390,7 @@ class View {
     // sunlight comes in slightly from the side so hulls and hills get shape
     const S = this.S.set(...rot(-mx, -my), 0).normalize(); S.z = 0.5; S.normalize();
     // camera orbits the ship; "up" is away from the ground
-    this.sd += (this.dist - this.sd) * Math.min(1, dt * 9); const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), X = [sa, -ca], q = Math.sin(this.yaw) * cp, w = Math.cos(this.yaw) * cp, mid = o.yard ? 0 : -this.sd * 0.05;
+    this.sd += (this.dist - this.sd) * Math.min(1, dt * 9); const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), X = [sa, -ca], q = Math.sin(this.yaw) * cp, w = Math.cos(this.yaw) * cp, mid = o.home ? 44 : o.yard ? 0 : -this.sd * 0.05;
     let px = (X[0] * q + ca * sp) * this.sd + ca * mid, py = (X[1] * q + sa * sp) * this.sd + sa * mid, pz = w * this.sd;
     const W0 = this.walker, Q = this.at = [0, 0, 0]; this.man.visible = !!W0;
     if (W0) {
@@ -389,6 +403,8 @@ class View {
     if (b.amp) { const r = Math.hypot(f.x + px, f.y + py, pz), g = b.R + height(b, (f.x + px) / r, (f.y + py) / r, pz / r) + 1.2; if (r < g) { const k = g - r; px += (f.x + px) / r * k; py += (f.y + py) / r * k; } }
     if (this.shake > 0.01) { const k = this.shake * 0.2 * this.sd / 60; px += (Math.random() - 0.5) * k; py += (Math.random() - 0.5) * k; }
     cam.position.set(px, py, pz); cam.up.set(ca, sa, 0); W0 ? cam.lookAt(...Q) : cam.lookAt(ca * mid, sa * mid, 0); cam.near = 0.3; cam.updateMatrixWorld();
+    // on small windows the stack list and shelf cover the right and bottom, so slide the rocket clear of them
+    const sx = o.yard && !o.home && this.w <= 900 ? this.w <= 480 ? 92 : 105 : 0, key = sx && [sx, this.w, this.h].join(); if (key !== this.vk) { this.vk = key; if (sx) cam.setViewOffset(this.w, this.h, sx, 75, this.w, this.h); else cam.clearViewOffset(); }
     this.star.position.copy(cam.position); this.dome.position.copy(cam.position); this.disc.position.copy(cam.position).addScaledVector(S, 3e9); this.disc.scale.setScalar(6e8);
     // air belongs to this world, or to its parent if this world has none
     const setAir = (u, c) => { const p = c.i === b.i ? 0 : absPos(c, t), [qx, qy] = p ? rot(mx - p.x, my - p.y) : [f.x, f.y]; u.uC.value.set((qx + px) / c.R, (qy + py) / c.R, pz / c.R); u.uS.value.copy(S); if (u.uR) u.uR.value = c.R; if (c.atm) { u.uH.value = c.H / c.R; u.uTop.value = 1 + c.haze / c.R; u.uSky.value.fromArray(c.sky); u.uK.value = c.rho0 > 1 ? 0.2 : 0.16; } else { u.uK.value = 0; u.uSky.value.set(0, 0, 0); } };
@@ -425,5 +441,5 @@ class View {
     this.r.render(this.scene, cam);
   }
 }
-window.View = View; View.partMesh = partMesh; View.sideMesh = sideMesh;
+window.View = View; View.partMesh = partMesh; View.sideMesh = sideMesh; View.courier = courier;
 })();

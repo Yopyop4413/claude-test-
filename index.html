@@ -3,41 +3,46 @@
 <head>
 <meta charset="utf-8">
 <title>Farpost</title>
-<meta name="claude:search" content="Farpost is a realistic 3D rocket building and spaceflight simulator. Design your own tanks and engines, launch from Earth, dock ships in orbit, walk on other worlds, and run a career with jobs and research across the real-scale solar system from Mercury to Titan. Orbit map, autopilot, spoken countdown. Space flight simulator, rocket builder, orbital mechanics game.">
+<meta name="claude:search" content="Farpost is a realistic 3D rocket building and spaceflight simulator. Start at a coastal space center, drag parts together in the assembly yard, launch from Earth, fly by an attitude ball and stage list, dock ships in orbit, walk on other worlds, and run a career. Dark graphite cockpit panels over a bright launch pad. Space flight simulator, rocket builder, orbital mechanics game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="yard">
+<body class="home">
 <canvas id="view" tabindex="0" aria-label="Rocket view"></canvas>
 <canvas id="map" hidden aria-label="Orbit map"></canvas>
 <div id="load"><h1>Farpost</h1><p>Sorting the mail…</p></div>
 
-<header id="bar">
-  <strong>Farpost</strong>
-  <span id="menu"></span>
-</header>
+<header id="bar"><strong>Farpost</strong><span id="purse"></span><span id="menu"></span></header>
 
-<aside id="parts" class="card only-yard" aria-label="Parts"><div class="scroll" id="shelf"></div></aside>
+<nav id="home" class="only-home" aria-label="Space center"></nav>
 
-<aside id="ship" class="card only-yard" aria-label="Your rocket">
+<section id="craft" class="only-yard card">
   <input id="name" maxlength="24" aria-label="Ship name" placeholder="Name your ship" autocomplete="off" spellcheck="false">
-  <div class="row"><select id="preset" aria-label="Load a rocket"></select><button id="undo" title="Undo (⌘Z)">Undo</button></div>
-  <ol id="stack"></ol>
-  <div id="sides"></div>
-  <div id="sum"></div>
-  <button id="go" class="main">Launch <kbd>Space</kbd></button>
-</aside>
+  <select id="preset" aria-label="My rockets"></select>
+  <button id="undo" title="Undo (⌘Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
+  <button id="go" class="main">Launch</button>
+</section>
+<aside id="parts" class="card only-yard" aria-label="Parts"><div id="tabs" role="tablist"></div><div id="shelf"></div></aside>
+<aside id="ship" class="card only-yard" aria-label="Your rocket"><h2>Stack</h2><ol id="stack"></ol><div id="sides"></div></aside>
+<section id="sum" class="card only-yard" aria-label="Report"></section>
+<div id="tip" class="card" hidden></div><img id="ghost" alt="" hidden>
 
+<section id="clock" class="only-fly card"><div><span id="met"></span><b id="warp">1×</b></div><div id="warps"></div></section>
 <section id="nums" class="only-fly card"></section>
-<section id="clock" class="only-fly card"></section>
-<section id="stages" class="only-fly card"></section>
+<section id="alt" class="only-fly card"><button id="altk" title="Switch between height above sea level and above ground"></button><div id="drum"></div><div id="climb"><i></i></div><div id="air"></div></section>
+<section id="res" class="only-fly card"></section>
+<section id="acts" class="only-fly"></section>
+<section id="stages" class="only-fly"><div id="list" class="card"></div><button id="fire" class="main" data-a="stage"></button></section>
 <section id="dial" class="only-fly card">
-  <canvas id="gauge" width="360" height="360"></canvas>
-  <label id="thr"><span id="thrv">100%</span><input id="throttle" type="range" min="0" max="100" value="100" aria-label="Throttle"></label>
+  <button id="spd" title="Switch between ground, orbit and target speed"></button>
   <div id="modes"></div>
+  <label id="thr"><input id="throttle" type="range" min="0" max="100" value="100" aria-label="Throttle"><span id="thrv">100%</span></label>
+  <canvas id="gauge" width="400" height="400" aria-label="Attitude ball"></canvas>
+  <div id="gee"><div><i></i></div><span id="geev"></span></div>
 </section>
 <section id="burn" class="only-fly card" hidden></section>
+<section id="crew" class="only-fly card" hidden><img alt="Your courier"><button data-a="out">Go outside</button></section>
 <div id="touch" class="only-fly"><button data-hold="1" aria-label="Turn left">⟲</button><button data-hold="-1" aria-label="Turn right">⟳</button></div>
 <section id="outside" class="only-fly card" hidden></section>
 <div id="mark" hidden></div>

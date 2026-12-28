@@ -18,10 +18,10 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - `js/crew.js`: walking and floating outside
 - `js/view.js`: 3D view (three.js, in `vendor/`)
 - `js/map.js`: orbit map and burn planning
-- `js/main.js`: screens, controls, sound, voice, saving
+- `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
 - `test/rockets.js`: rockets used only by the tests
 
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds; do node test/sim.test.js $m & done; wait
-    for h in a b c d e; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
