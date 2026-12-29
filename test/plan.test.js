@@ -1,7 +1,7 @@
 // The rocket builder's sums: adjustments, side boosters, trips, checks, share codes and the test flight.
 const S = require('../js/sim.js'), P = require('../js/plan.js'), A = require('assert'), R = require('./rockets.js'), copy = o => JSON.parse(JSON.stringify(o)), near = (a, b, e, m) => A(Math.abs(a - b) <= e, `${m}: ${a} vs ${b}`);
 const run = d => { const g = P.tryout(d); let q; while (!(q = g.next()).done); return q.value; };
-for (const b of ['moon', 'mars', 'venus', 'mercury', 'jupiter', 'europa', 'titan']) console.log(b.padEnd(9), P.trip(b, { land: true, back: true }).map(l => `${l.k} ${Math.round(l.dv)}`).join('  '));
+for (const b of ['moon', 'mars', 'venus', 'mercury', 'jupiter', 'europa', 'titan', 'ceres', 'enceladus', 'neptune', 'triton', 'pluto']) console.log(b.padEnd(9), P.trip(b, { land: true, back: true }).map(l => `${l.k} ${Math.round(l.dv)}`).join('  '));
 { const m = P.trip('moon', { land: true, back: true }).map(l => l.dv); near(m[1], 3130, 40, 'to the Moon'); near(m[2], 820, 40, 'into Moon orbit'); const a = P.trip('mars'); near(a[1].dv, 3600, 80, 'to Mars'); near(a[2].dv, 2100, 150, 'into Mars orbit'); }
 // adjustments change the physics the way they should
 const base = R.Postcard, twk = (i, t, side) => { const d = copy(base); d[i].t = t; if (side) d[i].side = side; return d; };

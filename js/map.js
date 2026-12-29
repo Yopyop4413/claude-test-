@@ -13,10 +13,10 @@ class OrbitMap {
   // ---------- Camera ----------
   fit(f) { this.f = f; this.focus = f.body; const o = f.orb, b = f.b, r = isFinite(o.ap) && o.ap < b.soi ? Math.max(o.ap, b.R * 1.4) : Math.min(b.soi, Math.max(f.r * 1.6, b.R * 3)); this.z = this.k = Math.min(this.w, this.h) * 0.27 / r; this.px = 0; this.py = -this.h * 0.08; this.ease = null; }
   most() { return this.focus === 'ship' ? this.F / 3e5 : this.F / (BODIES[this.focus].R * 1.25); }
-  zoom(q) { this.z = clamp(this.z * q, 1e-10, this.most()); }
+  zoom(q) { this.z = clamp(this.z * q, 2e-11, this.most()); }
   look(i) {
     if (this.o && !calm.matches) this.ease = { o: this.o, k: this.k, at: performance.now() }; this.focus = i; this.px = 0; this.py = -this.h * 0.08;
-    if (i === 'ship') this.z = this.F / Math.max(3e6, (this.f ? this.f.alt : 0) * 3); else { const b = BODIES[i], far = b.kids.length ? Math.max(...b.kids.map(k => k.a)) * 1.15 : b.R * 3.4; this.z = Math.min(this.w, this.h) * 0.42 / far; }
+    if (i === 'ship') this.z = this.F / Math.max(3e6, (this.f ? this.f.alt : 0) * 3); else { const b = BODIES[i], far = b.kids.length ? (i ? Math.max(...b.kids.map(k => k.a)) : BODIES[10].a) * 1.15 : b.R * 3.4; this.z = Math.min(this.w, this.h) * 0.42 / far; }
     this.z = Math.min(this.z, this.most());
   }
   cycle(d) { const l = ['ship', ...BODIES.map(b => b.i)]; this.look(l[(l.indexOf(this.focus) + d + l.length) % l.length]); }

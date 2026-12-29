@@ -3,7 +3,7 @@
 'use strict';
 const { BODIES, HOME, PARTS, noise, height, rawHeight, absPos, comOf, bottomOf, topOf, clamp, RUNWAY, dot, cross3, len, mul, add, unit, turnZ, spinAbout, square, toward, east, xyz, vxyz } = Sim;
 const { partMesh, shipMesh } = Ship, T = THREE, V3 = T.Vector3;
-const Xax = new V3(1, 0, 0), Zax = new V3(0, 0, 1), Qa = new T.Quaternion(), Qb = new T.Quaternion(), M4 = new T.Matrix4(), vec = a => new V3(...a);
+const Xax = new V3(1, 0, 0), Yax = new V3(0, 1, 0), Zax = new V3(0, 0, 1), Qa = new T.Quaternion(), Qb = new T.Quaternion(), M4 = new T.Matrix4(), vec = a => new V3(...a);
 const pose = (q, nose, roof) => q.setFromRotationMatrix(M4.makeBasis(vec(cross3(nose, roof)), vec(nose), vec(roof)));   // ships point along y, roof along z
 const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -20,6 +20,13 @@ const PAL = {   // colour by height, as a share of each world's relief
   europa: [['#8a5a3c', -1], ['#b79a80', -0.35], ['#d8d0c0', 0], ['#efece4', 1]],
   ganymede: [['#57504a', -1], ['#7f756a', -0.2], ['#a79c8d', 0.2], ['#d7d0c4', 1]],
   titan: [['#4a2c12', -1], ['#7c4f1f', -0.2], ['#a8712e', 0.2], ['#cf9a4c', 1]],
+  callisto: [['#3f372f', -1], ['#5f5449', -0.2], ['#857768', 0.25], ['#cfc6b8', 1]],
+  enceladus: [['#9fc3d2', -1], ['#cfe2ea', -0.3], ['#eaf3f6', 0.1], ['#ffffff', 1]],
+  ceres: [['#4b4844', -1], ['#6c6863', -0.1], ['#8f8a83', 0.35], ['#c9c6c0', 1]],
+  triton: [['#a98a80', -1], ['#cdb0a6', -0.25], ['#e0d0c8', 0.15], ['#f3ece8', 1]],
+  pluto: [['#4a2a1c', -1], ['#8a5c42', -0.25], ['#c4a083', 0.1], ['#efe2d0', 1]],
+  uranus: [['#9ed3da', 0], ['#addfe4', 0.5], ['#c0e9ec', 1]],
+  neptune: [['#3f68bb', 0], ['#5585d2', 0.45], ['#79a5e6', 0.85], ['#b9d3f5', 1]],
   jupiter: [['#8f5a3c', 0], ['#c9966c', 0.25], ['#efe0c6', 0.5], ['#d9b48c', 0.75], ['#f6eee0', 1]],
   saturn: [['#b9995f', 0], ['#d8bd84', 0.4], ['#efdcae', 0.75], ['#f7ecca', 1]]
 };
@@ -27,14 +34,16 @@ for (const k in PAL) PAL[k] = PAL[k].map(([c, h]) => [hex(c), h]);
 function ground(b, h, x, y, z) {
   const p = PAL[b.id]; let q = b.amp ? h / b.amp : 0;
   if (b.gas) {                         // cloud bands, stirred by noise, with one big storm on Jupiter
-    const w = z + noise(x * 3, y * 3, z * 9, 3) * 0.045 + noise(x * 6, y * 6, z * 11, 4) * 0.012; q = 0.5 + 0.5 * Math.sin(w * (b.id === 'jupiter' ? 26 : 19)) * (0.75 + 0.25 * noise(1, 2, z * 7, 5));
+    const w = z + noise(x * 3, y * 3, z * 9, 3) * 0.045 + noise(x * 6, y * 6, z * 11, 4) * 0.012; q = 0.5 + 0.5 * Math.sin(w * ({ jupiter: 26, uranus: 7, neptune: 12 }[b.id] || 19)) * (0.75 + 0.25 * noise(1, 2, z * 7, 5));
     let c = p[0][0]; for (let i = 1; i < p.length; i++) if (q > p[i - 1][1]) c = mix3(p[i - 1][0], p[i][0], clamp((q - p[i - 1][1]) / (p[i][1] - p[i - 1][1]), 0, 1));
-    if (b.id === 'jupiter') { const d = Math.hypot((x + 0.2) * 1.0, (z + 0.36) * 2.1) + (y > 0 ? 9 : 0); c = mix3(c, hex('#b8492e'), clamp((0.2 - d) * 9, 0, 0.85)); } return c;
+    if (b.id === 'jupiter') { const d = Math.hypot((x + 0.2) * 1.0, (z + 0.36) * 2.1) + (y > 0 ? 9 : 0); c = mix3(c, hex('#b8492e'), clamp((0.2 - d) * 9, 0, 0.85)); }
+    if (b.id === 'neptune') { const d = Math.hypot(x - 0.3, (z + 0.34) * 2.2) + (y > 0 ? 9 : 0); c = mix3(c, hex('#24427f'), clamp((0.17 - d) * 10, 0, 0.8)); } return c;
   }
   const n = noise(x * 90, y * 90, z * 90, 5) * 0.06 + noise(x * 9, y * 9, z * 9, 6) * 0.1;
   if (!(b.sea && h < 0)) q += b.sea ? Math.max(0, n * Math.min(1, q * 8)) : n;
   let c = p[0][0]; for (let i = 1; i < p.length; i++) if (q > p[i - 1][1]) c = mix3(p[i - 1][0], p[i][0], clamp((q - p[i - 1][1]) / (p[i][1] - p[i - 1][1]), 0, 1));
   if (b.sea && h >= 0) { const dry = clamp((0.34 - Math.abs(Math.abs(z) - 0.38)) * 4, 0, 1) * clamp(noise(x * 3, y * 3, z * 3, 77) * 2 + 0.1, 0, 1); c = mix3(c, hex('#c9a873'), dry * clamp(q * 60, 0, 1)); }
+  if (b.id === 'pluto') { const d = Math.hypot(x - 0.2, (z - 0.12) * 1.25 + Math.abs(x - 0.2) * 0.5) + (y > 0 ? 9 : 0) + n * 0.4; c = mix3(c, hex('#f3e8d8'), clamp((0.42 - d) * 12, 0, 0.9)); }   // the pale plain
   const ice = b.i === HOME || b.id === 'mars' ? clamp((Math.abs(z) - (b.sea ? 0.9 : 0.955) + n * 0.25) * 14, 0, 1) : 0; if (ice) c = mix3(c, [0.93, 0.95, 0.97], ice);
   const g = 1 + (b.sea && h < 0 ? 0 : noise(x * 90000, y * 90000, z * 90000, 8) * 0.07 + noise(x * 4000, y * 4000, z * 4000, 9) * 0.06); return [c[0] * g, c[1] * g, c[2] * g];
 }
@@ -182,6 +191,7 @@ class View {
     this.sun = new T.DirectionalLight(0xfff1dc, 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -85; c.right = c.top = 85; c.near = 1; c.far = 700;
     this.hemi = new T.HemisphereLight(0xffffff, 0x886666, 1); this.scene.add(this.sun, this.sun.target, this.hemi);
+    this.wx = Weather.NONE; this.zap = 0; this.rain = this.drops(); this.scene.add(this.rain);
     this.stars(); this.sky(); this.globes(); this.land = new Land(this.scene); this.padSite(); this.scatter();
     this.ship = new T.Group(); this.scene.add(this.ship); this.smoke = new Smoke(this.scene); this.debris = []; this.time = 0; this.S = new V3();
     this.near = new Map(); this.man = courier(); this.man.visible = false; this.scene.add(this.man); this.flags = []; this.poles = []; this.flames = []; this.glow = new T.PointLight(0xffa050, 0, 260); this.scene.add(this.glow); this.beam = new T.SpotLight(0xfff3dc, 0, 900, 0.5, 0.6, 1); this.wash = new T.PointLight(0xdfe9ff, 0, 400, 1); this.beam.visible = this.wash.visible = false; this.scene.add(this.beam, this.beam.target, this.wash); this.nav = ['#ff3040', '#30ff70'].map(c => { const m = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), new T.MeshBasicMaterial({ color: c })); m.visible = false; this.scene.add(m); return m; });
@@ -196,10 +206,33 @@ class View {
     this.disc = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(s), blending: T.AdditiveBlending, depthWrite: false })); this.disc.renderOrder = 1; this.disc.frustumCulled = false; this.scene.add(this.disc);
   }
   sky() {
-    this.dome = new T.Mesh(new T.SphereGeometry(100, 24, 16), new T.ShaderMaterial({ side: T.BackSide, blending: T.CustomBlending, depthTest: false, depthWrite: false, uniforms: airU(),   // not flagged transparent, so it paints before the ship and land
+    this.dome = new T.Mesh(new T.SphereGeometry(100, 24, 16), new T.ShaderMaterial({ side: T.BackSide, blending: T.CustomBlending, depthTest: false, depthWrite: false, uniforms: { ...airU(), uCov: { value: 0 }, uHi: { value: 1 }, uAt: { value: new T.Vector2() }, uE: { value: new V3() }, uN: { value: new V3() }, uLit: { value: 1 }, uThru: { value: 1 }, uFl: { value: 0 } },   // not flagged transparent, so it paints before the ship and land
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: AIR + 'varying vec3 d; void main(){ gl_FragColor=air(normalize(d),1e9); }' }));
+      fragmentShader: AIR + `varying vec3 d; uniform float uCov,uHi,uLit,uFl,uThru; uniform vec2 uAt; uniform vec3 uE,uN;
+      float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+      float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
+      float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*ns(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.1; a*=.5; } return s; }
+      void main(){ vec3 v=normalize(d); vec4 c=air(v,1e9);
+        if(uCov>0.&&uHi>0.){ vec3 U=normalize(uC); float m=dot(v,U); if(m>.012){                       // a flat sheet of cloud overhead (uHi is how far up, in km)
+          vec2 g=vec2(dot(v,uE),dot(v,uN)),p=(uAt+g*uHi/m)*.42; float n=fb(p),k=smoothstep(.0,.2,n-(.74-.62*uCov)),deep=smoothstep(.1,.55,n-(.74-.62*uCov)),far=smoothstep(.012,.12,m);
+          float edge=fb(p+normalize(vec2(dot(uS,uE),dot(uS,uN))+1e-4)*.16)-n, sun=pow(max(dot(v,uS),0.),18.);
+          vec3 w=mix(vec3(1.,.99,.97),vec3(.56,.60,.66),clamp(deep*.75+uCov*.35-edge*1.6,0.,1.))*(.05+.95*uLit)+vec3(1.,.85,.62)*sun*.35*(1.-deep)*uLit+uFl*vec3(.7,.75,1.);
+          w=mix(mix(c.rgb,vec3(.66,.70,.75)*(.05+.95*uLit),uCov*.7),w,far); k*=mix(uCov*uCov,1.,far)*uThru; c=vec4(mix(c.rgb,w,k),max(c.a,k)); }
+        else c.rgb=mix(c.rgb,vec3(.66,.70,.75)*(.05+.95*uLit),uCov*uCov*.7*uThru); }
+        gl_FragColor=c; }` }));
     this.dome.renderOrder = -5; this.dome.frustumCulled = false; this.scene.add(this.dome);
+  }
+  drops() {                             // rain: streaks in a box around the camera
+    const n = 3200, p = new Float32Array(n * 6), g = new T.BufferGeometry(); this.fall = Array.from({ length: n }, () => [Math.random() * 60 - 30, Math.random() * 40, Math.random() * 60 - 30, 0.8 + Math.random() * 0.5]); g.setAttribute('position', new T.BufferAttribute(p, 3));
+    const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: '#c9d6e2', transparent: true, opacity: 0.42, depthWrite: false })); m.frustumCulled = false; m.visible = false; return m;
+  }
+  weather(f, dt, U, day) {              // clouds overhead, rain below them, and lightning. Returns how much light is left
+    const w = f.body === HOME && this.dome.visible ? this.wx : Weather.NONE, u = this.dome.material.uniforms, h = f.alt, low = h < Weather.BASE, E = east(U), N = cross3(U, E), k = low ? clamp((Weather.BASE - h) / 300, 0, 1) : 0;
+    u.uCov.value = w.cov; u.uHi.value = low ? Math.max(0.12, (Weather.BASE - h) / 1e3) : 0; u.uE.value.set(...E); u.uN.value.set(...N); const p = f.b.i === HOME ? Sim.siteOf(f.here) : [0, 0]; u.uAt.value.set(this.time * 0.006 + p[0] / 1e3 * Math.sign(E[0] || 1), p[1] / 1e3 * Math.sign(N[2] || 1)); u.uLit.value = day * (1 - 0.45 * w.rain); u.uThru.value = k;
+    if (w.storm > 0.5 && k > 0 && dt && !this.calm) { this.zap = Math.max(0, this.zap - dt * 3.5); if (Math.random() < dt * 0.09) { this.zap = 1; this.onZap?.(0.6 + Math.random() * 3.5); } } else this.zap = 0; u.uFl.value = this.zap * 0.6;
+    const r = this.rain, wet = w.rain * k; r.visible = wet > 0.02;
+    if (r.visible) { const a = r.geometry.attributes.position, c = this.cam.position, n = Math.round(this.fall.length * wet); r.position.copy(c); r.quaternion.setFromUnitVectors(Yax, vec(U)); for (let i = 0; i < n; i++) { const q = this.fall[i]; q[1] -= 24 * q[3] * dt; if (q[1] < -20) q[1] += 40; const y = q[1] > 20 ? q[1] - 40 : q[1]; a.setXYZ(i * 2, q[0], y, q[2]); a.setXYZ(i * 2 + 1, q[0] + 0.05, y + 0.75 * q[3], q[2]); } a.needsUpdate = true; r.geometry.setDrawRange(0, n * 2); r.material.opacity = 0.42 * (0.25 + 0.75 * day); }
+    this.wet = wet; return 1 - (0.86 + 0.08 * w.rain) * w.cov ** 2 * k;
   }
   globes() {
     this.globe = BODIES.map(b => {
@@ -383,7 +416,8 @@ class View {
     if (this.pad.visible && f.alt < 5e3) this.base.update(this.time, dt);
     // light: dim at night, tinted by air
     let day = clamp(dot(sun, U) * 4 + 0.6, 0, 1); if (f.alt > 60e3) { const d = -dot(f.pos, sun); day = d > 0 && f.r * f.r - d * d < b.R * b.R ? 0 : 1; }
-    const airy = b.atm ? Math.exp(-Math.max(0, f.alt) / b.H / 1.6) : 0; this.sun.intensity = 3.1 * day; this.sun.position.copy(S).multiplyScalar(o.home ? 700 : 320).add(this.sun.target.position.set(...C)); this.sun.target.updateMatrixWorld(); this.hemi.position.set(...U); this.hemi.intensity = 0.55 + 1.5 * airy * day; if (b.sky) this.hemi.color.setRGB(...mix3([0.75, 0.78, 1], mix3(b.sky, [1, 1, 1], 0.45), airy)); this.hemi.groundColor.set(b.sea ? '#6d7658' : b.col).multiplyScalar(near ? 0.8 : 0.35);
+    const dry = this.weather(f, dt, U, day); this.disc.visible = dry > 0.6;
+    const airy = b.atm ? Math.exp(-Math.max(0, f.alt) / b.H / 1.6) : 0; this.sun.intensity = 3.1 * day * dry; this.sun.position.copy(S).multiplyScalar(o.home ? 700 : 320).add(this.sun.target.position.set(...C)); this.sun.target.updateMatrixWorld(); this.hemi.position.set(...U); this.hemi.intensity = (0.55 + 1.5 * airy * day) * (0.45 + 0.55 * dry) + this.zap * 2.5; if (b.sky) this.hemi.color.setRGB(...mix3([0.75, 0.78, 1], mix3(b.sky, [1, 1, 1], 0.45), airy)); this.hemi.groundColor.set(b.sea ? '#6d7658' : b.col).multiplyScalar(near ? 0.8 : 0.35);
     Ship.light(airy > 0.12 ? this.skies.air : this.skies.space, airy > 0.12 ? (0.25 + 0.75 * airy) * (0.12 + 0.88 * day) : 0.25 + 0.6 * day);
     const sc = this.sun.shadow.camera, sw = o.home ? 330 : clamp(Math.max(this.H * 0.62 + 6, this.sd * 0.42), 12, 85); if (Math.abs(sw / sc.right - 1) > 0.08) { sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.far = o.home ? 1500 : 700; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.02 + sw * 0.0012; }   // tight shadows on small ships
     this.r.shadowMap.autoUpdate = true; this.sun.castShadow = f.agl < 400 || this.sd < 260;

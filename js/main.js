@@ -18,7 +18,8 @@ const km = m => { const a = Math.abs(m); return a < 1e4 ? `${m.toFixed(0)} m` : 
 const dur = s => { if (!isFinite(s)) return '–'; s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, q = n => String(n).padStart(2, '0'); return d ? `${d}d ${h}h` : h ? `${h}:${q(m)}:${q(s % 60)}` : `${m}:${q(s % 60)}`; };
 window.UI = { km, dur };
 
-const view = new View($('view')), map = new OrbitMap($('map'));
+const still = matchMedia('(prefers-reduced-motion:reduce)'), view = new View($('view')), map = new OrbitMap($('map'));
+view.onZap = wait => setTimeout(() => { if (!paused && !title) snd.thud(0.9 - wait * 0.15, 160, 2.6); }, wait * 1000);   // thunder follows the flash
 let bay = 'yard', design = [], flight, yard = true, home = false, title = {}, cat = 'Command', showMap = false, sel = -1, past = [], future = [], got = [], muted = store.get('muted', false), plan = {}, planAge = 9, paused = false;
 // every ship you have out there, one shared clock, planted flags, and the career if there is one
 let fleet = [], cur = null, clock = 0, flags = [], career = null, walker = null, pumpDir = 0, shipName = '';
@@ -61,6 +62,7 @@ const snd = { on() { if (this.c || muted) return; try { const c = this.c = new (
   level() { if (this.c) this.m.gain.value = opts.vol ** 2; },
   set(v, air) { if (!this.c) return; const t = this.c.currentTime; this.g.gain.setTargetAtTime(muted ? 0 : v * (0.12 + 0.5 * air), t, 0.08); this.f.frequency.setTargetAtTime(140 + 900 * air * v, t, 0.1); },
   thud(v = 0.5, f = 300, len = 0.4) { if (!this.c || muted) return; const c = this.c, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.buf; q.type = 'lowpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(q).connect(g).connect(this.m); s.start(t, Math.random()); s.stop(t + len); },
+  wet(v) { if (!this.c || !this.buf) return; if (!this.rg) { if (v < 0.02) return; const c = this.c, s = c.createBufferSource(), q = c.createBiquadFilter(), g = this.rg = c.createGain(); s.buffer = this.buf; s.loop = true; q.type = 'highpass'; q.frequency.value = 1400; g.gain.value = 0; s.connect(q).connect(g).connect(this.m); s.start(); } this.rg.gain.setTargetAtTime(muted ? 0 : v * 0.7, this.c.currentTime, 0.4); },
   beep(f, len = 0.13) { if (!this.c || muted) return; const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.01); g.gain.setValueAtTime(0.3, t + len); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.08); o.connect(g).connect(this.m); o.start(t); o.stop(t + len + 0.1); },
   ding() { if (!this.c || muted) return; [660, 880, 1320].forEach((f, i) => { const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.11; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(this.m); o.start(t); o.stop(t + 0.55); }); } };
 
@@ -289,7 +291,7 @@ function launch(fresh = true) {
   const crew = manifest(true); start0 = { career: copy(career), people: copy(people), fleet: copy(fleet), clock, flags: copy(flags) };
   if (fresh) { const t = daylight(clock); if (t > clock + 60) toast(`Waited ${dur(t - clock)} for daylight.`); clock = t; }
   view.select(-1); const f = new Flight(design, null, clock, { bay }); view.clear(); cur = uid(); f.label = shipName.trim() || 'Mail ship'; f.paid = 0; f.crew = crew.map(q => q.id); f.skill = Career.skills(crew); start0.id = cur; join(f); if (fleet.some(r => r.name === f.label)) f.label += ' ' + (fleet.filter(r => r.name.startsWith(f.label)).length + 1);
-  view.setShip(f); mode(false); view.dist = clamp(view.H * 2.25 + 10, 18, 420); if (f.prone) { view.yaw = -1.25; view.pitch = 0.2; } toast(f.prone ? 'Space starts the engines, Shift adds power, S lifts the nose. G takes off for you.' : 'Space starts the countdown. G lets the autopilot fly to orbit.', '', 6000); $('view').focus(); planAge = 9; hud(true);
+  view.setShip(f); mode(false); view.dist = clamp(view.H * 2.25 + 10, 18, 420); if (f.prone) { view.yaw = -1.25; view.pitch = 0.2; } toast(f.prone ? 'Space starts the engines, Shift adds power, S lifts the nose. G takes off for you.' : 'Space starts the countdown. G lets the autopilot fly to orbit.', '', 6000); if (!M && opts.wx) { const w = Weather.at(clock); if (w.id !== 'clear') toast(`Weather at the ${f.prone ? 'runway' : 'pad'}: ${w.name.toLowerCase()}.`, '', 6000); } $('view').focus(); planAge = 9; hud(true);
 }
 function resume(s, id = cur || uid()) { cur = id; const f = new Flight(null, s); view.clear(); join(f); view.setShip(f); mode(false); view.dist = clamp(view.H * 2 + 10, 25, 420); if (f.plane && f.inAir) { view.yaw = -1.35; view.pitch = 0.2; } planAge = 9; map.z = 0; hud(true); }
 function flyShip(id) {                  // take over a ship already out there, bringing it up to the present
@@ -463,7 +465,7 @@ function read(id) {
 }
 
 // ---------- Main menu, saves, settings and pause ----------
-let saves = store.get('saves', []), opts = { vol: 1, music: 0.6, pic: 'auto', ...store.get('opts', {}) };
+let saves = store.get('saves', []), opts = { vol: 1, music: 0.6, pic: 'auto', wx: '1', ...store.get('opts', {}) };
 const full = v => v && (typeof v === 'object' ? Object.keys(v).length : v), saveNow = () => saves.find(q => q.id === slot), byAge = () => [...saves].sort((a, b) => b.at - a.at);
 if (raw.get('saves') === null && ['design', 'design2', 'plane1', 'fleet', 'career', 'mine', 'custom', 'got', 'flight2'].some(k => full(peek('', k)))) saves.push({ id: '', name: 'My post office', at: Date.now() });     // somebody who played before there were saves
 const putSaves = () => store.set('saves', saves), touch = () => { const q = saveNow(); if (q) { q.at = Date.now(); putSaves(); keep(); } };
@@ -488,8 +490,8 @@ function loadGame() {
 function look() { view.fixed = opts.pic !== 'auto'; if (view.fixed) view.scale = opts.pic === 'high' ? 1 : 0.5; else view.scale = 1; view.resize(innerWidth, innerHeight); }
 function settings(then) {
   const isFull = document.fullscreenElement || document.webkitFullscreenElement;
-  ask(`<h2>Settings</h2><div class="opts"><label><span>Sound</span><select data-o="snd"><option value="1">On</option><option value="" ${muted ? 'selected' : ''}>Off</option></select></label><label><span>Volume</span><input type="range" data-o="vol" min="0.05" max="1" step="0.05" value="${opts.vol}"></label><label><span>Music</span><input type="range" data-o="music" min="0" max="1" step="0.05" value="${opts.music}"></label><label><span>Picture</span><select data-o="pic">${[['auto', 'Automatic'], ['high', 'Sharpest'], ['low', 'Fastest']].map(([k, n]) => `<option value="${k}" ${opts.pic === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label><span>Full screen</span><button data-full>${isFull ? 'Leave' : 'Turn on'}</button></label></div>`, [['Done', then]]);
-  $('dlg').oninput = $('dlg').onchange = e => { const k = e.target.dataset.o, v = e.target.value; if (k === 'snd' && !v !== muted) act.snd(); if (k === 'vol') { opts.vol = +v; snd.level(); if (e.type === 'change') snd.ding(); } if (k === 'music') { opts.music = +v; snd.on(); } if (k === 'pic' && e.type === 'change') { opts.pic = v; look(); } store.set('opts', opts); };
+  ask(`<h2>Settings</h2><div class="opts"><label><span>Sound</span><select data-o="snd"><option value="1">On</option><option value="" ${muted ? 'selected' : ''}>Off</option></select></label><label><span>Volume</span><input type="range" data-o="vol" min="0.05" max="1" step="0.05" value="${opts.vol}"></label><label><span>Music</span><input type="range" data-o="music" min="0" max="1" step="0.05" value="${opts.music}"></label><label><span>Picture</span><select data-o="pic">${[['auto', 'Automatic'], ['high', 'Sharpest'], ['low', 'Fastest']].map(([k, n]) => `<option value="${k}" ${opts.pic === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label><span>Weather</span><select data-o="wx"><option value="1">On</option><option value="" ${opts.wx ? '' : 'selected'}>Always clear</option></select></label><label><span>Full screen</span><button data-full>${isFull ? 'Leave' : 'Turn on'}</button></label></div>`, [['Done', then]]);
+  $('dlg').oninput = $('dlg').onchange = e => { const k = e.target.dataset.o, v = e.target.value; if (k === 'snd' && !v !== muted) act.snd(); if (k === 'vol') { opts.vol = +v; snd.level(); if (e.type === 'change') snd.ding(); } if (k === 'music') { opts.music = +v; snd.on(); } if (k === 'pic' && e.type === 'change') { opts.pic = v; look(); } if (k === 'wx') opts.wx = v; store.set('opts', opts); };
   $('dlg').onclick = e => { if (e.target.matches('[data-full]')) { act.full(); e.target.textContent = isFull ? 'Turn on' : 'Leave'; } };
 }
 function drawTitle() {
@@ -808,6 +810,7 @@ function frame(now) {
   requestAnimationFrame(frame); const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; if (document.hidden || dt <= 0) return; if (raw < 200) view.pace(raw);
   if (title) playMusic();
   padStep(dt);
+  view.wx = title || M || !opts.wx ? Weather.NONE : Weather.at(yard ? clock : flight.t); view.calm = still.matches; snd.wet(title || showMap && !yard || paused ? 0 : view.wet || 0);
   if (title) { title.f.advance(dt); title.f.events.length = 0; title.age = (title.age || 0) + dt; view.yaw = title.yaw + title.turn * title.age + (title.turn ? 0 : 0.07 * Math.sin(title.age * 0.12)); $('mark').hidden = true; return view.render(title.f, dt, { title: true, ajar: true, lift: title.lift }); }
   const f = flight; paused = $('dlg').open || !!shoot; if (M) schoolFrame(); playMusic();
   if (!yard && !paused) {

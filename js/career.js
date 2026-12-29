@@ -33,7 +33,7 @@ const POLICY = [{ id: 'grant', name: 'Research grants', d: 'Jobs pay 20% less, a
 const on = (c, id) => !!(c.pol || []).includes(id), cutOf = c => 1 - (on(c, 'grant') ? 0.2 : 0) - (on(c, 'press') ? 0.1 : 0) - (on(c, 'reuse') ? 0.1 : 0), left = (c, j) => Math.max(0, Math.round(j.pay * cutOf(c)) - j.adv);
 function policy(c, id) { const p = c.pol ||= []; if (p.includes(id)) c.pol = p.filter(q => q !== id); else if (p.length >= cap(c, 'office')) return false; else p.push(id); return true; }
 const trust = (c, d) => { c.rep = Math.max(0, Math.min(100, (c.rep ?? 20) + d)); };
-const FAR = { earth: 1, moon: 3, venus: 5, mars: 6, mercury: 8, jupiter: 8, io: 11, europa: 11, ganymede: 10, saturn: 11, titan: 13, sun: 4 };
+const FAR = { earth: 1, moon: 3, venus: 5, mars: 6, mercury: 8, jupiter: 8, io: 11, europa: 11, ganymede: 10, saturn: 11, titan: 13, sun: 4, ceres: 8, callisto: 10, enceladus: 13, uranus: 14, neptune: 16, triton: 18, pluto: 18 };
 const WHERE = { pad: ['on the ground', 0.8], ground: ['on the ground', 6], low: ['low in the air', 2.5], high: ['high in the air', 3.5], near: ['in low space', 5], far: ['in deep space', 5], sample: ['from the soil', 8] };
 const situation = f => f.landed ? (f.body === S.HOME ? 'pad' : 'ground') : f.b.atm && f.alt < f.b.atm ? (f.alt < f.b.H * 2 ? 'low' : 'high') : f.alt < f.b.R * 0.4 ? 'near' : 'far';
 const PAY = v => Math.round(v * 0.6 / 5) * 5;
@@ -55,7 +55,7 @@ function read(c, f, kind = situation(f)) { const v = worth(c, f, kind), k = f.b.
 // ---- jobs
 function makeJob(c) {
   const R = Math.random, lvl = c.done, pick = a => a[Math.floor(R() * a.length)], id = 'j' + ++c.n;
-  const worlds = ['moon', ...(lvl > 6 ? ['mars', 'venus'] : []), ...(lvl > 9 ? ['mercury', 'jupiter'] : []), ...(lvl > 12 ? ['io', 'europa', 'ganymede', 'titan', 'saturn'] : [])], solid = worlds.filter(w => !BODIES[idx(w)].gas);
+  const worlds = ['moon', ...(lvl > 6 ? ['mars', 'venus'] : []), ...(lvl > 9 ? ['mercury', 'jupiter'] : []), ...(lvl > 12 ? ['io', 'europa', 'ganymede', 'titan', 'saturn', 'callisto', 'ceres'] : []), ...(lvl > 16 ? ['enceladus', 'uranus', 'neptune', 'triton', 'pluto'] : [])], solid = worlds.filter(w => !BODIES[idx(w)].gas);
   const kinds = [...(lvl < 4 ? ['alt'] : []), ...(lvl > 0 ? ['orbit', 'home'] : []), ...(lvl > 2 ? ['fly', 'dock'] : []), ...(lvl > 3 ? ['round', 'drop', 'walk'] : []), ...(c.tech.includes('rover') ? ['drive', 'mine'] : []), ...(c.tech.includes('plane') ? ['air', 'air'] : []), ...(lvl > 1 ? ['polar'] : []), ...(c.tech.includes('upper') && lvl > 1 ? ['sat', 'haul'] : []), ...(c.tech.includes('dock') && lvl > 3 ? ['station', 'stock', 'rescue', 'grab'] : []), ...(c.tech.includes('dock') && c.tech.includes('rover') ? ['rock'] : []), ...(lvl > 1 ? ['stay'] : []), ...(lvl > 2 ? ['snap'] : []), ...(c.tech.includes('upper') && c.tech.includes('power') && lvl > 3 ? ['high'] : [])], k = pick(kinds), w = pick(worlds), s = pick(solid), far = q => 0.55 + 0.45 * FAR[q];
   if (k === 'alt') { const n = [30, 60, 90, 120, 180, 250][Math.min(5, lvl + Math.floor(R() * 4))]; return { id, k, n, pay: PAY(45 + Math.round(n * 0.3)), text: `Fly higher than ${n} km` }; }
   if (k === 'orbit') { const lo = 160 + Math.floor(R() * 8) * 40, hi = lo + 120; return { id, k, lo, hi, pay: PAY(150 + Math.round(lo * 0.12)), text: `Park a ship in Earth orbit, all of it between ${lo} and ${hi} km` }; }

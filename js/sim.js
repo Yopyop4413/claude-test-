@@ -29,7 +29,14 @@ const BODIES = [
   { id: 'europa', tilt: 0.0082, node: 1, name: 'Europa', parent: 6, R: 1560.8e3, mu: 3.2027e12, a: 6.711e8, th0: 2.7, w: 2.048e-5, atm: 0, amp: 900, freq: 3.4, oct: 12, seed: 73, col: '#d5cdbb' },
   { id: 'ganymede', tilt: 0.0031, node: 2, name: 'Ganymede', parent: 6, R: 2634.1e3, mu: 9.8878e12, a: 1.0704e9, th0: 4.4, w: 1.016e-5, atm: 0, amp: 2500, freq: 2.8, oct: 12, seed: 79, craters: true, col: '#a3988a' },
   { id: 'saturn', tilt: 0.0434, node: 1.98, name: 'Saturn', parent: 0, R: 60268e3, mu: 3.79312e16, a: 1.42673e12, th0: 2.9, w: 1.6379e-4, atm: 1000e3, H: 59e3, haze: 450e3, rho0: 0.19, snd: 850, amp: 0, gas: true, rings: [7.45e7, 1.368e8], col: '#dcc48f', sky: [0.90, 0.80, 0.58] },
-  { id: 'titan', tilt: 0.466, node: 0, name: 'Titan', parent: 10, R: 2574.7e3, mu: 8.9781e12, a: 1.22187e9, th0: 1.2, w: 4.561e-6, atm: 600e3, H: 21e3, haze: 260e3, rho0: 5.4, snd: 195, amp: 1200, freq: 2.4, oct: 12, seed: 83, col: '#c98f3c', sky: [0.84, 0.56, 0.22] }
+  { id: 'titan', tilt: 0.466, node: 0, name: 'Titan', parent: 10, R: 2574.7e3, mu: 8.9781e12, a: 1.22187e9, th0: 1.2, w: 4.561e-6, atm: 600e3, H: 21e3, haze: 260e3, rho0: 5.4, snd: 195, amp: 1200, freq: 2.4, oct: 12, seed: 83, col: '#c98f3c', sky: [0.84, 0.56, 0.22] },
+  { id: 'callisto', tilt: 0.0035, node: 1.4, name: 'Callisto', parent: 6, R: 2410.3e3, mu: 7.1793e12, a: 1.8827e9, th0: 5.3, w: 4.357e-6, atm: 0, amp: 2600, freq: 2.6, oct: 12, seed: 89, craters: true, col: '#7d7064' },
+  { id: 'enceladus', tilt: 0.0002, node: 0, name: 'Enceladus', parent: 10, R: 252.1e3, mu: 7.211e9, a: 2.3804e8, th0: 3.3, w: 5.308e-5, atm: 0, amp: 700, freq: 3.2, oct: 11, seed: 97, col: '#e6eef2' },
+  { id: 'ceres', tilt: 0.1849, node: 1.4, name: 'Ceres', parent: 0, R: 469.7e3, mu: 6.2628e10, a: 4.1398e11, th0: 0.6, w: 1.923e-4, atm: 0, amp: 2500, freq: 2.6, oct: 11, seed: 101, craters: true, col: '#8b8780' },
+  { id: 'uranus', tilt: 0.0135, node: 1.29, name: 'Uranus', parent: 0, R: 25559e3, mu: 5.79394e15, a: 2.87099e12, th0: 0.95, w: -1.0124e-4, atm: 600e3, H: 27.7e3, haze: 260e3, rho0: 0.42, snd: 620, amp: 0, gas: true, col: '#a9dbe0', sky: [0.55, 0.82, 0.88] },
+  { id: 'neptune', tilt: 0.0309, node: 2.3, name: 'Neptune', parent: 0, R: 24764e3, mu: 6.83653e15, a: 4.49841e12, th0: 0.05, w: 1.0834e-4, atm: 500e3, H: 19.7e3, haze: 210e3, rho0: 0.45, snd: 600, amp: 0, gas: true, col: '#5f8fd8', sky: [0.32, 0.52, 0.92] },
+  { id: 'triton', tilt: 2.738, node: 3, name: 'Triton', parent: 16, R: 1353.4e3, mu: 1.4276e12, a: 3.5476e8, th0: 1.1, w: -1.2374e-5, atm: 0, amp: 900, freq: 3, oct: 12, seed: 103, col: '#d9c3ba' },
+  { id: 'pluto', tilt: 0.2993, node: 1.925, name: 'Pluto', parent: 0, R: 1188.3e3, mu: 8.696e11, a: 5.90638e12, th0: 5.2, w: -1.1386e-5, atm: 0, amp: 3200, freq: 2, oct: 12, seed: 107, craters: true, col: '#c9ab8c' }
 ];
 BODIES.forEach(b => { b.park ??= b.atm ? b.atm + 40e3 : b.amp * 1.4 + 23e3; });
 // Earth's air density by height (km, kg/m³), after the 1976 US Standard Atmosphere
@@ -526,7 +533,7 @@ function where(rec, t) {
 function kitOf(secs) {
   const n = {}; for (const s of secs) for (const i of s.items) { n[i.id] = (n[i.id] || 0) + 1; for (const k in i.side) n[k] = (n[k] || 0) + i.side[k]; }
   const sum = t => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
-  return { cap: sum(VOLT), use: sum(DRAW), sun: (n.sails || 0) + 8 * (n.truss || 0), flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish), reach: n.dish ? 2e12 : n.whip ? 5e9 : 1e8 };
+  return { cap: sum(VOLT), use: sum(DRAW), sun: (n.sails || 0) + 8 * (n.truss || 0), flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish), reach: n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
 }
 // Radio: is there a clear line home, straight or through one relay ship? Earth has stations all round.
 const away = (body, q, t) => add(xyz(absPos(BODIES[body], t)), xyz(q));

@@ -32,16 +32,18 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has five step by step lessons.
 - **The base:** eight buildings and a runway on their own streets, each a door you click: Assembly, Hangar, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
 - **Map:** 3D worlds and orbits. Click your path to plan a burn or warp there, pull the six handles to change it, drag the middle to move it. Markers for high and low points, encounters, orbit crossings and closest approach. Double-click or Tab to look at another world.
+- **Weather:** clouds, rain and thunderstorms at the base change every few hours. It is only for looks and sound, and Settings can turn it off.
 - **Revert:** undo a whole flight, back to the pad or to assembly.
-- **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan.
+- **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan, Callisto, Enceladus, Ceres, Uranus, Neptune, Triton, Pluto.
 
 **Real:** sizes, masses and distances of the worlds; day lengths; Earth's air density by height; engine efficiency and minimum throttle; drag through the speed of sound; heating; g-forces.
-**Simplified:** the launch site is on the equator, orbits of worlds are perfect circles (at their real tilts), worlds spin upright, wings and jets use rough formulas, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. Power, radio range and mining speed are tuned for play, not real figures. The rockets are fictional.
+**Simplified:** the launch site is on the equator, orbits of worlds are perfect circles (at their real tilts; Pluto's real one is not very round), worlds spin upright, wings and jets use rough formulas, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. Power, radio range and mining speed are tuned for play, not real figures. The rockets are fictional.
 
 - `js/sim.js`: flight model, worlds, parts, docking, autopilot (no browser code)
 - `js/plan.js`: trip planning, design advice, share codes, test flight (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
 - `js/letters.js`: the lost letters
+- `js/weather.js`: clouds, rain and storms at the base (no browser code)
 - `js/crew.js`: walking and floating outside
 - `js/log.js`, `js/pad.js`, `js/flag.js`, `js/music.js`: flight recorder, controllers, flag designer, music
 - `js/school.js`: the flight school missions
@@ -57,5 +59,5 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds gear tilt plane parts freight station; do node test/sim.test.js $m & done; wait; node test/plan.test.js
-    for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
     node test/monkey.js 1 60 orbit <picture folder>   # random buttons; also yard, moon, career, plane
