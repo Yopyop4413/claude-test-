@@ -1,5 +1,6 @@
 // The Windows and Mac app: the same game in its own window. It works offline, keeps its own saves and updates itself (update.js).
 const { app, BrowserWindow, Menu, shell, dialog } = require('electron'), path = require('path'), fs = require('fs'), MAC = process.platform === 'darwin';
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');   // no usable graphics chip: draw slowly rather than not at all. Only the game's own files ever run here.
 
 app.commandLine.appendSwitch('force_high_performance_gpu');   // laptops with two graphics chips use the fast one
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
