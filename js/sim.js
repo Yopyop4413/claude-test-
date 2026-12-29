@@ -312,6 +312,8 @@ function makePart(q) {
 // Each part is { id, side: { slot: count }, t }. t holds the adjustments, all optional:
 //   fill 0-1 fuel loaded, lim 0.4-1 thrust limit, hold: light after the boosters drop, c paint,
 //   kb kind of booster, kl 0.4-1 booster thrust, y { slot: metres }, a { slot: degrees }
+// a split ring takes the width of the stage it sits on
+const fit = (design, i) => { const at = k => design[k] && PARTS[design[k].id]; let a = i + 1; while (at(a)?.kind === 'ring') a++; if (at(a)) return at(a).r; a = i - 1; while (at(a)?.kind === 'ring') a--; return (at(a) || PARTS[design[i].id]).r; };
 function assemble(design) {
   let y = design.reduce((s, p) => s + PARTS[p.id].h, 0), cur = null; const secs = [];
   const open = () => { cur = { items: [], dry: 0, my: 0, fuel: 0, fy: 0, cap: 0, F: 0, mdot: 0, mdsl: 0, fins: 0, legs: 0, kn: 0, kf: 0, ky: 0, kgone: false, lit: false, chutes: 0, shield: false, cargo: 0, command: 0, r: 0, minT: 0, jet: 0, jdot: 0, wing: 0, tail: 0, gear: 0 }; secs.unshift(cur); };
@@ -320,7 +322,7 @@ function assemble(design) {
     const p = PARTS[d.id], yc = y - p.h / 2, side = d.side || {};
     if (p.kind === 'ring') open();          // the ring leaves with whatever is below it
     y -= p.h;
-    const t = d.t || {}, off = k => +t.y?.[k] || 0; cur.items.push({ id: d.id, idx, y: yc, h: p.h, r: p.r, side, ...(d.t ? { t } : {}) });
+    const t = d.t || {}, off = k => +t.y?.[k] || 0; const r = p.kind === 'ring' ? fit(design, idx) : p.r; cur.items.push({ id: d.id, idx, y: yc, h: p.h, r, side, ...(d.t ? { t } : {}) });
     const extra = Object.keys(side).reduce((q, k) => q + (k === 'kettles' ? 0 : side[k] * PARTS[k].dry), 0); cur.chutes += (side.packs || 0) / 2;
     cur.dry += p.dry + extra; cur.my += (p.dry + extra) * yc + Object.keys(t.y || {}).reduce((q, k) => q + (k === 'kettles' || !side[k] ? 0 : side[k] * PARTS[k].dry * off(k)), 0);
     if (p.fuel) { const n = p.fuel * clamp(t.fill ?? 1, 0, 1); cur.cap += p.fuel; cur.fuel += n; cur.fy += n * yc; }
@@ -328,7 +330,7 @@ function assemble(design) {
     if (p.F) { const F = p.F * lim; cur.minT = Math.max(cur.minT, Math.min(1, p.minT / lim)); cur.F += F; cur.mdot += F / (p.isp * G0); cur.mdsl += F * p.sl / p.isp; if (t.hold) cur.hold = true; }
     if (p.J) { cur.jet += p.J * lim; cur.jdot += p.J * lim / (p.isp * G0); }
     for (const k of ['wings', 'delta', 'tail']) cur.wing += (side[k] || 0) * PARTS[k].area; cur.tail += side.tail || 0; cur.gear += side.gear || 0;
-    cur.fins += side.fins || 0; cur.legs += side.legs || 0; cur.wheels = (cur.wheels || 0) + (side.wheels || 0); cur.r = Math.max(cur.r, p.r);
+    cur.fins += side.fins || 0; cur.legs += side.legs || 0; cur.wheels = (cur.wheels || 0) + (side.wheels || 0); cur.r = Math.max(cur.r, r);
     if (side.kettles) { const b = PARTS[sideId(d, 'kettles')]; cur.kn += side.kettles; cur.ky = yc + off('kettles'); cur.kf = b.fuel; if (b.id !== 'kettle') cur.kb = b.id; if (b.F && !b.liquid && t.kl) cur.kl = clamp(t.kl, 0.4, 1); }
     cur.chutes += p.chutes || 0;
     if (p.heat) cur.shield = true;
@@ -718,7 +720,8 @@ class Flight {
   maxWarp() {
     if (this.dead || this.count !== null) return 0;
     if (this.landed) return !this.thrusting ? WARPS.length - 1 : 0;
-    return this.canRail() ? WARPS.length - 1 : 2;
+    if (this.canRail()) return WARPS.length - 1; if (this.chute === 2 && !this.thrusting && this.agl > Math.max(60, -this.vert * 8)) return 4;   // hanging under a canopy: 50 times, then slow for the touchdown
+    return 2;
   }
   setWarp(i) { this.warp = clamp(i, 0, this.maxWarp()); }
   enter(L) {
@@ -848,7 +851,7 @@ class Flight {
         if (this.prone) { if (a > 0.35) { this.landed = false; this.rolling = true; } }
         else if (a > this.b.mu / this.r ** 2 * 1.02) { this.landed = false; this.vel = add(this.vel, this.up, 0.05); this.events.push({ type: 'liftoff' }); }
       } else if (this.canRail()) { left -= this.railStep(left); if (this.warp > this.maxWarp() || this.warp === 0) left = Math.min(left, 0.1); }
-      else { const h = Math.min(left, 0.02); this.phys(h); left -= h; if (this.warp > 2) { this.warp = 0; break; } }
+      else { const h = Math.min(left, 0.02); this.phys(h); left -= h; if (this.warp > 2 && this.warp > this.maxWarp()) { this.warp = 0; break; } }
     }
     if (this.t > began) this.power(this.t - began);
     const id = this.b.id; if (this.landed || this.dead) return;
@@ -1014,7 +1017,7 @@ class Flight {
       this.openChute(); const far = this.r - b.floor, i = this.canRail() ? (vs > 0 || far > -vs * 4000 ? 6 : far > -vs * 300 ? 4 : far > -vs * 30 ? 3 : 2) : 2; this.setWarp(i); return;
     }
     if (thin && this.chute === 2 && s.F && agl < 1500) { this.chute = 3; this.events.push({ type: 'call', text: 'Parachute released' }); }
-    if (b.atm && (!s.F || !thin)) { this.setWarp(2); if (more && this.secs[1].F && agl < 1800) this.stage(); if (s.F || !more) this.sas = 'up'; return; }
+    if (b.atm && (!s.F || !thin)) { this.setWarp(4); if (more && this.secs[1].F && agl < 1800) this.stage(); if (s.F || !more) this.sas = 'up'; return; }
     this.autoStage();
     const flow = add(xyz(w), u, -vs), side = len(flow), back = side > 1e-6 ? mul(flow, -1 / side) : east(u);
     if (side > (agl < 60 ? 6 : 2.5)) {                       // brake sideways speed while holding a gentle descent

@@ -209,7 +209,7 @@ class View {
   }
   padSite() {
     const g = this.pad = new T.Group(), con = std('#a7a59f', 0.95), dark = std('#6c6b68', 0.95), steel = std('#8d959c', 0.6, 0.35), rust = std('#7a4a3a', 0.8), wall = std('#e6e4de', 0.85), rs = m => { m.receiveShadow = true; m.userData.flat = 1; return m; };
-    this.slabs = new T.Group(); this.slabs.userData.door = 'pad'; g.add(this.slabs); this.slabs.add(rs(cyl(62, 74, 3, con, -1.5, 8)), rs(box(16, 0.1, 62, dark, 0, 0.06, 18)), rs(box(9, 0.12, 9, std('#2c2b2a', 1), 0, 0.08, 0)));
+    this.slabs = new T.Group(); this.slabs.userData.door = 'pad'; g.add(this.slabs); this.slabs.add(rs(cyl(62, 74, 3, con, -1.5, 8)), rs(box(16, 0.1, 62, dark, 0, -0.025, 18)), rs(box(9, 0.12, 9, std('#2c2b2a', 1), 0, -0.01, 0)));
     for (const [x, z] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) g.add(box(1.6, 1.2, 1.6, rust, x, 0.6, z));     // hold-down posts
     const lattice = (h, w, m, step) => { const t = new T.Group(); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) t.add(box(0.5, h, 0.5, m, x * w, h / 2, z * w)); for (let y = 0; y < h; y += step) for (const k of [-1, 1]) { t.add(box(w * 2, 0.3, 0.3, m, 0, y, k * w), box(0.3, 0.3, w * 2, m, k * w, y, 0)); const l = Math.hypot(w * 2, step), a = Math.atan2(w * 2, step), d = box(0.22, l, 0.22, m, 0, y + step / 2, k * w), e = box(0.22, l, 0.22, m, k * w, y + step / 2, 0); d.rotation.z = a * k; e.rotation.x = a * k; t.add(d, e); } return t; };
     this.tower = lattice(80, 3.2, steel, 5); this.tower.position.set(-11, 0, -3); this.arms = [0, 1, 2].map(() => { const a = new T.Group(); a.add(box(6, 1, 1.4, steel, 5, 0, 0), box(6, 0.2, 1.8, rust, 5, 0.6, 0)); this.tower.add(a); return a; }); this.tower.add(box(8, 1.2, 8, steel, 0, 80, 0)); g.add(this.tower);
@@ -218,7 +218,8 @@ class View {
     for (let i = 0; i < 3; i++) { const s = new T.Mesh(new T.SphereGeometry(9, 32, 20), wall); s.position.set(108 + i * 26, 9, -96 + i * 12); extra[i].add(s); for (let k = 0; k < 6; k++) { const a = k * 1.047, l = cyl(0.4, 0.4, 9, steel, 4, 8); l.position.x = s.position.x + Math.cos(a) * 7.6; l.position.z = s.position.z + Math.sin(a) * 7.6; extra[i].add(l); } }
     const water = lattice(46, 3, steel, 6); water.position.set(96, -2, 26); const tank = new T.Mesh(new T.SphereGeometry(8, 28, 18), wall); tank.position.y = 50; tank.scale.y = 0.8; water.add(tank); extra[1].add(water);
     for (const q of extra) { const w = Ship.weld(q); this.extra.push(w); g.add(w); } this.setBase({});
-    g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; if (m.userData.flat) m.castShadow = false; else if (!this.base.root.getObjectById(m.id)) m.castShadow = true; } }); this.scene.add(g); this.padH = height(BODIES[HOME], 0, 1, 0);
+    g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; if (m.userData.flat) m.castShadow = false; else if (!this.base.root.getObjectById(m.id)) m.castShadow = true; } }); for (const c of g.children) if (!this.base || c !== this.base.root) c.position.y -= 0.24;   // the pad's top is where ships stand; the rest of the base sits a little above the grass
+    this.scene.add(g); this.padH = height(BODIES[HOME], 0, 1, 0);
   }
   // buildings follow your upgrades: 0, 1 or 2 for each
   setBase(lv) {
@@ -349,7 +350,7 @@ class View {
     let P = add(add(add(add(C, E, q * this.sd), U, sp * this.sd + mid), Z, w * this.sd), [0, 0, 0]), look = add(C, U, mid);
     const W0 = this.walker; this.at = [0, 0, 0]; this.man.visible = !!W0;
     if (W0) {
-      const m = this.man, E = W0.float ? this.E : east(U), Zz = W0.float ? Z : cross3(E, U), Q = W0.float ? add(add(mul(E, W0.e), U, W0.h), Zz, W0.z) : (p => add(mul([p.x, p.y, p.z], b.R + p.H + W0.h + (this.pad.visible ? 0.3 : 0)), f.pos, -1))(W0.at());
+      const m = this.man, E = W0.float ? this.E : east(U), Zz = W0.float ? Z : cross3(E, U), Q = W0.float ? add(add(mul(E, W0.e), U, W0.h), Zz, W0.z) : (p => add(mul([p.x, p.y, p.z], b.R + p.H + W0.h + (this.pad.visible ? Math.hypot(p.x, p.z) * b.R < 70 ? 0.06 : 0.3 : 0)), f.pos, -1))(W0.at());
       const fw = vec(add(mul(E, Math.sin(W0.face)), Zz, Math.cos(W0.face))), rt = new V3().crossVectors(vec(U), fw); m.quaternion.setFromRotationMatrix(M4.makeBasis(rt, vec(U), fw)); m.position.set(...Q);
       const g = Math.min(1, Math.hypot(W0.ve, W0.vz) / 2), z = Math.sin(W0.pace * 3.4) * 0.65 * g, L = m.userData.limb, fl = W0.float ? 0.25 + 0.1 * Math.sin(this.time) : W0.air ? 0.4 : 0; L[0].rotation.x = z - fl; L[1].rotation.x = -z + fl * 0.5; L[2].rotation.x = -z - fl; L[3].rotation.x = z - fl; L[2].rotation.z = -0.14 - fl; L[3].rotation.z = 0.14 + fl;
       look = this.at = add(Q, U, 1.2); P = add(add(P, U, -mid), look);
