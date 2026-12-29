@@ -330,6 +330,18 @@ function sideMesh(slot, r, o = [-1.4, 4]) {
   });
 }
 // secs → group whose y axis is the design's own height scale
+// legs and grid fins of a stage that flies home. They lie flat on the way up; unfold() opens them.
+function kitMesh(r, y0, y1) {
+  const g = new T.Group(), H = r * 1.35, L = r * 3.5, out = Math.acos(-(H + 0.9) / L);
+  for (let q = 0; q < 4; q++) {
+    const a = q * PI / 2 + PI / 4, leg = new T.Group(), arm = build('backleg' + r.toFixed(2), add => { add(rod([-0.12, 0, -r * 0.26], [0.02, L, 0], 0.1, P.dark, 8), rod([-0.12, 0, r * 0.26], [0.02, L, 0], 0.1, P.dark, 8), box(0.14, L * 0.86, r * 0.34, P.black, 0, L * 0.47, 0), drum(0.42, 0.34, 0.16, P.steel, L).translateX(0)); });
+    arm.position.set(r + 0.2, y0 + H, 0); arm.userData.leg = out; leg.rotation.y = a; leg.add(arm); g.add(leg);
+    const fin = new T.Group(), grid = build('backfin' + r.toFixed(2), add => { const w = r * 0.72, h = r * 0.95; for (let i = 0; i <= 5; i++) add(box(0.05, h, 0.24, P.steel, 0, h / 2, 0).translateZ((i / 5 - 0.5) * w * 2 * 0.98), box(0.05, 0.06, w * 2, P.steel, 0, h * i / 5 + 0.03, 0)); for (let i = 0; i <= 5; i++) add(box(0.24, 0.05, w * 2, P.steel, 0, h * i / 5 + 0.03, 0)); add(rod([0, -0.16, 0], [0, 0.1, 0], 0.13, P.dark, 10)); });
+    grid.position.set(r + 0.16, y1, 0); grid.userData.gridfin = 1; fin.rotation.y = a; fin.add(grid); g.add(fin);
+  }
+  return g;
+}
+const unfold = (m, fins, legs) => m.traverse(q => { if (q.userData.leg) q.rotation.z = -q.userData.leg * legs; else if (q.userData.gridfin) q.rotation.z = -PI / 2 * fins; });
 function shipMesh(secs, o = {}) {          // o.ghost: see-through fairing, for the builder
   const G = new T.Group(), all = [], mine = Sim.own(secs);
   for (const s of secs) if (s.mate) { const at = Sim.atOf(s), m = shipMesh(s.mate.s.secs), r = Sim.cross3(at.n, at.f); m.applyMatrix4(new T.Matrix4().makeBasis(new V3(...r), new V3(...at.n), new V3(...at.f)).setPosition(...at.o)); m.traverse(q => { if (q.userData.idx !== undefined) q.userData.idx = -1; }); G.add(m); }
@@ -344,15 +356,16 @@ function shipMesh(secs, o = {}) {          // o.ghost: see-through fairing, for 
     const lift = { fins: -it.h / 2 + 2.6, legs: 0, packs: it.h * 0.1, kettles: it.s.ky - it.y, sails: it.h * 0.12, rtg: -it.h * 0.05, whip: it.h * 0.2, dish: it.h * 0.22, wings: 0, delta: -it.h * 0.05, tail: -it.h / 2 + (dn && PARTS[dn.id].J ? -0.5 : 2.1), gear: 0, stamps: 0, flaps: Sim.BASEY.flaps(it.h) }, turn = { stamps: 0.55, flaps: 0.3, rtg: 2.5, whip: -0.95, dish: 0.8 };
     for (const slot of ['fins', 'legs', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'wheels', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps']) {
       const n = it.side[slot]; if (!n || (slot === 'kettles' && it.s.kgone)) continue;
-      for (let q = 0; q < n; q++) { const m = sideMesh(slot, ({ pod: 1.36, perch: 1.6, thimble: 0.8 })[it.id] || it.r, slot === 'kettles' ? Sim.KB(it.s).id : slot === 'gear' ? [Sim.comOf(secs) - 1.5 - it.y, Sim.topOf(secs) - 3.4 - it.y] : slot === 'wings' || slot === 'delta' ? q ? 1 : -1 : slot === 'legs' ? Math.max(-1.15, -it.h / 2 + 0.14 - Math.min(0, it.s.y0 - it.y + 1.5)) : undefined); m.position.y = slot === 'legs' || slot === 'wheels' ? Math.min(0, it.s.y0 - it.y + 1.5) : lift[slot] + (slot === 'kettles' ? 0 : off(slot)); m.rotation.y = q / n * TAU + spin(slot) + (slot === 'kettles' ? 0 : turn[slot] ? turn[slot] : slot === 'sails' ? it.side.kettles ? PI / 2 : 0 : slot === 'legs' || slot === 'wheels' ? PI / 4 : n === 4 && it.side.kettles ? PI / 4 : 0); if (slot === 'wheels') m.children.find(q => q.userData.hub).rotation.y = -m.rotation.y; g.add(m); }
+      for (let q = 0; q < n; q++) { const m = sideMesh(slot, ({ pod: 1.36, perch: 1.6, thimble: 0.8 })[it.id] || it.r, slot === 'kettles' ? Sim.KB(it.s).id : slot === 'gear' ? [Sim.comOf(secs) - 1.5 - it.y, Sim.topOf(secs) - 3.4 - it.y] : slot === 'wings' || slot === 'delta' ? q ? 1 : -1 : slot === 'legs' ? Math.max(-1.15, -it.h / 2 + 0.14 - Math.min(0, it.s.y0 - it.y + 1.5)) : undefined); m.position.y = slot === 'legs' || slot === 'wheels' ? Math.min(0, it.s.y0 - it.y + 1.5) : lift[slot] + (slot === 'kettles' ? 0 : off(slot)); m.rotation.y = q / n * TAU + spin(slot) + (slot === 'kettles' ? 0 : turn[slot] ? turn[slot] : slot === 'sails' ? it.side.kettles ? PI / 2 : 0 : slot === 'legs' || slot === 'wheels' ? PI / 4 : n === 4 && it.side.kettles ? PI / 4 : 0); if (slot === 'wheels') m.children.find(q => q.userData.hub).rotation.y = -m.rotation.y; if (slot === 'kettles' && it.s.khome) { const K = Sim.KB(it.s), c = kitMesh(K.r, -K.h / 2, K.h / 2 - K.r * 1.9 - 2.4); c.position.x = it.r + K.r + 0.3; m.add(c); } g.add(m); }
     }
     if (T0.c) coat(g, T0.c, p.colour && tint(p.colour));
   });
+  for (const s of secs) if ((s.home || s.back) && s.items.length) { const lo = Math.min(...s.items.map(i => i.y - i.h / 2)), t = s.items.filter(i => PARTS[i.id].kind !== 'engine' && PARTS[i.id].kind !== 'ring'), hi = Math.max(...(t.length ? t : s.items).map(i => i.y + i.h / 2 - (PARTS[i.id].kind === 'side' ? i.r * 1.9 : 0))), k = kitMesh(Math.max(...(t.length ? t : s.items).map(i => i.r)), lo, hi - 1.9 * 0.95 - 0.6); G.add(k); }
   return G;
 }
 // ---------- What the metal reflects: a daytime sky over fields, or black space over a bright planet ----------
 const skyMap = (stops, sun) => { const t = tex(sheet(512, 256, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); stops.forEach(([k, c]) => q.addColorStop(k, c)); g.fillStyle = q; g.fillRect(0, 0, w, h); const s = g.createRadialGradient(330, 70, 2, 330, 70, sun); s.addColorStop(0, '#fff'); s.addColorStop(0.25, 'rgba(255,250,235,.9)'); s.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); }), true); t.mapping = T.EquirectangularReflectionMapping; return t; };
 function skies(r) { const g = new T.PMREMGenerator(r), o = { air: g.fromEquirectangular(skyMap([[0, '#4a76b4'], [0.42, '#a9c3de'], [0.495, '#eef2f4'], [0.51, '#8d8b74'], [0.7, '#6f6d60'], [1, '#5b5850']], 70)).texture, space: g.fromEquirectangular(skyMap([[0, '#040508'], [0.5, '#07090f'], [0.56, '#7fa2cc'], [0.75, '#54769f'], [1, '#3c5a80']], 40)).texture }; g.dispose(); return o; }
 const light = (env, k) => { lit = [env, k]; for (const m of all) { if (!m.envMap !== !env) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = k; } };
-window.Ship = { weld: g => show(weld(g)), partMesh, sideMesh, shipMesh, shellMesh, itemMesh, skies, light, lit: () => lit, glow: k => { P.soot.emissiveIntensity = k; } };
+window.Ship = { weld: g => show(weld(g)), partMesh, sideMesh, shipMesh, kitMesh, unfold, shellMesh, itemMesh, skies, light, lit: () => lit, glow: k => { P.soot.emissiveIntensity = k; } };
 })();

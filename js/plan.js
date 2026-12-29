@@ -82,7 +82,7 @@ function clean(list) {
     if (Object.keys(side).length) o.side = side; const q = d.t && typeof d.t === 'object' ? d.t : {};
     for (const [k, lo] of [['fill', 0], ['lim', 0.4], ['kl', 0.4]]) if (q[k] !== undefined) { const v = num(q[k], lo, 1); if (v !== null && v < 1) t[k] = v; }
     if (PARTS[d.id].bay && q.load && typeof q.load === 'object') { const l = S.packed(d.id, q.load); if (Object.keys(l).length) t.load = l; }
-    if (q.hold) t.hold = 1; if (/^#[0-9a-f]{6}$/i.test(q.c)) t.c = q.c; if (typeof q.kb === 'string' && own(PARTS, q.kb) && PARTS[q.kb].slot === 'kettles' && q.kb !== 'kettle') t.kb = q.kb;
+    if (q.hold) t.hold = 1; if (q.home) t.home = 1; if (q.khome) t.khome = 1; if (/^#[0-9a-f]{6}$/i.test(q.c)) t.c = q.c; if (typeof q.kb === 'string' && own(PARTS, q.kb) && PARTS[q.kb].slot === 'kettles' && q.kb !== 'kettle') t.kb = q.kb;
     for (const [f, ks, m] of [['y', MOVES, 40], ['a', TURNS, 180]]) for (const k of ks) if (q[f] && own(q[f], k)) { const v = num(q[f][k], -m, m); if (v) (t[f] ||= {})[k] = v; }
     if (Object.keys(t).length) o.t = t; out.push(o);
   }

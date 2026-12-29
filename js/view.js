@@ -307,10 +307,24 @@ class View {
     const p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832; p.push(0, -11, 0, -Math.cos(a) * 5.2, 1.7, Math.sin(a) * 5.2); } const l = new T.BufferGeometry(); l.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.add(new T.LineSegments(l, new T.LineBasicMaterial({ color: 0xe8e4da })));
     g.visible = false; g.userData.s = 0; return g;
   }
+  // stages on their way home, seen from whatever the camera is on
+  flock(f, rot, o) {
+    const seen = new Set(); this.birds ||= new Map(); if (!o.yard) for (const q of this.pack || []) {
+      if (q === this.who || q.dead || q.body !== f.body || Math.abs(q.t - f.t) > 2) continue; const D = add(add(rot(q.pos), mul(rot(q.vel), f.t - q.t)), f.pos, -1), d = len(D); if (d > 9e5) continue; seen.add(q);
+      let m = this.birds.get(q); if (!m) { m = new T.Group(); const k = shipMesh(q.secs), r = q.secs[0].r, fl = new T.Mesh(new T.CylinderGeometry(r * 0.8, r * 0.4, 1, 24, 1, true).translate(0, -0.5, 0), flameMat()), c = comOf(q.secs), s = new T.Sprite(new T.SpriteMaterial({ map: this.disc.material.map, color: 0xffc27a, blending: T.AdditiveBlending, transparent: true, depthWrite: false })); k.position.y = -c; fl.material.uniforms.k.value.set('#ff9a4c'); fl.position.y = s.position.y = q.secs[0].y0 - c; m.add(k, fl, s); m.userData = { k, fl, s, r }; this.scene.add(m); this.birds.set(q, m); }
+      const u = m.userData, p = q.engineForce ? q.lvl > 0 && q.secs[0].fuel > 0 ? Math.max(0.35, Math.min(1, q.lvl * 1.6)) : 0 : 0, far = d > 2e4; m.position.set(...D); pose(m.quaternion, rot(q.nose), rot(q.roof)); u.k.visible = !far; this.poseBack(q, u.k);
+      u.fl.visible = p > 0 && !far; u.s.visible = p > 0; const thin = 1 - Math.min(1, q.rho() / 1.2); if (p) { u.fl.scale.set(1, u.r * (10 + 9 * p + thin ** 3 * 20), 1); const U = u.fl.material.uniforms; U.w.value = (1 + thin ** 3 * 6) * 1.6; U.t.value = this.time; U.p.value = p; u.s.scale.setScalar(Math.max(u.r * 5, d * 0.012)); }
+      if (p && d < 3000 && q.rho() > 0.05 && this.dt) { const N = rot(q.nose), l = -(q.secs[0].y1 - q.secs[0].y0) / 2 - 12; if (q.agl > 40) this.smoke.add(...add(D, N, l), ...[0, 0, 0].map(() => (Math.random() - 0.5) * 8), u.r * 3, 0.5, 0.9); else for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, E = east(f.up); this.smoke.add(...add(D, f.up, -q.agl - 12), ...add(add(mul(E, Math.cos(a) * 34), cross3(E, f.up), Math.sin(a) * 34), f.up, 5), u.r * 4, 0.6, 0.9); } }
+    }
+    for (const [q, m] of [...this.birds]) if (!seen.has(q)) { this.scene.remove(m); this.birds.delete(q); }
+  }
+  poseBack(q, m) { const s = q.autoStep, a = q.landed ? 1 : clamp((420 - q.agl) / 300, 0, 1), b = s ? 1 : 0, k = q.fold ||= [0, 0], dt = Math.min(0.1, this.dt || 0); k[0] += clamp(b - k[0], -dt * 0.7, dt * 0.7); k[1] += clamp((s === 5 || q.landed ? a : 0) - k[1], -dt, dt); if (q.landed) k[1] = 1; Ship.unfold(m, ...k); }
   setShip(f, yard) {
+    this.who = f;
     this.ship.traverse(m => { if (m.isMesh && !m.userData.keep) m.geometry.dispose(); }); this.ship.clear(); this.flames = [];
     this.body = shipMesh(f.secs, { ghost: yard }); this.ship.add(this.body);
     const s = f.secs[0], K = Sim.KB(s); const fl = (x, z, y, r, solid, vac) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.95, r * 0.5, 1, 28, 1, true), flameMat()); m.geometry.translate(0, -0.5, 0); m.position.set(x, y, z); if (vac) m.material.uniforms.k.value.set('#8fb0ff'); else m.material.uniforms.k.value.set('#ff8a3c'); this.body.add(m); this.flames.push({ m, r, solid, vac }); };
+    if (s.back && PARTS[s.items[0].id].kind === 'side') fl(0, 0, s.y0 + 0.2, s.r * 0.95, false);
     for (const i of s.items) { const p = PARTS[i.id]; if (p.kind === 'engine') { const y = i.y - i.h / 2 + 0.05, vac = p.sl < 200; if (p.J) { fl(0, 0, y, i.r * 0.42, false, false); fl(0, 0, y, i.r * 0.25, false, true); this.flames.slice(-2).forEach(q => q.jet = true); continue; } fl(0, 0, y, i.r * (vac ? 0.75 : 0.95) * (p.id === 'petrel' ? 0.75 : 1), false, vac); fl(0, 0, y, i.r * 0.5, false, vac); }
       if (i.side.kettles && !s.kgone && K.F) for (let q = 0; q < i.side.kettles; q++) { const a = q / i.side.kettles * 6.2832 + (i.t?.a?.kettles || 0) * Math.PI / 180, d = i.r + K.r + 0.3; fl(Math.cos(a) * d, -Math.sin(a) * d, s.ky - K.h / 2 + 0.2, K.r * 0.95, !K.liquid); if (K.liquid) this.flames[this.flames.length - 1].sip = true; } }
     this.wide = Math.max(...s.items.map(i => i.r)); if (this.tower) { const h = Sim.crown(f.secs) - bottomOf(f.secs), w = f.prone ? 4 : Math.max(...f.secs.map(z => z.r)) + Math.max(0, ...f.secs.map(z => z.kn ? Sim.KB(z).r * 2 + 0.6 : 0)); this.tower.scale.y = Math.max(0.35, h * 1.08 / 80); this.tower.position.x = -(w + 8.5); this.arms.forEach((a, i) => { a.scale.x = 1; a.position.y = 80 * [0.36, 0.66, 0.9][i]; }); }
@@ -360,7 +374,7 @@ class View {
       this.debris.push({ h, p: add(f.pos, at), v: add(add(f.vel, R, k * 5), N, -2.5), w: -k * 0.35, life: 25 });
     }
   }
-  clear() { this.debris.forEach(d => this.scene.remove(d.h)); this.debris = []; this.smoke.clear(); this.ship.visible = true; this.last = null; this.E = null; this.walker = null; for (const id of [...this.near.keys()]) this.scrap(id); this.canopy.userData.s = 0; }
+  clear() { this.pack = []; this.debris.forEach(d => this.scene.remove(d.h)); this.debris = []; this.smoke.clear(); this.ship.visible = true; this.last = null; this.E = null; this.walker = null; for (const id of [...this.near.keys()]) this.scrap(id); this.canopy.userData.s = 0; }
   resize(w, h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 48; this.cam.updateProjectionMatrix(); }
   // Retina is lovely until it is not: if frames run long, drop render resolution a notch.
   pace(ms) { if (this.fixed) return; this.avg = this.avg ? this.avg * 0.95 + ms * 0.05 : ms; if (this.avg > 24) { if (++this.slow > 60 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale - 0.15); this.slow = 0; this.avg = 0; this.resize(this.w, this.h); } } else this.slow = Math.max(0, this.slow - 1); }
@@ -412,7 +426,7 @@ class View {
     const A = b.atm ? b : BODIES[b.parent] && BODIES[b.parent].atm ? BODIES[b.parent] : null; this.dome.visible = !!A; if (A) { setAir(this.dome.material.uniforms, A); this.dome.material.uniforms.uK.value *= 5; }
     const near = b.amp > 0 && f.alt < b.R * 0.5; this.land.update(f, near); if (near) { setAir(this.land.mat.uniforms, b); this.land.mat.uniforms.uCl.value = b.i === HOME ? clamp((f.alt - 6e3) / 14e3, 0, 1) : 0; }
     BODIES.forEach((c, i) => { const g = this.globe[i], p = i === b.i ? null : absPos(c, t); g.position.set(...(p ? rot(add(xyz(p), me, -1)) : mul(f.pos, -1))); if (c.rings) g.quaternion.setFromAxisAngle(Zax, f.turn).multiply(Qa.setFromAxisAngle(Xax, 0.466)).multiply(Qb.setFromAxisAngle(Zax, (c.w || 0) * t % 6.283185307)); else g.rotation.z = p ? (c.w || 0) * t + f.turn : 0; g.material.uniforms.uCl.value = c.i === HOME && (p || !near) ? 1 : 0; g.scale.setScalar(i === b.i && near ? c.R * 0.99 : c.R); g.visible = i !== 0 || b.i === 0 && f.r < 1e9; setAir(g.material.uniforms, c); });
-    this.propsAt(f); this.neighbours(f, rot, o);
+    this.propsAt(f); this.neighbours(f, rot, o); this.dt = dt; this.flock(f, rot, o); if (f.secs[0].back) this.poseBack(f, this.body);
     if (this.pad.visible && f.alt < 5e3) this.base.update(this.time, dt);
     // light: dim at night, tinted by air
     let day = clamp(dot(sun, U) * 4 + 0.6, 0, 1); if (f.alt > 60e3) { const d = -dot(f.pos, sun); day = d > 0 && f.r * f.r - d * d < b.R * b.R ? 0 : 1; }

@@ -173,3 +173,14 @@ if (what === 'guide') {               // the guide bars: following them by hand 
   { const D = [{ id: 'cockpit' }, { id: 'tankM', side: { wings: 2, gear: 1 } }, { id: 'tankS', side: { tail: 1 } }, { id: 'kite' }], f = new Flight(D); A.equal(still(f).k, 'takeoff'); f.stage(); f.thr = 1; for (let i = 0; i < 90 * 30 && !f.dead; i++) { const q = i % 60 ? f.guide() : still(f); A('th' in q); f.input.pitch = q.th > f.lean + 0.02 ? 1 : 0; f.th = f.rolling || f.landed ? f.th : q.th; f.thr = q.thr; f.advance(1 / 30); f.events.length = 0; } console.log('   plane agl', f.agl.toFixed(0), 'v', f.air.v.toFixed(0), f.guide().k); A(!f.dead && f.agl > 500); }
   console.log('guide ok');
 }
+if (what === 'back') {                // dropped boosters and first stages land on the pad again, whatever their size
+  const { Booster, release } = require('../js/boost.js'), P = (id, side, t) => ({ id, ...(side ? { side } : {}), ...(t ? { t } : {}) }), top = [P('chute'), P('pod'), P('shield'), P('ring')], two = [P('tankL'), P('finch'), P('ring'), P('tankG')], go = { home: 1 }, K = { kb: 'samovar', khome: 1 };
+  const D = { core: [...top, ...two, P('tankG'), P('heron', 0, go)], both: [...top, ...two, P('tankG', { kettles: 2 }, K), P('heron', 0, go)], four: [...top, ...two, P('tankG', { kettles: 4 }, K), P('heron', 0, go)], giant: [...top, P('tankM'), P('tankS'), P('finch'), P('ring'), P('tankX'), P('osprey'), P('ring'), P('tankX'), P('tankX'), P('gannet', 0, go)] };
+  { const a = S.assemble(D.core), b = S.assemble(D.core.map(d => ({ ...d, t: undefined }))); A(S.massOf(a) > S.massOf(b) && S.massOf(a) < S.massOf(b) + 4, 'only the legs and fins weigh extra'); A(a[0].fuel < b[0].fuel * 0.95); A(!S.assemble([P('pod'), P('tankS'), P('swift', 0, go)])[0].home, 'not the ship itself'); }
+  for (const [k, az] of [['core', 90], ['both', 0], ['four', 90], ['giant', 90]]) {
+    const f = new Flight(D[k]), all = []; f.az = az; f.setAuto('ascend');
+    while (!(f.met > 200 && all.every(q => q.dead || q.landed)) && !f.dead && f.met < 1000) { f.warp = 0; f.advance(1 / 30); for (const e of f.events) if (e.type === 'back') all.push(...release(f, e, all.length)); f.events.length = 0; for (const q of all) { q.keep(f.t); q.events.length = 0; } }
+    console.log('  ', k, all.map(q => q.dead || `${q.name} ${q.off.toFixed(1)} m off`).join(', ')); A(!f.dead); A.equal(all.length, { core: 1, both: 3, four: 5, giant: 1 }[k]); for (const q of all) A(q.landed && q.home && q.off < 20, q.dead || 'far off'); A(all.every(q => q instanceof Booster));
+  }
+  console.log('back ok');
+}

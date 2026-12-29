@@ -33,6 +33,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **The base:** eight buildings and a runway on their own streets, each a door you click: Assembly, Hangar, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
 - **Map:** 3D worlds and orbits. Click your path to plan a burn or warp there, pull the six handles to change it, drag the middle to move it. Markers for high and low points, encounters, orbit crossings and closest approach. Double-click or Tab to look at another world.
 - **Weather:** clouds, rain and thunderstorms at the base change every few hours. It is only for looks and sound, and Settings can turn it off.
+- **Boosters that land themselves:** tick “Land back on the pad” on a liftoff engine or on side boosters. After they drop they flip, burn back, steer with grid fins, unfold their legs and land where they took off. Press Watch to ride along. In a career, the parts are worth money again.
 - **Guide bars:** like the flight director in an airliner. Steer until the green cross on the ball is in the middle, and the nose is where it should be: up to orbit, on a burn, down to a landing, or back to the runway. A green mark on the throttle shows how much power to use. The Guide button turns them off.
 - **Revert:** undo a whole flight, back to the pad or to assembly.
 - **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan, Callisto, Enceladus, Ceres, Uranus, Neptune, Triton, Pluto.
@@ -59,6 +60,6 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds gear tilt plane parts freight station guide; do node test/sim.test.js $m & done; wait; node test/plan.test.js
-    for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky bars L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for m in math orbit moon mars dock land career worlds gear tilt plane parts freight station guide back; do node test/sim.test.js $m & done; wait; node test/plan.test.js
+    for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky bars backs L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
     node test/monkey.js 1 60 orbit <picture folder>   # random buttons; also yard, moon, career, plane

@@ -347,6 +347,13 @@ const shellOf = (design, i, r, y) => {      // the shell a clamshell base carrie
   const R = Math.max(r, ...up.map((d, k) => (PARTS[d.id].kind === 'ring' ? r : PARTS[d.id].r) + Math.max(0.2, ...Object.keys(d.side || {}).filter(q => d.side[q]).map(q => (REACH[q] || 0) + 0.15)))), L = up.reduce((a, d) => a + PARTS[d.id].h, 0) + 0.3, h = L + R * 1.6;
   return { y, r: R, L, h, m: +(TAU * R * (L + R * 0.9) * 0.009).toFixed(2) };
 };
+// Stages that fly home: legs and fins weigh KIT of the dry mass, and BACK times the dry mass in fuel is kept for the trip,
+// more for a middle stage, which is further away and faster when it lets go.
+const KIT = 0.1, BACK = 2.1;
+function goHome(s, kettle) {                // a dropped stage, or one of its side boosters, as a small ship of its own
+  if (!kettle) { const q = { ...s, dry: s.dry - s.res, fuel: s.fuel + s.res, kn: 0, kf: 0, kgone: true }; q.cap = q.fuel; q.my = q.fy = (s.y0 + s.y1) / 2 - (s.y1 - s.y0) * 0.12; delete q.home; q.back = true; return q; }
+  const q = assemble([{ id: KB(s).id }])[0]; q.dry += s.kx - s.kres; q.fuel = q.cap = s.kf + s.kres; q.my = q.fy = (q.y0 + q.y1) / 2 - (q.y1 - q.y0) * 0.12; q.back = true; return q;
+}
 const shellIn = secs => { const s = secs.find(q => q.shell); return s ? s.shell : null; };
 function assemble(design) {
   let y = design.reduce((s, p) => s + PARTS[p.id].h, 0), cur = null; const secs = [];
@@ -367,6 +374,7 @@ function assemble(design) {
     if (p.J) { cur.jet += p.J * lim; cur.jdot += p.J * lim / (p.isp * G0); }
     for (const k of ['wings', 'delta', 'tail']) cur.wing += (side[k] || 0) * PARTS[k].area; cur.tail += side.tail || 0; cur.gear += side.gear || 0;
     cur.fins += side.fins || 0; cur.legs += side.legs || 0; cur.wheels = (cur.wheels || 0) + (side.wheels || 0); cur.r = Math.max(cur.r, r);
+    if (t.home && p.F && p.sl > 200) cur.home = true; if (side.kettles && t.khome && PARTS[sideId(d, 'kettles')].liquid) cur.khome = true;
     if (side.kettles) { const b = PARTS[sideId(d, 'kettles')]; cur.kn += side.kettles; cur.ky = yc + off('kettles'); cur.kf = b.fuel; if (b.id !== 'kettle') cur.kb = b.id; if (b.F && !b.liquid && t.kl) cur.kl = clamp(t.kl, 0.4, 1); }
     cur.chutes += p.chutes || 0;
     if (p.heat) cur.shield = true;
@@ -376,11 +384,14 @@ function assemble(design) {
   for (const s of secs) {
     s.my /= s.dry || 1; s.fy = s.fuel ? s.fy / s.fuel : s.my; if (s.hold && !(s.kn && KB(s).F)) delete s.hold;
     s.y0 = Math.min(...s.items.map(i => i.y - i.h / 2)); s.y1 = Math.max(...s.items.map(i => i.y + i.h / 2));
+    if (s.khome) { const b = KB(s), kit = b.dry * KIT, res = Math.min(b.fuel * 0.6, (b.dry + kit) * BACK); s.kres = res; s.kx = res + kit; s.kf -= res; }
+    if (s.home && (secs.indexOf(s) === secs.length - 1 || s.command)) delete s.home;
+    if (s.home) { const kit = s.dry * KIT, res = Math.min(s.fuel * 0.6, (s.dry + kit) * BACK * (s.kn ? 1.6 : 1)); s.my = (s.my * (s.dry + kit) + s.fy * res) / (s.dry + kit + res); s.res = res; s.dry += kit + res; s.fuel -= res; s.cap -= res; }   // set aside for the trip home
     if (s.kn) { const h = KB(s).h / 2; s.ky = Math.max(s.ky, s.y0 + h - 1.5); s.y0 = Math.min(s.y0, s.ky - h); }
   }
   return secs.filter(s => s.items.length);
 }
-const kMass = s => s.kn && !s.kgone ? s.kn * (KB(s).dry + s.kf) : 0;
+const kDry = s => KB(s).dry + (s.kx || 0), kMass = s => s.kn && !s.kgone ? s.kn * (kDry(s) + s.kf) : 0;
 const secMass = s => s.dry + s.fuel + kMass(s);
 const massOf = secs => secs.reduce((m, s) => m + secMass(s), 0);
 function comOf(secs) {
@@ -444,7 +455,7 @@ function burns(s, m0, p = 0) {
     const f = s.kl || 1, kF = kn * k.F * f, kmd = kF / (k.isp * G0), tb = kn * s.kf / kmd, tl = s.F && !s.hold ? Math.min(tb, fuel / s.mdot) : 0;
     if (tb > 0) { const F = kF * thin(k.isp, k.sl); if (tl) add(F + core, kmd + s.mdot, tl, 'both'); if (tb - tl > 1e-6) add(F, kmd, tb - tl, 'boosters'); }
     m -= kn * k.dry; fuel -= tl * s.mdot;
-  } else if (kn) { if (s.F && s.kf) add(core, s.mdot, kn * s.kf / s.mdot, 'side tanks'); if (s.F) m -= kn * k.dry; }
+  } else if (kn) { if (s.F && s.kf) add(core, s.mdot, kn * s.kf / s.mdot, 'side tanks'); if (s.F) m -= kn * kDry(s); }
   if (s.F && fuel > 1e-9) add(core, s.mdot, fuel / s.mdot, 'engine');
   return out;
 }
@@ -738,6 +749,7 @@ class Flight {
     if (this.shell) return 'Open fairing'; if (s.chutes && !this.chute && this.b.atm) return 'Open canopy';
     return null;
   }
+  pods(s) { const i = s.items.find(q => q.side.kettles), d = i.r + KB(s).r + 0.3, t = (i.t?.a?.kettles || 0) * Math.PI / 180; return Array.from({ length: s.kn }, (_, q) => { const a = q / s.kn * TAU + t; return { sec: goHome(s, true), x: Math.cos(a) * d, z: -Math.sin(a) * d }; }); }
   light(s) { s.lit = !(s.hold && !s.kgone); s.klit = true; }           // a held engine waits for its boosters to drop
   stage() {
     if (this.dead) return;
@@ -754,9 +766,9 @@ class Flight {
       const c0 = comOf(this.secs), y = a === 'Drop boosters' ? s.ky : s.my;
       if (a !== 'Drop boosters') {
         const old = this.secs.shift(); this.lvl = 0;
-        this.events.push({ type: 'debris', sec: old, com: c0, y });
+        this.events.push(old.home && !old.mate ? { type: 'back', list: [{ sec: goHome(old), x: 0, z: 0 }], com: c0 } : { type: 'debris', sec: old, com: c0, y });
         const n = this.secs[0]; if (n.F || n.kn || n.jet) this.light(n);
-      } else { s.kgone = true; if (s.hold && s.klit) s.lit = true; this.events.push({ type: 'debris', kettles: s.kn, kb: KB(s).id, com: c0, y }); s.y0 = Math.min(...s.items.map(i => i.y - i.h / 2)); }
+      } else { s.kgone = true; if (s.hold && s.klit) s.lit = true; this.events.push(s.khome ? { type: 'back', list: this.pods(s), com: c0, y } : { type: 'debris', kettles: s.kn, kb: KB(s).id, com: c0, y }); s.y0 = Math.min(...s.items.map(i => i.y - i.h / 2)); }
       this.pos = add(this.pos, this.nose, comOf(this.secs) - c0);
       if (this.landed) this.settle();
       this.warp = Math.min(this.warp, 2);
@@ -1186,6 +1198,6 @@ class Flight {
     if (this.thr > 0 && this.thr < s.minT * 0.6) this.thr = 0;
   }
 }
-const api = { BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
+const api = { BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

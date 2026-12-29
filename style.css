@@ -167,3 +167,6 @@ dialog h2{font-size:34px;margin-bottom:10px}dialog h3{font-size:22px;margin:14px
 @media(prefers-reduced-motion:no-preference){#warps button,button{transition:background .12s}}
 @media(max-width:700px){.map #res,.map #nums,.map #acts,.map #burn .step{display:none}}   /* the map needs the room, and its handles do the same job */
 #menu [data-m=update]{background:var(--blue)}
+.backs .row{justify-content:space-between;align-items:center}.backs .row span{min-width:0;line-height:1.2}.backs small{display:block;font-weight:400}#acts .backs button{width:auto;flex:none;padding-left:10px;padding-right:10px}
+.sl.ck small{display:block;font-size:13px;line-height:1.25;color:var(--soft)}
+@media(max-width:700px){#acts .backs{max-height:84px;overflow:auto}}
