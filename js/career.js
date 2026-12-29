@@ -6,12 +6,12 @@ const the = b => (b.id === 'moon' ? 'the ' : '') + b.name;
 const START = ['chute', 'pod', 'probe', 'shield', 'ring', 'cone', 'tankS', 'tankM', 'swift', 'fins', 'dart', 'chick', 'tankT', 'tankC', 'ringS'];
 const TECH = [
   { id: 'lift', name: 'Heavy lifting', cost: 6, parts: ['heron', 'tankL', 'tankG', 'mast', 'teacup', 'ibis', 'chuteL'], d: 'Workshop: up to 12,000 kN and 2.6 m radius.' },
-  { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo', 'flask', 'midge', 'plover', 'trunk', 'thimble'], d: 'Workshop: vacuum engines.' },
+  { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo', 'flask', 'midge', 'plover', 'trunk', 'thimble', 'clam', 'hold'], d: 'Workshop: vacuum engines.' },
   { id: 'solid', name: 'Side boosters', cost: 14, parts: ['kettle', 'samovar'], d: 'Cheap push for liftoff.', need: 'lift' },
   { id: 'lander', name: 'Landers', cost: 22, parts: ['wren', 'legs', 'packs', 'perch', 'flaps'], d: 'Workshop: lander engines.', need: 'upper' },
-  { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'puffer'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
-  { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk', 'tankV', 'tankU', 'skua', 'albatross', 'urn', 'keg', 'ringW', 'cowl', 'griddle'], d: 'Workshop: every size and thrust.', need: 'lift' },
-  { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab'], d: 'The lab doubles every reading.', need: 'dock' },
+  { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'puffer', 'hub'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
+  { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk', 'tankV', 'tankU', 'skua', 'albatross', 'urn', 'keg', 'ringW', 'cowl', 'griddle', 'holdW'], d: 'Workshop: every size and thrust.', need: 'lift' },
+  { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab', 'dorm', 'truss'], d: 'The lab doubles every reading.', need: 'dock' },
   { id: 'plane', name: 'Wings', cost: 8, parts: ['cockpit', 'kite', 'wings', 'tail', 'gear', 'delta', 'gull'], d: 'Planes that take off from the runway.' },
   { id: 'nuke', name: 'Nuclear engines', cost: 110, parts: ['petrel'], d: 'Workshop: nuclear engines.', need: 'giant' }
 ];
@@ -56,32 +56,39 @@ function read(c, f, kind = situation(f)) { const v = worth(c, f, kind), k = f.b.
 function makeJob(c) {
   const R = Math.random, lvl = c.done, pick = a => a[Math.floor(R() * a.length)], id = 'j' + ++c.n;
   const worlds = ['moon', ...(lvl > 6 ? ['mars', 'venus'] : []), ...(lvl > 9 ? ['mercury', 'jupiter'] : []), ...(lvl > 12 ? ['io', 'europa', 'ganymede', 'titan', 'saturn'] : [])], solid = worlds.filter(w => !BODIES[idx(w)].gas);
-  const kinds = [...(lvl < 4 ? ['alt'] : []), ...(lvl > 0 ? ['orbit', 'home'] : []), ...(lvl > 2 ? ['fly', 'dock'] : []), ...(lvl > 3 ? ['round', 'drop', 'walk'] : []), ...(c.tech.includes('rover') ? ['drive', 'mine'] : []), ...(c.tech.includes('plane') ? ['air', 'air'] : []), ...(lvl > 1 ? ['polar'] : [])], k = pick(kinds), w = pick(worlds), s = pick(solid), far = q => 0.55 + 0.45 * FAR[q];
+  const kinds = [...(lvl < 4 ? ['alt'] : []), ...(lvl > 0 ? ['orbit', 'home'] : []), ...(lvl > 2 ? ['fly', 'dock'] : []), ...(lvl > 3 ? ['round', 'drop', 'walk'] : []), ...(c.tech.includes('rover') ? ['drive', 'mine'] : []), ...(c.tech.includes('plane') ? ['air', 'air'] : []), ...(lvl > 1 ? ['polar'] : []), ...(c.tech.includes('upper') && lvl > 1 ? ['sat', 'haul'] : []), ...(c.tech.includes('dock') && lvl > 3 ? ['station', 'stock'] : [])], k = pick(kinds), w = pick(worlds), s = pick(solid), far = q => 0.55 + 0.45 * FAR[q];
   if (k === 'alt') { const n = [30, 60, 90, 120, 180, 250][Math.min(5, lvl + Math.floor(R() * 4))]; return { id, k, n, pay: PAY(45 + Math.round(n * 0.3)), text: `Fly higher than ${n} km` }; }
   if (k === 'orbit') { const lo = 160 + Math.floor(R() * 8) * 40, hi = lo + 120; return { id, k, lo, hi, pay: PAY(150 + Math.round(lo * 0.12)), text: `Park a ship in Earth orbit, all of it between ${lo} and ${hi} km` }; }
   if (k === 'air') { const n = 20 + 10 * Math.floor(R() * 9), h = 4 + Math.floor(R() * 7); return R() < 0.5 ? { id, k, n, h: 0, pay: PAY(90 + n), text: `Fly a plane ${n} km out, then land it back on the runway` } : { id, k, n: 0, h, pay: PAY(80 + h * 8), text: `Take a plane above ${h} km, then land it back on the runway` }; }
   if (k === 'polar') return { id, k, pay: PAY(260), text: 'Orbit Earth over both poles' };
+  if (k === 'sat') { const v = R() < 0.4 ? 'earth' : w; return { id, k, w: v, pay: PAY(Math.round(260 * (v === 'earth' ? 0.7 : far(v)))), text: `Let a Pocket satellite go in orbit around ${the(BODIES[idx(v)])}` }; }
+  if (k === 'haul') { const n = 1 + Math.floor(R() * 3); return { id, k, w: s, n, pay: PAY(Math.round((600 + 70 * n) * far(s))), text: `Unload ${n > 1 ? n + ' Mail crates' : 'a Mail crate'} on ${the(BODIES[idx(s)])}` }; }
+  if (k === 'station') { const n = 3 + Math.floor(R() * 3); return { id, k, n, pay: PAY(260 + 130 * n), text: `Join ${n} ships into a station in Earth orbit` }; }
+  if (k === 'stock') { const n = 2 + Math.floor(R() * 3); return { id, k, n, pay: PAY(260 + 50 * n), text: `Dock in Earth orbit and hand over ${n} Mail crates` }; }
   if (k === 'home') return { id, k, pay: PAY(170), text: 'Reach orbit, then bring the cabin home in one piece' };
   if (k === 'dock') return { id, k, pay: PAY(260), text: 'Dock two ships in space' };
   if (k === 'fly') return { id, k, w, pay: PAY(Math.round(330 * far(w))), text: `Fly a ship close to ${the(BODIES[idx(w)])}` };
   if (k === 'round') return { id, k, w, pay: PAY(Math.round(420 * far(w))), text: `Go into orbit around ${the(BODIES[idx(w)])}` };
-  if (k === 'drop') return { id, k, w: s, pay: PAY(Math.round(640 * far(s))), text: `Land a Parcel bay on ${the(BODIES[idx(s)])}` };
+  if (k === 'drop') return { id, k, w: s, pay: PAY(Math.round(640 * far(s))), text: `Land cargo on ${the(BODIES[idx(s)])}` };
   if (k === 'drive') return { id, k, w: s, pay: PAY(Math.round(700 * far(s))), text: `Drive 1 km on ${the(BODIES[idx(s)])}` };
   if (k === 'mine') return { id, k, w: s, pay: PAY(Math.round(780 * far(s))), text: `Make 10 t of fuel on ${the(BODIES[idx(s)])}` };
   return { id, k, w: s, pay: PAY(Math.round(720 * far(s))), text: `Walk on ${the(BODIES[idx(s)])}` };
 }
-function offers(c) { for (let i = 0; c.offers.length < 4 && i < 40; i++) { const j = makeJob(c); j.pay = Math.round(j.pay * (0.9 + (c.rep ?? 20) / 200) / 5) * 5; if (![...c.offers, ...c.taken].some(q => q.text === j.text || q.k === j.k && ['orbit', 'dock', 'home', 'polar', 'air'].includes(j.k))) c.offers.push(j); } return c.offers; }
+function offers(c) { for (let i = 0; c.offers.length < 4 && i < 40; i++) { const j = makeJob(c); j.pay = Math.round(j.pay * (0.9 + (c.rep ?? 20) / 200) / 5) * 5; if (![...c.offers, ...c.taken].some(q => q.text === j.text || q.k === j.k && ['orbit', 'dock', 'home', 'polar', 'air', 'station', 'stock'].includes(j.k))) c.offers.push(j); } return c.offers; }
 function take(c, id, t) { const i = c.offers.findIndex(j => j.id === id); if (i < 0 || c.taken.length >= cap(c, 'mission')) return false; const j = c.offers.splice(i, 1)[0]; j.t = t; j.adv = Math.round(j.pay * 0.2); c.money += j.adv; c.taken.push(j); offers(c); return true; }
 function drop(c, id) { const j = c.taken.find(q => q.id === id); if (!j) return; c.money -= j.adv; trust(c, -4); c.taken = c.taken.filter(q => q !== j); offers(c); }
 function met(j, f, walking) {
   if (f.t - f.met < j.t && f.t < j.t + 1) return false; const o = f.orb, on = j.w ? f.b.id === j.w : f.body === S.HOME, after = f.t - f.met >= j.t - 1;   // launched after the job was taken
   switch (j.k) {
+    case 'sat': return on && !f.landed && f.others.some(o => o.name.startsWith('Pocket satellite') && o.s.t - (o.s.met || 0) >= j.t - 1 && o.s.body === f.body && !o.s.landed && orbits(o.s)); case 'station': return on && !f.landed && f.joined >= j.n && f.t >= j.t && !f.thrusting && o.pe > f.b.floor;
+    case 'haul': return after && f.landed && on && (f.given?.[j.w] || 0) >= j.n; case 'stock': return after && on && !f.landed && (f.given?.dock || 0) >= j.n;
     case 'air': return after && on && f.landed && f.prone && f.onRunway && f.maxAlt > Math.max(300, j.h * 1e3) && (f.far || 0) >= j.n * 1e3; case 'polar': return after && on && !f.landed && !f.thrusting && o.pe > f.b.floor && isFinite(o.ap) && Math.abs(o.inc - Math.PI / 2) < 0.14;
     case 'alt': return after && on && f.alt > j.n * 1e3; case 'dock': return !!f.mated && f.t >= j.t; case 'fly': return after && on;
     case 'orbit': return after && on && !f.landed && !f.thrusting && o.pe - f.b.R > j.lo * 1e3 && o.ap - f.b.R < j.hi * 1e3; case 'home': return after && on && f.landed && f.got.includes('orbit') && f.secs.some(s => s.items.some(i => PARTS[i.id].seats));
     case 'round': return after && on && !f.landed && !f.thrusting && isFinite(o.ap) && o.ap < f.b.soi && o.pe > f.b.floor; case 'drop': return after && on && f.landed && f.secs.some(s => s.cargo); case 'walk': return on && !!walking; case 'drive': return after && on && f.landed && Math.abs(f.odo) >= 1000; case 'mine': return after && on && f.made >= 10;
   }
 }
+const orbits = s => { const o = S.orbit(s, BODIES[s.body].mu); return o.pe > BODIES[s.body].floor && isFinite(o.ap) && o.ap < (BODIES[s.body].soi || Infinity); };
 function check(c, f, walking) { if (f.dead || !f.launched) return []; const d = c.taken.filter(j => met(j, f, walking)); for (const j of d) { j.got = left(c, j); c.money += j.got; if (on(c, 'grant')) c.points = +(c.points + j.pay * 0.2 / 9).toFixed(1); c.done++; trust(c, on(c, 'press') ? 8 : 4); } if (d.length) { c.taken = c.taken.filter(j => !d.includes(j)); offers(c); } return d; }
 const salvage = (f, c) => f.secs.reduce((a, s) => a + s.items.reduce((q, i) => q + S.cost(PARTS[i.id]) * (c && on(c, 'reuse') ? 0.9 : 0.7), 0), 0);
 // ---- crew

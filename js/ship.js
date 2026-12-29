@@ -49,6 +49,7 @@ const P = {
   foil: mat('#d9a043', 0.3, 0.95, { normalMap: foilBump }), silver: mat('#c9ccd0', 0.28, 0.95, { normalMap: foilBump }),
   bell: mat('#ffffff', 0.38, 0.85, { map: bellMap, normalMap: tubeBump, normalScale: nv(0.7) }), vac: mat('#ffffff', 0.42, 0.8, { map: vacMap, normalMap: tubeBump, normalScale: nv(0.35) }),
   soot: mat('#262222', 0.8, 0.4, { emissive: '#ff7a2a', emissiveIntensity: 0 }), glass: mat('#0b1622', 0.06, 0.6), cell: mat('#ffffff', 0.22, 0.35, { map: cellMap }),
+  ghost: mat('#dfe8f2', 0.25, 0.1, { transparent: true, opacity: 0.16, depthWrite: false }), none: mat('#ffffff', 1, 0, { visible: false }),
   air: mat('#ffffff', 0.55, 0, { map: airMap }), name: mat('#ffffff', 0.6, 0, { map: nameMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
 };
 const tints = {}, tint = c => { if (!tints[c]) { const m = tints[c] = mat(c, 0.6, 0.05, painted); if (lit) { m.envMap = lit[0]; m.envMapIntensity = lit[1]; } } return tints[c]; };
@@ -142,8 +143,23 @@ function raw(id, p, add, plain) {
       add(patch(r + 0.015, -1.5, r + 0.015, -0.45, 1.6, 0.6, P.dark), patch(r + 0.028, -1.45, r + 0.028, -0.5, 1.6, 0.54, P.white)); around(4, a => add(on(box(0.42, 0.42, 0.12, P.black), r, a, H - 1.25)), PI / 4); break;
     }
     case 'lab': add(drum(r, r, h, P.tile), rev([[r + 0.012, -0.75], [r + 0.012, 0.75]], P.silver)); flange(add, r, H - 0.05); flange(add, r, -H + 0.05); around(6, a => add(patch(r + 0.024, -0.36, r + 0.024, 0.36, a, 0.42, P.dark), patch(r + 0.036, -0.29, r + 0.036, 0.29, a, 0.34, P.glass)), 0.3);
-      for (const k of [-1, 1]) { add(rod([k * (r - 0.1), 0, 0], [k * (r + 0.55), 0, 0], 0.07, P.steel), rod([k * (r + 0.45), 0, -0.9], [k * (r + 0.45), 0, 0.9], 0.05, P.steel)); for (let i = 0; i < 3; i++) { const q = box(1.16, 0.05, 1.9, P.cell, k * (r + 1.1 + i * 1.22), 0, 0); add(q); for (const z of [-1, 1]) add(box(1.2, 0.07, 0.05, P.steel, q.position.x, 0, z * 0.97)); add(box(0.05, 0.07, 1.96, P.steel, q.position.x - k * 0.6, 0, 0)); } } add(rod([0, H - 0.7, r], [0, H - 0.7, r + 0.5], 0.03, P.steel), on(rev([[0.04, 0], [0.28, 0.08], [0.42, 0.2]], P.white, { seg: 24 }), r + 0.5, 0, H - 0.7, PI / 2)); break;
+      for (const a of [PI / 2, -PI / 2]) for (const y of [-1.25, 1.25]) add(patch(r + 0.016, y - 0.36, r + 0.016, y + 0.36, a, 1.5, P.dark), patch(r + 0.03, y - 0.31, r + 0.03, y + 0.31, a, 1.42, P.cell, [2, 1]));
+      add(rod([0, H - 0.7, r], [0, H - 0.7, r + 0.5], 0.03, P.steel), on(rev([[0.04, 0], [0.28, 0.08], [0.42, 0.2]], P.white, { seg: 24 }), r + 0.5, 0, H - 0.7, PI / 2)); break;
     case 'puffer': add(drum(r * 0.72, r * 0.72, h, P.ribK), drum(r, r, 0.06, P.dark, H - 0.03), drum(r, r, 0.06, P.dark, -H + 0.03)); around(10, (a, i) => add(ball(h * 0.42, i % 2 ? P.foil : P.silver, Math.sin(a) * r * 0.86, 0, Math.cos(a) * r * 0.86))); around(10, a => add(rod([Math.sin(a) * r * 0.97, -H, Math.cos(a) * r * 0.97], [Math.sin(a) * r * 0.97, H, Math.cos(a) * r * 0.97], 0.03, P.steel)), PI / 10); break;
+    case 'clam': add(drum(r, r, h, P.white)); flange(add, r, H - 0.04); flange(add, r, -H + 0.04); add(rev([[r + 0.012, -0.12], [r + 0.012, 0.12]], P.red), hoop(r * 0.93, 0.05, P.dark, H)); around(8, a => add(on(box(0.16, 0.22, 0.09, P.steel), r + 0.02, a, H - 0.12)), 0.2); break;
+    case 'hold': case 'holdW': {                      // the back of a barrel; the doors and what is inside go on in shipMesh
+      const e = 0.2, o = { from: DOOR, arc: TAU - 2 * DOOR }, R = r - 0.12;
+      add(rev([[r, -H + e], [r, H - e]], P.white, o), rev([[R, H - e], [R, -H + e]], P.ribK, o)); for (const k of [-1, 1]) { add(drum(r, r, e, P.white, k * (H - e / 2))); flange(add, r, k * (H - 0.05)); add(rod([k * Math.sin(DOOR) * (r - 0.06), -H + e, Math.cos(DOOR) * (r - 0.06)], [k * Math.sin(DOOR) * (r - 0.06), H - e, Math.cos(DOOR) * (r - 0.06)], 0.07, P.steel, 10)); }
+      add(box(R * 1.7, h - 2 * e, 0.06, P.dark, 0, 0, -r * 0.42)); for (const x of r > 2 ? [-1.5, -0.4, 0.4, 1.5] : [-0.5, 0.5]) add(box(0.09, h - 2 * e, 0.08, P.steel, x, 0, -r * 0.42 + 0.06)); for (let y = -H + 1; y < H - 0.5; y += 1.1) add(rev([[R - 0.05, y + 0.05], [R - 0.05, y - 0.05]], P.steel, o));
+      add(patch(r + 0.012, -0.5, r + 0.012, 0.5, PI, 1.6, P.air, [3, 1])); break;
+    }
+    case 'hub': add(rev([[0, -H], [r * 0.7, -H, 0.7], [r, -H + 0.5], [r, H - 0.5], [r * 0.7, H, 0.7], [0, H]], P.tile), rev([[r + 0.012, -1.05], [r + 0.012, -0.9]], P.blue), rev([[r + 0.012, 0.9], [r + 0.012, 1.05]], P.red));
+      around(4, a => { const g = new T.Group(), q = new T.Group(); q.add(rev([[0.94, -0.12, 0.6], [0.94, 0.1], [0.78, 0.2], [0.78, 0.4], [0.7, 0.45], [0.6, 0.45]], P.silver), rev([[0.6, 0.45], [0.58, 0.1], [0, 0.1]], P.pit), hoop(0.72, 0.04, P.steel, 0.44)); around(3, b => { const k = box(0.22, 0.2, 0.03, P.steel); q.add(on(k, 0.56, b, 0.5, 0.35)); }); q.rotation.z = -PI / 2; q.position.x = r; g.add(q); g.rotation.y = a; add(g); });
+      around(4, a => { add(patch(r + 0.02, -0.3, r + 0.02, 0.3, a, 0.34, P.dark), patch(r + 0.034, -0.23, r + 0.034, 0.23, a, 0.27, P.glass)); }, PI / 4); for (const y of [-0.95, 0.95]) add(hoop(r + 0.08, 0.02, P.steel, y)); break;
+    case 'dorm': add(rev([[0, -H], [r * 0.8, -H, 0.7], [r, -H + 0.35], [r, H - 0.35], [r * 0.8, H, 0.7], [0, H]], P.tile), rev([[r + 0.012, -0.95], [r + 0.012, -0.55]], P.silver), rev([[r + 0.012, H - 0.75], [r + 0.012, H - 0.6]], P.blue)); flange(add, r, -H + 0.38); flange(add, r, H - 0.38);
+      around(6, a => add(patch(r + 0.014, 0.1, r + 0.014, 0.75, a, 0.4, P.dark), patch(r + 0.028, 0.17, r + 0.028, 0.68, a, 0.33, P.glass)), 0.3); around(3, a => add(patch(r + 0.014, -1.75, r + 0.014, -1.2, a, 0.8, P.air, [2, 1])), 0.3); for (const y of [-0.3, 1.1]) { add(hoop(r + 0.09, 0.02, P.steel, y)); around(6, a => add(on(box(0.03, 0.03, 0.1, P.steel), r + 0.05, a, y))); }
+      for (const a of [1.35, 1.35 + PI]) add(on(box(0.7, 1.1, 0.16, P.foil), r + 0.02, a, -1.2)); break;
+    case 'truss': frame(add, r, h, P.steel); add(drum(r * 0.62, r * 0.62, h * 0.96, P.foil), drum(r, r, 0.14, P.dark, H - 0.07), drum(r, r, 0.14, P.dark, -H + 0.07)); for (const k of [-1, 1]) add(drum(0.3, 0.3, 0.7, P.dark, 0, { seg: 20 }).translateX(k * r * 0.72).translateZ(-k * r * 0.72)); break;
     case 'mast': frame(add, r, h, P.steel); break;
     case 'wren': add(drum(r * 0.62, r * 1.05, h * 0.16, P.foil, H - h * 0.08, { seg: 32 })); engine(add, 0, 0, H - h * 0.14, r * 0.8, h * 0.86, { vac: true }); break;
     case 'finch': add(drum(r * 0.5, r * 0.98, h * 0.1, P.dark, H - h * 0.05)); around(4, a => add(ball(r * 0.17, P.foil, Math.sin(a) * r * 0.62, H - h * 0.16, Math.cos(a) * r * 0.62)), 0.4); engine(add, 0, 0, H - h * 0.08, r * 0.95, h * 0.92, { vac: true }); break;
@@ -227,6 +243,31 @@ if (h > 1.2) { const w = 0.13 + r * 0.025, l = h - 0.16, g = rev([[0.001, -l / 2
     }
   }
 }
+// ---------- Cargo holds and fairings ----------
+const DOOR = 1.12;                          // half the opening, in radians round the hull
+const ITEMS = {
+  crate: add => { add(box(1.3, 0.82, 1.1, P.white)); for (const y of [-0.36, 0.36]) add(box(1.34, 0.09, 1.14, P.dark, 0, y, 0)); for (const x of [-0.6, 0.6]) for (const z of [-0.5, 0.5]) add(box(0.11, 0.84, 0.11, P.steel, x, 0, z)); for (const k of [0, PI / 2, PI, -PI / 2]) { const q = new T.Mesh(new T.PlaneGeometry(0.9, 0.2), P.air); q.position.set(Math.sin(k) * (k % PI ? 0.655 : 0.555), 0.12, Math.cos(k) * 0.555 * (k % PI ? 0 : 1)); q.rotation.y = k; add(q); } },
+  drum: add => { add(drum(0.44, 0.44, 0.86, P.red, 0, { seg: 28 })); for (const y of [-0.4, -0.14, 0.14, 0.4]) add(hoop(0.45, 0.025, P.steel, y, 28)); add(drum(0.07, 0.07, 0.06, P.dark, 0.45, { seg: 12 }).translateX(0.25)); },
+  sat: add => { add(box(0.66, 0.6, 0.66, P.foil), box(0.5, 0.05, 0.5, P.dark, 0, 0.32, 0)); for (const k of [-1, 1]) add(box(0.06, 0.62, 0.7, P.cells, k * 0.38, 0, 0), box(0.06, 0.62, 0.7, P.cells, k * 0.46, 0, 0)); add(rod([0, 0.3, 0], [0, 0.46, 0], 0.03, P.steel), rev([[0.03, 0], [0.2, 0.08]], P.white, { seg: 20 }).translateY(0.4)); },
+  cart: add => { add(box(0.8, 1.5, 0.2, P.dark), box(0.62, 0.7, 0.34, P.foil, 0, 0.2, 0.2), box(0.6, 0.5, 0.05, P.cells, 0, -0.45, 0.13)); for (const x of [-0.5, 0.5]) for (const y of [-0.58, 0, 0.58]) { const w = new T.Mesh(new T.TorusGeometry(0.17, 0.09, 10, 20), P.black); w.rotation.y = PI / 2; w.position.set(x, y, -0.05); add(w, rod([x * 0.75, y, -0.05], [x * 1.1, y, -0.05], 0.06, P.steel)); } }
+};
+const itemMesh = k => build('item' + k, add => ITEMS[k](add));
+function holdMesh(g, it) {                  // doors on hinges, and everything packed inside
+  const p = PARTS[it.id], r = p.r, L = p.h - 0.44, cols = r > 2 ? 2 : 1, rows = p.bay / cols, step = (p.h - 0.5) / rows; let n = 0;
+  for (const k of [1, -1]) { const d = build('door' + it.id + k, add => { const x = -k * Math.sin(DOOR) * r, z = -Math.cos(DOOR) * r, o = { from: k > 0 ? 0.006 : -DOOR, arc: DOOR - 0.006 }, w = new T.Group(); w.position.set(x, 0, z); w.add(rev([[r, -L / 2], [r, L / 2]], P.white, o), rev([[r - 0.07, L / 2], [r - 0.07, -L / 2]], P.silver, o), patch(r + 0.012, -0.5, r + 0.012, 0.5, k * DOOR / 2, DOOR * 0.8, P.air, [2, 1])); for (const y of [-L / 2 + 0.05, L / 2 - 0.05]) w.add(rev([[r + 0.015, y - 0.05], [r + 0.015, y + 0.05]], P.dark, o)); for (const y of [-L * 0.3, L * 0.3]) w.add(on(box(0.16, 0.24, 0.07, P.steel), r + 0.03, k * 0.1, y)); add(w); }); d.position.set(k * Math.sin(DOOR) * r, 0, Math.cos(DOOR) * r); d.userData.door = k; g.add(d); }
+  const load = new T.Group(); g.add(load);
+  for (const k of ['cart', 'crate', 'drum', 'sat']) for (let q = 0; q < (it.load[k] || 0); q++) { const u = k === 'cart' ? 2 : 1; if (cols > 1 && u === 2 && Math.floor(n / rows) !== Math.floor((n + 1) / rows)) n++; const c = Math.floor(n / rows), y = -p.h / 2 + 0.25 + step * (n % rows + u / 2), m = itemMesh(k); m.position.set(cols > 1 ? (c ? 1 : -1) * 0.85 : 0, y, r > 2 ? -0.1 : 0.12); load.add(m); n += u; }
+}
+// one half of the shell a Clamshell base carries, on the side k (1 right, -1 left)
+const shellMesh = (q, base, k, ghost, c) => {
+  const g = build(['shell', q.r, q.h, q.L, base, k].join(), add => {
+    const o = { from: k > 0 ? 0 : PI, arc: PI, seg: 32 }, t = 0.07, n = 14, a = [[base + 0.03, 0, 0.8]], y0 = Math.max(0.05, (q.r - base) * 1.15); a.push([q.r, y0]); a.push([q.r, q.L]); const H = q.h - q.L; for (let i = 1; i <= n; i++) { const u = i / n; a.push([Math.max(0.002, q.r * Math.sqrt(1 - u ** 1.85)), q.L + H * u]); }
+    const cut = 2 + Math.round(n * 0.72); add(rev(a.slice(0, cut + 1), P.white, o), rev(a.slice(cut), P.red, o), rev(a.map(([x, y]) => [Math.max(0.001, x - t), Math.max(0.01, y - t * 0.5)]).reverse(), P.silver, o));
+    const b = Math.min(1.1, q.r * 0.3); if (q.L > y0 + b * 2) add(rev([[q.r + 0.014, q.L - b * 1.6], [q.r + 0.014, q.L - b * 0.6]], P.air, { ...o, fit: [Math.round(q.r * 2), 1] })); for (let y = y0 + 1.6; y < q.L - b * 1.8; y += 3.2) add(rev([[q.r + 0.012, y - 0.04], [q.r + 0.012, y + 0.04]], P.steel, o));
+    for (const s of [0.004, -0.004]) for (let y = y0 + 0.5; y < q.L; y += 1.4) add(box(0.07, 0.34, 0.1, P.steel, k * 0.05, y, (s > 0 ? 1 : -1) * (q.r + 0.01)));
+  });
+  if (c) coat(g, c); if (ghost) g.traverse(m => { if (m.isMesh) { m.material = m.material === P.silver || m.material === P.steel ? P.none : P.ghost; m.castShadow = false; m.renderOrder = 5; } }); g.userData.shell = k; return g;
+};
 const partMesh = (id, plain) => { const p = PARTS[id]; return build(id + (plain ? '-' + plain : '') + (p.custom ? JSON.stringify(p.custom) : ''), add => raw(id, p, add, plain)); };
 
 // a wing: root and tip are [front, back] along the ship, thickest a third of the way back
@@ -251,6 +292,10 @@ function sideMesh(slot, r, o = [-1.4, 4]) {
     const g = build('sailbase' + r, add => add(box(0.24, 1.9, 0.34, P.dark, r + 0.08, 0, 0), rod([r + 0.1, 0, 0], [r + 0.5, 0, 0], 0.08, P.steel)));
     const w = build('sailwing', add => { for (let i = 0; i < 4; i++) { const x = 0.95 + i * 1.62; add(box(1.52, 1.86, 0.05, P.cells, x, 0, 0)); for (const y of [-0.95, 0.95]) add(box(1.56, 0.05, 0.08, P.silver, x, y, 0)); add(box(0.05, 1.9, 0.09, P.steel, x - 0.79, 0, 0)); } add(rod([0, 0, -0.06], [6.6, 0, -0.06], 0.035, P.steel)); });
     w.position.x = r + 0.22; w.userData.wing = true; w.scale.x = r ? 0.05 : 1; g.add(w); return g;
+  }
+  if (slot === 'awning') {               // a station's sail: a long mast with cells on both sides
+    const w = build('awning', add => { add(rod([0, 0, 0], [13.6, 0, 0], 0.09, P.steel, 10)); for (let i = 0; i < 6; i++) { const x = 1.75 + i * 2.2; for (const y of [-1.45, 1.45]) { add(box(2.06, 2.5, 0.05, P.cells, x, y, 0)); for (const z of [-1.27, 1.27]) add(box(2.1, 0.05, 0.08, P.silver, x, y + z, 0)); } add(box(0.06, 5.5, 0.09, P.steel, x - 1.08, 0, 0)); } add(box(0.06, 5.5, 0.09, P.steel, 13.8, 0, 0)); }), g = new T.Group();
+    w.position.x = r + 0.25; w.userData.wing = true; w.scale.x = 0.05; g.add(w); return g;
   }
   if (slot === 'wheels') {
     const g = build('axle' + r, add => add(box(0.2, 0.5, 0.5, P.steel, r + 0.02, -0.9, 0), rod([r, -0.8, 0], [r + 1.05, -1.75, 0], 0.1, P.white, 12), rod([r, -1.25, 0], [r + 1.05, -1.75, 0], 0.07, P.dark, 10), drum(0.16, 0.16, 0.3, P.steel, -1.75, { seg: 16 }).translateX(r + 1.05)));
@@ -280,18 +325,21 @@ function sideMesh(slot, r, o = [-1.4, 4]) {
   });
 }
 // secs → group whose y axis is the design's own height scale
-function shipMesh(secs) {
-  const G = new T.Group(), all = []; secs.forEach(s => s.items.forEach(i => all.push({ ...i, s }))); all.sort((a, b) => a.y - b.y);
+function shipMesh(secs, o = {}) {          // o.ghost: see-through fairing, for the builder
+  const G = new T.Group(), all = [], mine = Sim.own(secs);
+  for (const s of secs) if (s.mate) { const at = Sim.atOf(s), m = shipMesh(s.mate.s.secs), r = Sim.cross3(at.n, at.f); m.applyMatrix4(new T.Matrix4().makeBasis(new V3(...r), new V3(...at.n), new V3(...at.f)).setPosition(...at.o)); m.traverse(q => { if (q.userData.idx !== undefined) q.userData.idx = -1; }); G.add(m); }
+  secs = mine; secs.forEach(s => s.items.forEach(i => all.push({ ...i, s }))); all.sort((a, b) => a.y - b.y);
   const collar = (g, a, b, h, y, m) => { const q = show(weld(new T.Group().add(drum(a, b, h, m, y), hoop(a + 0.012, 0.045, P.steel, y - h / 2 + 0.05), hoop(b + 0.012, 0.045, P.steel, y + h / 2 - 0.05)))); g.add(q); };
   const jet = Sim.isPlane(secs), named = new Set();              // only the lowest tall tank of each stage carries the name and the black squares
   all.forEach((it, k) => {
-    const p = PARTS[it.id], tall = p.kind === 'tank' && p.h > 8, g = partMesh(it.id, jet && (p.J || p.kind === 'tank' || it.id === 'cockpit') ? 'jet' : tall && named.has(it.s)), up = all[k + 1], dn = all[k - 1]; if (p.kind === 'ring') g.children.forEach(m => m.scale.set(it.r / p.r, 1, it.r / p.r)); if (tall) named.add(it.s); g.position.y = it.y; g.userData.idx = it.idx; G.add(g); if (it.flip) g.rotation.z = PI; const T0 = it.t || {}, off = k => +T0.y?.[k] || 0, spin = k => (+T0.a?.[k] || 0) * PI / 180;
-    if (up && !it.flip && !up.flip) { const a = it.r, b = ['pod', 'chute', 'chuteL', 'port', 'coach', 'mast', 'thimble', 'perch'].includes(it.id) || p.look === 'nose' || p.look === 'frame' ? a : up.r; if (p.kind !== 'engine' && a - b > 0.3) { const t = (a - b) * 1.7; collar(g, a, b * 1.01, t, it.h / 2 + t / 2, P.rib); } if (b > a + 0.3 && b - a < 1.2) collar(g, a, b, it.h * 0.5, it.h * 0.25, P.rib); }
-    if (p.kind === 'engine' && k > 0 && !it.flip) { const top = up ? Math.min(up.r, Math.max(1.85, it.r)) : it.r; collar(g, Math.max(all[k - 1].r, it.r) + 0.03, Math.max(top, it.r) + 0.03, it.h * 1.02, 0, P.ribK); }   // interstage
+    const p = PARTS[it.id], tall = p.kind === 'tank' && p.h > 8, g = partMesh(it.id, jet && (p.J || p.kind === 'tank' || it.id === 'cockpit') ? 'jet' : tall && named.has(it.s)), up = all[k + 1], dn = all[k - 1]; if (p.kind === 'ring' || p.clam) g.children.forEach(m => m.scale.set(it.r / p.r, 1, it.r / p.r)); if (tall) named.add(it.s); g.position.y = it.y; g.userData.idx = it.idx; G.add(g); if (it.id === 'port' && up && (!dn || PARTS[dn.id].kind === 'ring' || PARTS[dn.id].clam)) g.rotation.z = PI; if (it.load) holdMesh(g, it); if (it.id === 'truss') for (const k of [0, PI]) { const m = sideMesh('awning', it.r); m.rotation.y = k + PI / 4; g.add(m); }
+    if (p.clam && it.s.shell) for (const k of [1, -1]) { const q = shellMesh(it.s.shell, it.r, k, o.ghost, it.t?.c); q.position.y = it.h / 2; g.add(q); } const T0 = it.t || {}, off = k => +T0.y?.[k] || 0, spin = k => (+T0.a?.[k] || 0) * PI / 180;
+    if (up) { const a = it.r, b = ['pod', 'chute', 'chuteL', 'port', 'coach', 'mast', 'thimble', 'perch', 'hub', 'truss'].includes(it.id) || p.look === 'nose' || p.look === 'frame' ? a : up.r; if (p.kind !== 'engine' && a - b > 0.3) { const t = (a - b) * 1.7; collar(g, a, b * 1.01, t, it.h / 2 + t / 2, P.rib); } if (b > a + 0.3 && b - a < 1.2) collar(g, a, b, it.h * 0.5, it.h * 0.25, P.rib); }
+    if (p.kind === 'engine' && k > 0) { const top = up ? Math.min(up.r, Math.max(1.85, it.r)) : it.r; collar(g, Math.max(all[k - 1].r, it.r) + 0.03, Math.max(top, it.r) + 0.03, it.h * 1.02, 0, P.ribK); }   // interstage
     const lift = { fins: -it.h / 2 + 2.6, legs: 0, packs: it.h * 0.1, kettles: it.s.ky - it.y, sails: it.h * 0.12, rtg: -it.h * 0.05, whip: it.h * 0.2, dish: it.h * 0.22, wings: 0, delta: -it.h * 0.05, tail: -it.h / 2 + (dn && PARTS[dn.id].J ? -0.5 : 2.1), gear: 0, stamps: 0, flaps: Sim.BASEY.flaps(it.h) }, turn = { stamps: 0.55, flaps: 0.3, rtg: 2.5, whip: -0.95, dish: 0.8 };
     for (const slot of ['fins', 'legs', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'wheels', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps']) {
       const n = it.side[slot]; if (!n || (slot === 'kettles' && it.s.kgone)) continue;
-      for (let q = 0; q < n; q++) { const m = sideMesh(slot, ({ pod: 1.36, perch: 1.6, thimble: 0.8 })[it.id] || it.r, slot === 'kettles' ? Sim.KB(it.s).id : slot === 'gear' ? [Sim.comOf(secs) - 1.5 - it.y, Sim.topOf(secs) - 3.4 - it.y] : slot === 'wings' || slot === 'delta' ? q ? 1 : -1 : slot === 'legs' ? Math.max(-1.15, -it.h / 2 + 0.14 - Math.min(0, it.s.y0 - it.y + 1.5)) : undefined); m.position.y = slot === 'legs' || slot === 'wheels' ? it.flip ? -it.h / 2 + 1.5 : Math.min(0, it.s.y0 - it.y + 1.5) : lift[slot] + (slot === 'kettles' ? 0 : off(slot)); m.rotation.y = q / n * TAU + spin(slot) + (slot === 'kettles' ? 0 : turn[slot] ? turn[slot] : slot === 'sails' ? it.side.kettles ? PI / 2 : 0 : slot === 'legs' || slot === 'wheels' ? PI / 4 : n === 4 && it.side.kettles ? PI / 4 : 0); if (slot === 'wheels') m.children.find(q => q.userData.hub).rotation.y = -m.rotation.y; g.add(m); }
+      for (let q = 0; q < n; q++) { const m = sideMesh(slot, ({ pod: 1.36, perch: 1.6, thimble: 0.8 })[it.id] || it.r, slot === 'kettles' ? Sim.KB(it.s).id : slot === 'gear' ? [Sim.comOf(secs) - 1.5 - it.y, Sim.topOf(secs) - 3.4 - it.y] : slot === 'wings' || slot === 'delta' ? q ? 1 : -1 : slot === 'legs' ? Math.max(-1.15, -it.h / 2 + 0.14 - Math.min(0, it.s.y0 - it.y + 1.5)) : undefined); m.position.y = slot === 'legs' || slot === 'wheels' ? Math.min(0, it.s.y0 - it.y + 1.5) : lift[slot] + (slot === 'kettles' ? 0 : off(slot)); m.rotation.y = q / n * TAU + spin(slot) + (slot === 'kettles' ? 0 : turn[slot] ? turn[slot] : slot === 'sails' ? it.side.kettles ? PI / 2 : 0 : slot === 'legs' || slot === 'wheels' ? PI / 4 : n === 4 && it.side.kettles ? PI / 4 : 0); if (slot === 'wheels') m.children.find(q => q.userData.hub).rotation.y = -m.rotation.y; g.add(m); }
     }
     if (T0.c) coat(g, T0.c, p.colour && tint(p.colour));
   });
@@ -301,5 +349,5 @@ function shipMesh(secs) {
 const skyMap = (stops, sun) => { const t = tex(sheet(512, 256, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); stops.forEach(([k, c]) => q.addColorStop(k, c)); g.fillStyle = q; g.fillRect(0, 0, w, h); const s = g.createRadialGradient(330, 70, 2, 330, 70, sun); s.addColorStop(0, '#fff'); s.addColorStop(0.25, 'rgba(255,250,235,.9)'); s.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); }), true); t.mapping = T.EquirectangularReflectionMapping; return t; };
 function skies(r) { const g = new T.PMREMGenerator(r), o = { air: g.fromEquirectangular(skyMap([[0, '#4a76b4'], [0.42, '#a9c3de'], [0.495, '#eef2f4'], [0.51, '#8d8b74'], [0.7, '#6f6d60'], [1, '#5b5850']], 70)).texture, space: g.fromEquirectangular(skyMap([[0, '#040508'], [0.5, '#07090f'], [0.56, '#7fa2cc'], [0.75, '#54769f'], [1, '#3c5a80']], 40)).texture }; g.dispose(); return o; }
 const light = (env, k) => { lit = [env, k]; for (const m of all) { if (!m.envMap !== !env) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = k; } };
-window.Ship = { weld: g => show(weld(g)), partMesh, sideMesh, shipMesh, skies, light, lit: () => lit, glow: k => { P.soot.emissiveIntensity = k; } };
+window.Ship = { weld: g => show(weld(g)), partMesh, sideMesh, shipMesh, shellMesh, itemMesh, skies, light, lit: () => lit, glow: k => { P.soot.emissiveIntensity = k; } };
 })();

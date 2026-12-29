@@ -16,6 +16,8 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Planes:** the Hangar is a second workshop. Cockpit, jet, wings, tail and landing gear, then roll down the runway, bank, stall and land by hand or with the autopilot.
 - **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
+- **Stations:** dock ships to the four sides of a Sorting hub, or to a port on the nose or tail. Fly any ship in the stack, undock them in any order, and move crew between them.
+- **Cargo:** a Clamshell base wraps a fairing around what is above it, which splits open in space. Pack holds with mail crates, fuel drums, small satellites and a rover, then open the doors and unload them.
 - **Outside:** walk on the ground, float in orbit, plant flags, take samples.
 - **Career (optional):** jobs, money, readings, research and recovered parts.
 - **Power and radio:** solar panels, batteries and nuclear pots keep ships awake. Readings are sent home by antenna or dish, with relay ships for the far side of a world, or carried back.
@@ -43,5 +45,5 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds gear tilt plane; do node test/sim.test.js $m & done; wait; node test/plan.test.js
+    for m in math orbit moon mars dock land career worlds gear tilt plane parts freight station; do node test/sim.test.js $m & done; wait; node test/plan.test.js
     for h in a b c d e f g h i j k l m1 m2 m3 n o q r s; do node test/play.js <picture folder> $h & done; wait   # needs Playwright

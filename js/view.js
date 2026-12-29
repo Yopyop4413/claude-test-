@@ -261,7 +261,7 @@ class View {
       m.position.set(...D); pose(m.quaternion, rot(q.nose), rot(q.roof));
     }
     for (const id of [...this.near.keys()]) if (!seen.has(id)) this.scrap(id);
-    this.flags.forEach((k, i) => { const m = this.poles[i] || (this.poles[i] = flagMesh()); if (!m.parent) this.scene.add(m); const b = f.b; m.visible = !o.yard && k.body === f.body && f.agl < 5000; if (!m.visible) return; const l = k.z / b.R, u = k.u || [Math.cos(l) * Math.cos(k.a), Math.cos(l) * Math.sin(k.a), Math.sin(l)]; m.position.set(...add(mul(u, b.R + height(b, ...u)), f.pos, -1)); if (m.position.length() > 9e3) m.visible = false; const E = east(u); m.quaternion.setFromRotationMatrix(M4.makeBasis(vec(E), vec(u), vec(cross3(E, u)))); });
+    this.flags.forEach((k, i) => { let m = this.poles[i]; if (!m || !!m.userData.crate !== !!k.crate) { m?.removeFromParent(); m = this.poles[i] = k.crate ? new T.Group().add(Ship.itemMesh('crate').translateY(0.42)) : flagMesh(); m.userData.crate = k.crate; } if (!m.parent) this.scene.add(m); const b = f.b; m.visible = !o.yard && k.body === f.body && f.agl < 5000; if (!m.visible) return; const l = k.z / b.R, u = k.u || [Math.cos(l) * Math.cos(k.a), Math.cos(l) * Math.sin(k.a), Math.sin(l)]; m.position.set(...add(mul(u, b.R + height(b, ...u)), f.pos, -1)); if (m.position.length() > 9e3) m.visible = false; const E = east(u); m.quaternion.setFromRotationMatrix(M4.makeBasis(vec(E), vec(u), vec(cross3(E, u)))); });
   }
   scrap(id) { const m = this.near.get(id); if (!m) return; m.traverse(k => k.isMesh && k.geometry.dispose()); this.scene.remove(m); this.near.delete(id); }
   makeCanopy() {
@@ -269,14 +269,14 @@ class View {
     const p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832; p.push(0, -11, 0, -Math.cos(a) * 5.2, 1.7, Math.sin(a) * 5.2); } const l = new T.BufferGeometry(); l.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.add(new T.LineSegments(l, new T.LineBasicMaterial({ color: 0xe8e4da })));
     g.visible = false; g.userData.s = 0; return g;
   }
-  setShip(f) {
+  setShip(f, yard) {
     this.ship.traverse(m => { if (m.isMesh && !m.userData.keep) m.geometry.dispose(); }); this.ship.clear(); this.flames = [];
-    this.body = shipMesh(f.secs); this.ship.add(this.body);
+    this.body = shipMesh(f.secs, { ghost: yard }); this.ship.add(this.body);
     const s = f.secs[0], K = Sim.KB(s); const fl = (x, z, y, r, solid, vac) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.95, r * 0.5, 1, 28, 1, true), flameMat()); m.geometry.translate(0, -0.5, 0); m.position.set(x, y, z); if (vac) m.material.uniforms.k.value.set('#8fb0ff'); else m.material.uniforms.k.value.set('#ff8a3c'); this.body.add(m); this.flames.push({ m, r, solid, vac }); };
     for (const i of s.items) { const p = PARTS[i.id]; if (p.kind === 'engine') { const y = i.y - i.h / 2 + 0.05, vac = p.sl < 200; if (p.J) { fl(0, 0, y, i.r * 0.42, false, false); fl(0, 0, y, i.r * 0.25, false, true); this.flames.slice(-2).forEach(q => q.jet = true); continue; } fl(0, 0, y, i.r * (vac ? 0.75 : 0.95) * (p.id === 'petrel' ? 0.75 : 1), false, vac); fl(0, 0, y, i.r * 0.5, false, vac); }
       if (i.side.kettles && !s.kgone && K.F) for (let q = 0; q < i.side.kettles; q++) { const a = q / i.side.kettles * 6.2832 + (i.t?.a?.kettles || 0) * Math.PI / 180, d = i.r + K.r + 0.3; fl(Math.cos(a) * d, -Math.sin(a) * d, s.ky - K.h / 2 + 0.2, K.r * 0.95, !K.liquid); if (K.liquid) this.flames[this.flames.length - 1].sip = true; } }
-    this.wide = Math.max(...s.items.map(i => i.r)); if (this.tower) { const h = topOf(f.secs) - bottomOf(f.secs), w = f.prone ? 4 : Math.max(...f.secs.map(z => z.r)) + Math.max(0, ...f.secs.map(z => z.kn ? Sim.KB(z).r * 2 + 0.6 : 0)); this.tower.scale.y = Math.max(0.35, h * 1.08 / 80); this.tower.position.x = -(w + 8.5); this.arms.forEach((a, i) => { a.scale.x = 1; a.position.y = 80 * [0.36, 0.66, 0.9][i]; }); }
-    this.H = topOf(f.secs) - bottomOf(f.secs);
+    this.wide = Math.max(...s.items.map(i => i.r)); if (this.tower) { const h = Sim.crown(f.secs) - bottomOf(f.secs), w = f.prone ? 4 : Math.max(...f.secs.map(z => z.r)) + Math.max(0, ...f.secs.map(z => z.kn ? Sim.KB(z).r * 2 + 0.6 : 0)); this.tower.scale.y = Math.max(0.35, h * 1.08 / 80); this.tower.position.x = -(w + 8.5); this.arms.forEach((a, i) => { a.scale.x = 1; a.position.y = 80 * [0.36, 0.66, 0.9][i]; }); }
+    this.H = Sim.crown(f.secs) - bottomOf(f.secs);
   }
   select(idx) {
     if (this.halo) { this.halo.removeFromParent(); this.halo = null; }
@@ -307,6 +307,7 @@ class View {
   drop(e, f) {
     f = this.local(f);
     const g = new T.Group(); let n = [];
+    if (e.shell) { this.halves(e, f); return; }
     if (e.sec) n.push([shipMesh([e.sec]), 0, 0, e.com, 0]);
     else { const it = f.design; const K = PARTS[e.kb] || PARTS.kettle; let r = 1, t = 0; for (const i of f.secs[0].items) if (i.side.kettles) { r = i.r; t = (i.t?.a?.kettles || 0) * Math.PI / 180; } for (let q = 0; q < e.kettles; q++) { const a = q / e.kettles * 6.2832 + t, k = partMesh(K.id), w = new T.Group(); k.position.y = e.y; w.add(k); const d = r + K.r + 0.3; n.push([w, Math.cos(a) * d, -Math.sin(a) * d, e.com, 1]); } }
     for (const [m, x, z, com, side] of n) {
@@ -315,6 +316,12 @@ class View {
     }
   }
   boom(f) { for (let i = 0; i < 150; i++) { const a = Math.random() * 6.28, z = Math.random() * 2 - 1, q = Math.sqrt(1 - z * z), v = 10 + Math.random() * 80; this.smoke.add(q * Math.cos(a), q * Math.sin(a), z, q * Math.cos(a) * v, q * Math.sin(a) * v, z * v, 6 + Math.random() * 12, 1, i % 3 ? 1.9 : 0.4); } this.ship.visible = false; }
+  halves(e, f) {                        // a fairing splits: both halves swing out and fall behind
+    const q = e.shell, N = f.nose, R = f.right, D = f.roof; for (const k of [1, -1]) {
+      const h = new T.Group(), in0 = new T.Group(), m = Ship.shellMesh(q, q.r, k), y = q.h * 0.42, at = add(mul(N, e.y + y - e.com), R, k * q.r * 0.6); m.position.set(-k * q.r * 0.6, -y, 0); in0.add(m); h.add(in0); h.position.set(...at); pose(h.quaternion, N, D); this.scene.add(h);
+      this.debris.push({ h, p: add(f.pos, at), v: add(add(f.vel, R, k * 5), N, -2.5), w: -k * 0.35, life: 25 });
+    }
+  }
   clear() { this.debris.forEach(d => this.scene.remove(d.h)); this.debris = []; this.smoke.clear(); this.ship.visible = true; this.last = null; this.E = null; this.walker = null; for (const id of [...this.near.keys()]) this.scrap(id); this.canopy.userData.s = 0; }
   resize(w, h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 48; this.cam.updateProjectionMatrix(); }
   // Retina is lovely until it is not: if frames run long, drop render resolution a notch.
@@ -378,8 +385,8 @@ class View {
     // ship
     const com = comOf(f.secs); pose(this.ship.quaternion, f.nose, f.roof); this.body.position.y = -com; const N = f.nose, Rt = f.right, Rf = f.roof, puff = (p, v, ...a) => this.smoke.add(...p, ...v, ...a);
     {                                    // panels slide out once there is no wind to tear them off; wheels turn with the ground
-      if (this.gear !== this.body) { this.gear = this.body; this.wings = []; this.wheels = []; this.struts = []; this.flaps = []; this.body.traverse(m => { if (m.userData.flap) this.flaps.push(m); if (m.userData.strut) this.struts.push(m); if (m.userData.wing) this.wings.push(m); if (m.userData.wheel) this.wheels.push(m); }); }
-      const out = !o.yard && f.launched && (!f.inAir || f.landed) && !f.dead; this.open = clamp((this.open || 0) + (out ? dt : -dt * 2) * 0.4, 0, 1); for (const w of this.wings) w.scale.x = 0.05 + 0.95 * this.open; this.flare = clamp((this.flare || 0) + (f.flapping && !o.yard && !f.dead ? dt : -dt) * 1.5, 0, 1); for (const w of this.flaps) w.rotation.z = -1.15 * this.flare; for (const w of this.wheels) w.rotation.z = -(f.odo || 0) / 0.66; { const up = f.launched && !f.landed && !f.rolling && f.agl > 60 && !(f.agl < 600 && f.vert < 0 && f.air.v < 160) ? 1 : 0; this.tuck = clamp((this.tuck || 0) + clamp(up - (this.tuck || 0), -1, 1) * Math.min(1, dt * 1.6), 0, 1); for (const w of this.struts) { w.rotation.x = -this.tuck * 1.5; w.visible = this.tuck < 0.97; } }
+      if (this.gear !== this.body) { this.gear = this.body; this.wings = []; this.wheels = []; this.struts = []; this.flaps = []; this.doors = []; this.body.traverse(m => { if (m.userData.door) this.doors.push(m); if (m.userData.flap) this.flaps.push(m); if (m.userData.strut) this.struts.push(m); if (m.userData.wing) this.wings.push(m); if (m.userData.wheel) this.wheels.push(m); }); }
+      const out = !o.yard && f.launched && !f.shell && (!f.inAir || f.landed) && !f.dead; this.open = clamp((this.open || 0) + (out ? dt : -dt * 2) * 0.4, 0, 1); for (const w of this.wings) w.scale.x = 0.05 + 0.95 * this.open; this.flare = clamp((this.flare || 0) + (f.flapping && !o.yard && !f.dead ? dt : -dt) * 1.5, 0, 1); for (const w of this.flaps) w.rotation.z = -1.15 * this.flare; this.ajar = clamp((this.ajar || 0) + (o.yard ? (o.ajar ? dt : -dt) * 1.4 : f.doors ? dt * 0.7 : -dt * 0.7), 0, 1); for (const w of this.doors) w.rotation.y = w.userData.door * 2.1 * this.ajar * this.ajar * (3 - 2 * this.ajar); for (const w of this.wheels) w.rotation.z = -(f.odo || 0) / 0.66; { const up = f.launched && !f.landed && !f.rolling && f.agl > 60 && !(f.agl < 600 && f.vert < 0 && f.air.v < 160) ? 1 : 0; this.tuck = clamp((this.tuck || 0) + clamp(up - (this.tuck || 0), -1, 1) * Math.min(1, dt * 1.6), 0, 1); for (const w of this.struts) { w.rotation.x = -this.tuck * 1.5; w.visible = this.tuck < 0.97; } }
       if (f.drilling && dt && Math.random() < 0.6) for (const k of [-1, 1]) puff(add(mul(Rt, k * 2.6), N, -com), add(add(mul(Rt, k * 2), U), Rf, Math.random() - 0.5), 1.2, 0.35, 0.9);
     }
     const s = f.secs[0], rho = f.rho(), on = !f.dead && !o.yard; let F = 0;
@@ -399,7 +406,7 @@ class View {
     if (on && f.vert < 0 && f.heat > 0.3 && dt) for (let i = 0; i < 3; i++) { const V = unit(f.vel), L = topOf(f.secs) - s.y0, side = square(Rf, V); puff(add(add(mul(V, Math.random() * L * 0.4), side, any(5)), cross3(V, side), any(2.4)), add(mul(mv, 1 / dt), V, -40), 2 + 4 * f.heat, 0.5 * Math.min(1, f.heat * 1.5), 1.2 + 0.8 * Math.random()); }
     if (on && dt && f.puffing && !f.landed) { const I = f.input, J = mul(add(add(mul(N, I.tx || 0), Rt, -(I.ty || 0)), Rf, I.tz || 0), -1), L = (topOf(f.secs) - s.y0) / 2, side = square(Rt, unit(J)); for (const k of [-1, 1]) for (const z of [-1, 1]) puff(add(add(add(mul(N, L * k * 0.8), side, W * z * Math.abs(I.tx || 0)), J, W), Rf, any(W)), add(mul(J, 9), Rf, any(2)), 0.5, 0.35, 1); }
     this.smoke.m.material.uniforms.h.value = this.h * this.r.getPixelRatio() / 2 / Math.tan(cam.fov * Math.PI / 360) * 2; this.smoke.m.material.uniforms.l.value = 0.25 + 0.75 * day; this.smoke.m.material.uniforms.s.value.copy(S).transformDirection(cam.matrixWorldInverse); this.smoke.step(dt, ...mv);
-    for (const d of this.debris) { d.life -= dt; const r = len(d.p), rh = Sim.airAt(b, r - b.R), k = 1 / (1 + 0.00015 * rh * len(d.v) * dt); d.v = mul(add(d.v, d.p, -b.mu / r ** 3 * dt), k); d.p = add(d.p, d.v, dt); d.h.rotateZ(d.w * dt); d.h.position.set(...add(d.p, f.pos, -1)); if (r < b.R + height(b, ...mul(d.p, 1 / r)) || f.warp > 0 && f.canRail() || d.life < 0) { d.life = -1; this.scene.remove(d.h); d.h.traverse(m => m.isMesh && m.geometry.dispose()); } } this.debris = this.debris.filter(d => d.life > 0);
+    for (const d of this.debris) { const step = dt; dt = d.t === undefined ? 0 : clamp(f.t - d.t, 0, 0.6); d.t = f.t; d.life -= step; const r = len(d.p), rh = Sim.airAt(b, r - b.R), k = 1 / (1 + 0.00015 * rh * len(d.v) * dt); d.v = mul(add(d.v, d.p, -b.mu / r ** 3 * dt), k); d.p = add(d.p, d.v, dt); d.h.rotateZ(d.w * dt); d.h.position.set(...add(d.p, f.pos, -1)); if (r < b.R + height(b, ...mul(d.p, 1 / r)) || f.warp > 0 && f.canRail() || d.life < 0) { d.life = -1; this.scene.remove(d.h); d.h.traverse(m => m.isMesh && m.geometry.dispose()); } dt = step; } this.debris = this.debris.filter(d => d.life > 0);
     // parachute trails the airflow
     const K = this.canopy, full = f.chute === 2 && !f.landed && !f.dead ? (0.22 + 0.78 * Math.min(1, f.reef * 1.1)) : 0; K.userData.s += (full - K.userData.s) * Math.min(1, dt * 3); K.visible = K.userData.s > 0.03 && !f.dead;
     if (K.visible) { const e = topOf(f.secs) - com, z = K.userData.s; K.scale.set(z * 2.6, (0.4 + 0.6 * z) * 2.6, z * 2.6); K.position.set(...mul(N, e + 28.6 * (0.4 + 0.6 * z))); K.quaternion.copy(this.ship.quaternion); }
