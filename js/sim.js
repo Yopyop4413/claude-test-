@@ -791,23 +791,29 @@ class Flight {
   get miss() { return angle(this.nose, this.heading()); }
   // Flight director: where the nose should be, even when you fly by hand. It asks a ghost of this ship, flown by the autopilot, which can look but not touch.
   // Returns { d: direction, k: what for } or, for wings, { th: pitch, bank, k }. With nothing special to do it is the way you are going, or straight up. `only`: just what was asked for (autopilot, burn, a pointing mode).
-  guide(only) { if (this.dead) return null; const q = this.chute === 2 ? null : this.lead(only); return q || only ? q : this.plane && this.low ? { th: 0, bank: 0, k: 'level' } : this.low || this.landed ? { d: this.up, k: 'up' } : { d: unit(this.vel), k: 'pro' }; }
+  // `thr` is the throttle the autopilot would use right now, or undefined when it is up to you.
+  guide(only) { if (this.dead) return null; const q = this.chute === 2 ? null : this.lead(only); return q || only ? q : this.plane && this.low ? { th: 0, bank: 0, k: 'level' } : this.low || this.landed ? { d: this.up, k: 'up' } : { d: unit(this.vel), k: 'pro', thr: this.orb.pe > this.b.floor ? 0 : undefined }; }
+  burnThr() {                          // off until half the burn time is left, then full, easing off at the end
+    const n = this.node, left = len(n.b), full = this.engineForce(1) / this.mass; if (n.used === 0 && n.t - this.t - Math.min(this.burnTime(left), 900) / 2 > 0) return 0;
+    return angle(this.nose, unit(n.b)) < 0.12 ? clamp(left / Math.max(full, 0.01) / 1.5, 0.02, 1) : 0;
+  }
   lead(only) {
-    const b = this.b, wing = this.plane && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone);
-    if (this.auto === 'takeoff' || this.auto === 'runway') return { th: this.th || 0, bank: this.bank || 0, k: this.auto };
-    if (this.auto) return { d: this.heading(), k: this.auto };
-    if (this.sas === 'node' || this.node && !this.low) return this.node ? { d: unit(this.node.b), k: 'node' } : null;
-    if (!['hold', 'off'].includes(this.sas)) return { d: this.heading(), k: this.sas };
-    if (only) return null; let k;
+    if (this.auto === 'takeoff' || this.auto === 'runway') return { th: this.th || 0, bank: this.bank || 0, k: this.auto, thr: this.thr };
+    if (this.auto) return { d: this.heading(), k: this.auto, thr: this.thr };
+    if (this.sas === 'node' || this.node && !this.low) return this.node ? { d: unit(this.node.b), k: 'node', thr: this.burnThr() } : null;
+    const mode = !['hold', 'off'].includes(this.sas); if (only) return mode ? { d: this.heading(), k: this.sas } : null;
+    const q = this.target && !this.landed && this.relative(), g = q && len(q.p) < 3000 && !this.plane ? { d: unit(q.p), k: 'tgt' } : this.phase(); return mode && !(g && 'th' in g) ? { d: this.heading(), k: this.sas, thr: g?.thr } : g;
+  }
+  phase() {                            // going up, coming down, or neither
+    const b = this.b, wing = this.plane && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone); let k;
     if (wing) { if (this.landed && this.launched && this.maxAlt > 300) return null; if (this.agl > 2850) this.aloft = 1; k = this.aloft ? 'runway' : 'takeoff'; }
     else {
-      const q = this.target && this.relative(); if (q && len(q.p) < 3000 && !this.landed) return { d: unit(q.p), k: 'tgt' };
       const s = this.secs[0], push = s.F || s.jet || s.kn && !s.kgone; if (this.landed) { if (this.launched && !push) return null; k = 'ascend'; } else { if (b.gas || this.orb.pe >= b.floor) return null; k = this.vert > 0 ? 'ascend' : 'land'; }
       if (k === 'ascend' ? !push : !push && !b.atm) return null;
     }
     let g = this._g; if (!g || g.auto !== k) { g = Object.create(this); const no = () => {}; Object.assign(g, { auto: k, autoStep: k === 'land' ? 1 : 0, autoN: this.secs.length, track: null, side: 0, wheel: 0, said: {}, events: [], then: null, stage: no, autoStage: no, openShell: no, openChute: no, setAuto: no, setWarp: no, planNode: no, crash: no, goal: no, say: no }); Object.defineProperty(this, '_g', { value: g, writable: true, configurable: true, enumerable: false }); }
-    if (!this.launched) g.track = null; g.events.length = 0; g.sas = 'up'; g.th = g.bank = 0; const was = g.autoStep; g.pilot(0); if (g.autoStep !== was && g.auto) g.pilot(0); if (g.auto !== k) return null;
-    return wing ? { th: g.th, bank: g.bank, k } : { d: g.heading(), k };
+    if (!this.launched) g.track = null; g.events.length = 0; g.sas = 'up'; g.th = g.bank = 0; g.thr = k === 'ascend' || k === 'takeoff' ? 1 : 0; const was = g.autoStep; g.pilot(0); if (g.autoStep !== was && g.auto) g.pilot(0); if (g.auto !== k) return k === 'ascend' ? { d: unit(this.vel), k: 'pro', thr: 0 } : null;
+    return wing ? { th: g.th, bank: g.bank, k, thr: g.thr } : { d: g.heading(), k, thr: g.thr };
   }
   turnPower() {                        // engines swivel about 5°; otherwise small thrusters
     const L = topOf(this.secs) - this.secs[0].y0, m = this.mass, I = m * (L * L / 12 + 1.5);

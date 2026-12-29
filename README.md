@@ -33,7 +33,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **The base:** eight buildings and a runway on their own streets, each a door you click: Assembly, Hangar, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
 - **Map:** 3D worlds and orbits. Click your path to plan a burn or warp there, pull the six handles to change it, drag the middle to move it. Markers for high and low points, encounters, orbit crossings and closest approach. Double-click or Tab to look at another world.
 - **Weather:** clouds, rain and thunderstorms at the base change every few hours. It is only for looks and sound, and Settings can turn it off.
-- **Guide bars:** like the flight director in an airliner. Steer until the green cross on the ball is in the middle, and the nose is where it should be: up to orbit, on a burn, down to a landing, or back to the runway. The Guide button turns them off.
+- **Guide bars:** like the flight director in an airliner. Steer until the green cross on the ball is in the middle, and the nose is where it should be: up to orbit, on a burn, down to a landing, or back to the runway. A green mark on the throttle shows how much power to use. The Guide button turns them off.
 - **Revert:** undo a whole flight, back to the pad or to assembly.
 - **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan, Callisto, Enceladus, Ceres, Uranus, Neptune, Triton, Pluto.
 
