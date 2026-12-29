@@ -15,7 +15,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Engineer's desk:** numbers for every stage on any world, a trip planner, advice, balance marks, and a test flight that runs the real flight model in seconds.
 - **Planes:** the Hangar is a second workshop. Cockpit, jet, wings, tail and landing gear, then roll down the runway, bank, stall and land by hand or with the autopilot.
 - **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
-- **Flight school:** ten missions from your first hop to a Moon landing and a docking, with briefings, a coach who watches what you do, checkpoints and three stars each.
+- **Flight school:** ten missions from your first hop to a Moon landing and a docking, with briefings, a coach who watches what you do, checkpoints and three stars each. Fail one and you go back to its start.
 - **Flight report:** charts and a log of every flight (H). **Controllers:** Xbox and PlayStation pads work. **Your flag:** design it, then see it on tanks, at the base and on other worlds.
 - **Space rocks:** find one at Tracking, dock with it, mine it for fuel or push it somewhere else.
 - **Lost letters:** three on every world you can stand on. Land, follow the red light, and read them.
