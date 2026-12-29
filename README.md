@@ -17,6 +17,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
 - **Flight school:** ten missions from your first hop to a Moon landing and a docking, with briefings, a coach who watches what you do, checkpoints and three stars each.
 - **Flight report:** charts and a log of every flight (H). **Controllers:** Xbox and PlayStation pads work. **Your flag:** design it, then see it on tanks, at the base and on other worlds.
+- **Space rocks:** find one at Tracking, dock with it, mine it for fuel or push it somewhere else.
 - **Photo mode:** press 0 to stop the clock and take a picture or a postcard. **Music:** quiet and made up as it plays.
 - **Saves:** a main menu with as many separate games as you like, in free play or career. Esc pauses.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
@@ -53,4 +54,4 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds gear tilt plane parts freight station; do node test/sim.test.js $m & done; wait; node test/plan.test.js
-    for h in a b c d e f g h i j k l m1 m2 m3 n o q r s t u v w x y z L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f g h i j k l m1 m2 m3 n o p q r s t u v w x y z L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright

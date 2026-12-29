@@ -293,6 +293,8 @@ const PARTS = {};
   { id: 'hub', name: 'Sorting hub', kind: 'cargo', h: 3, r: 1.5, dry: 2.4, berths: 4, d: 'Four docking ports around its sides. The heart of a space station.' },
   { id: 'dorm', name: 'Bunk room', kind: 'cargo', h: 4.6, r: 1.85, dry: 4.5, seats: 4, d: 'Station home for four. Has no controls of its own.' },
   { id: 'truss', name: 'Sun truss', kind: 'cargo', h: 3, r: 0.9, dry: 1.2, d: 'Huge solar panels that unfold above the air. Runs a whole station.' },
+  // space rocks: never built, only found (see findRock in main.js)
+  { id: 'rockS', name: 'Small rock', kind: 'rock', h: 7, r: 3.2, dry: 120, rock: 1, d: 'A rock the size of a bus.' }, { id: 'rockM', name: 'Rock', kind: 'rock', h: 11, r: 5.2, dry: 500, rock: 1, d: 'A rock the size of a house.' }, { id: 'rockL', name: 'Big rock', kind: 'rock', h: 17, r: 8, dry: 1800, rock: 1, d: 'A rock the size of a church.' },
   { id: 'griddle', name: 'Griddle plate', kind: 'shield', h: 0.6, r: 3.2, dry: 2.4, heat: true, d: 'Wide heat shield. Its size makes re-entry slower and cooler.' }
 ].forEach(p => PARTS[p.id] = p);
 Object.assign(PARTS.chute, { chutes: 1 }); PARTS.shield.heat = PARTS.probe.core = true; PARTS.cargo.cargo = 1; PARTS.pod.gas = 0.6; PARTS.probe.gas = 0.5; PARTS.pod.seats = 3; PARTS.coach.seats = 6; PARTS.cockpit.seats = 2;
@@ -494,7 +496,8 @@ const GOALS = [
   { id: 'polar', name: 'Pole to pole', d: 'Orbit Earth over both poles' },
   { id: 'sat', name: 'Switchboard', d: 'Let a Pocket satellite go in space' },
   { id: 'haul', name: 'Door to door', d: 'Unload a Mail crate on another world' },
-  { id: 'station', name: 'Sorting office', d: 'Join three ships into a space station' }
+  { id: 'station', name: 'Sorting office', d: 'Join three ships into a space station' },
+  { id: 'rock', name: 'Oversize parcel', d: 'Dock with a space rock' }
 ];
 const SIGMA = 0.85 * 5.67e-8;
 
@@ -522,7 +525,7 @@ function where(rec, t) {
 function kitOf(secs) {
   const n = {}; for (const s of secs) for (const i of s.items) { n[i.id] = (n[i.id] || 0) + 1; for (const k in i.side) n[k] = (n[k] || 0) + i.side[k]; }
   const sum = t => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
-  return { cap: sum(VOLT), use: sum(DRAW), sun: (n.sails || 0) + 8 * (n.truss || 0), flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), gear: n.gear || 0, drills: n.drill || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish), reach: n.dish ? 2e12 : n.whip ? 5e9 : 1e8 };
+  return { cap: sum(VOLT), use: sum(DRAW), sun: (n.sails || 0) + 8 * (n.truss || 0), flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish), reach: n.dish ? 2e12 : n.whip ? 5e9 : 1e8 };
 }
 // Radio: is there a clear line home, straight or through one relay ship? Earth has stations all round.
 const away = (body, q, t) => add(xyz(absPos(BODIES[body], t)), xyz(q));
@@ -562,8 +565,8 @@ class Flight {
   power(dt) {
     const k = this.kit; if (this.free || !this.launched) { this.pow = k.cap; this.net = 0; return; }
     let sun = 0; if (k.sun || k.flat) { const d = Math.max(3e10, len(add(xyz(absPos(this.b, this.t)), this.pos))); sun = (1.496e11 / d) ** 2 * (0.25 * k.sun * (dt > 900 ? 0.55 : this.sunlit && !this.shell && (!this.inAir || this.landed) ? 1 : 0) + 0.03 * k.flat * (dt > 900 ? 0.55 : this.sunlit ? 1 : 0)); }
-    const dig = this.drilling && this.landed && k.drills > 0, gen = sun + 0.12 * k.rtg + (this.lvl > 0 ? 1 : 0), use = k.use + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
-    if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of this.secs) { const q = Math.min(n, s.cap - s.fuel); s.fuel += q; n -= q; this.made += q; } if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && this.body !== HOME) this.goal('mine'); }
+    const dig = this.drilling && (this.landed || k.rock > 0) && k.drills > 0, gen = sun + 0.12 * k.rtg + (this.lvl > 0 ? 1 : 0), use = k.use + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
+    if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of this.secs) { const q = Math.min(n, s.cap - s.fuel); s.fuel += q; n -= q; this.made += q; } if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && (this.body !== HOME || k.rock)) this.goal('mine'); }
     this.net = gen - use; this.pow = clamp(this.pow + this.net * dt, 0, k.cap);
     if (this.pow <= 0 && !this.flat) { this.flat = true; this.drilling = false; this.events.push({ type: 'say', text: k.crewed ? 'Batteries are flat. No radio until they charge.' : 'Batteries are flat. The core has gone to sleep.' }); } else if (this.flat && this.pow > k.cap * 0.03) { this.flat = false; this.sas = 'hold'; this.holdDir = [...this.nose]; this.events.push({ type: 'say', text: 'Power is back.' }); }
   }
@@ -653,7 +656,7 @@ class Flight {
     this.secs.push(mateSec(r, at, 'top', k, this.t));
     this.vel = add(this.vel, q.w, m2 / (m1 + m2)); this.pos = add(this.pos, this.nose, comOf(this.secs) - c0);
     this.others = this.others.filter(o => o !== rec); this.tgt = this.tport = null; this.rail = null; this.om = [0, 0, 0]; this.thr = this.lvl = 0; this.input.tx = this.input.ty = this.input.tz = 0; this.sas = 'hold'; this.holdDir = [...this.nose]; this.auto = null; this.then = null;
-    this.events.push({ type: 'dock', id: rec.id, name: rec.name, n: joined(this.secs) }); this.goal('dock'); if (joined(this.secs) > 2) this.goal('station');
+    this.events.push({ type: 'dock', id: rec.id, name: rec.name, n: joined(this.secs) }); this.goal('dock'); if (rec.s.secs.some(s => s.items.some(i => PARTS[i.id].rock))) this.goal('rock'); if (joined(this.secs) > 2) this.goal('station');
   }
   get rough() {                        // gear that sticks out into the wind, unless a fairing covers it
     const q = this.shell, key = this.secs.length + ':' + !!q; if (!this._r || this._r.key !== key) { let a = 0; for (const s of this.secs) for (const i of s.items) if (!q || i.y < q.y) a += (BUMP[i.id] || 0) + Object.keys(i.side).reduce((n, k) => n + i.side[k] * (BUMP[k] || 0), 0); Object.defineProperty(this, '_r', { value: { key, a }, configurable: true, writable: true, enumerable: false }); } return this._r.a;

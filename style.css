@@ -44,6 +44,7 @@ kbd{white-space:nowrap;font:600 13px/1 Barlow,sans-serif;background:var(--q);bor
 .missions>div>svg:first-child{width:52px;height:52px;flex:none}.missions .next{background:var(--q);border-radius:6px;padding-inline:10px;margin-inline:-10px}
 
 .pad :is(button,select,input):focus{outline:3px solid var(--sun);outline-offset:1px}
+.rocks{margin:14px 0}.rocks p{margin:0 0 10px}
 /* photo mode */
 .shoot>:not(#view):not(#shoot):not(#dlg):not(#tone){display:none!important}#shoot{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 14px;z-index:4;max-width:calc(100vw - 20px)}#shoot[hidden]{display:none}#shoot label{display:flex;gap:8px;align-items:center}#shoot input[type=range]{width:120px}#tone{display:contents}#tone i{position:fixed;inset:0;pointer-events:none}.snap{display:block;width:100%;border-radius:4px;margin-bottom:12px}
 /* flag */

@@ -22,7 +22,7 @@ function descent(f) {
 }
 // a ship already flying, in daylight
 function park(d, h, o = {}) {
-  const t = o.t || 40000, f = new S.Flight(D(...d), null, t), body = o.body || S.HOME, b = BODIES[body], me = xyz(S.absPos(b, t)), sun = unit(mul(me, -1)), axis = o.axis || [0, 0, -1], out = unit(S.square(sun, axis)), a = o.a ?? -0.5;
+  const t = o.t ?? 40000, f = new S.Flight(D(...d), null, t), body = o.body || S.HOME, b = BODIES[body], me = xyz(S.absPos(b, t)), sun = unit(mul(me, -1)), axis = o.axis || [0, 0, -1], out = unit(S.square(sun, axis)), a = o.a ?? -0.5;
   const U = add(mul(out, Math.cos(a)), cross3(axis, out), Math.sin(a)), F = cross3(axis, U), r = b.R + h; Object.assign(f, { body, launched: true, landed: false, count: null, thr: 0, met: 600 }); f.pos = mul(U, r); f.vel = mul(F, Math.sqrt(b.mu / r) * (o.speed || 1)); f.nose = o.back ? mul(F, -1) : F; f.roof = axis; f.holdDir = [...f.nose]; f.said = { ...f.said, karman: 1, lift: 1 }; return f;
 }
 const hubShip = () => { const f = park(['port', 'dorm', 'truss', 'hub', 'chick', 'port'], 4e5); f.nose = [0, 0, 1]; f.roof = unit(f.pos); f.holdDir = [0, 0, 1]; return f; };

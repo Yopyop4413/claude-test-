@@ -77,7 +77,7 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
 function clean(list) {
   if (!Array.isArray(list)) return []; const out = [];
   for (const d of list.slice(0, 200)) {
-    if (!d || typeof d.id !== 'string' || !own(PARTS, d.id) || PARTS[d.id].kind === 'side') continue; const o = { id: d.id }, side = {}, t = {};
+    if (!d || typeof d.id !== 'string' || !own(PARTS, d.id) || PARTS[d.id].kind === 'side' || PARTS[d.id].rock) continue; const o = { id: d.id }, side = {}, t = {};
     for (const k of SLOTS) if (d.side && own(d.side, k)) { const n = Math.round(num(d.side[k], 0, PARTS[k]?.max || 6) || 0); if (n) side[k] = n; }
     if (Object.keys(side).length) o.side = side; const q = d.t && typeof d.t === 'object' ? d.t : {};
     for (const [k, lo] of [['fill', 0], ['lim', 0.4], ['kl', 0.4]]) if (q[k] !== undefined) { const v = num(q[k], lo, 1); if (v !== null && v < 1) t[k] = v; }
