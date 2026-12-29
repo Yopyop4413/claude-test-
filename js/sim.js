@@ -497,7 +497,8 @@ const GOALS = [
   { id: 'sat', name: 'Switchboard', d: 'Let a Pocket satellite go in space' },
   { id: 'haul', name: 'Door to door', d: 'Unload a Mail crate on another world' },
   { id: 'station', name: 'Sorting office', d: 'Join three ships into a space station' },
-  { id: 'rock', name: 'Oversize parcel', d: 'Dock with a space rock' }
+  { id: 'rock', name: 'Oversize parcel', d: 'Dock with a space rock' },
+  { id: 'letter', name: 'Dead letter office', d: 'Find a lost letter on another world' }
 ];
 const SIGMA = 0.85 * 5.67e-8;
 

@@ -45,6 +45,7 @@ kbd{white-space:nowrap;font:600 13px/1 Barlow,sans-serif;background:var(--q);bor
 
 .pad :is(button,select,input):focus{outline:3px solid var(--sun);outline-offset:1px}
 .rocks{margin:14px 0}.rocks p{margin:0 0 10px}
+.letter{background:#f6f1e4;color:#23262a;padding:22px 26px;border-radius:3px;margin-bottom:14px;border-left:6px solid var(--red)}.letter h2{font-size:26px;color:inherit}.letter p{font-size:18px;line-height:1.5}.letter p:last-child{margin:0}#lead{font-weight:600}#lead[hidden]{display:none}#lead i{display:inline-block;font-style:normal;margin-right:8px;color:#ff8d98}
 /* photo mode */
 .shoot>:not(#view):not(#shoot):not(#dlg):not(#tone){display:none!important}#shoot{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 14px;z-index:4;max-width:calc(100vw - 20px)}#shoot[hidden]{display:none}#shoot label{display:flex;gap:8px;align-items:center}#shoot input[type=range]{width:120px}#tone{display:contents}#tone i{position:fixed;inset:0;pointer-events:none}.snap{display:block;width:100%;border-radius:4px;margin-bottom:12px}
 /* flag */

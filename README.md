@@ -18,6 +18,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Flight school:** ten missions from your first hop to a Moon landing and a docking, with briefings, a coach who watches what you do, checkpoints and three stars each.
 - **Flight report:** charts and a log of every flight (H). **Controllers:** Xbox and PlayStation pads work. **Your flag:** design it, then see it on tanks, at the base and on other worlds.
 - **Space rocks:** find one at Tracking, dock with it, mine it for fuel or push it somewhere else.
+- **Lost letters:** three on every world you can stand on. Land, follow the red light, and read them.
 - **Ship lights:** press R. The beam points at your docking target, at the ground when low, or straight ahead.
 - **Photo mode:** press 0 to stop the clock and take a picture or a postcard. **Music:** quiet and made up as it plays.
 - **Saves:** a main menu with as many separate games as you like, in free play or career. Esc pauses.
@@ -40,6 +41,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - `js/sim.js`: flight model, worlds, parts, docking, autopilot (no browser code)
 - `js/plan.js`: trip planning, design advice, share codes, test flight (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
+- `js/letters.js`: the lost letters
 - `js/crew.js`: walking and floating outside
 - `js/log.js`, `js/pad.js`, `js/flag.js`, `js/music.js`: flight recorder, controllers, flag designer, music
 - `js/school.js`: the flight school missions
@@ -55,4 +57,4 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds gear tilt plane parts freight station; do node test/sim.test.js $m & done; wait; node test/plan.test.js
-    for h in a b c d e f g h i j k l jobs m1 m2 m3 n o p q r s t u v w x y z L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f g h i j k l jobs mail m1 m2 m3 n o p q r s t u v w x y z L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
