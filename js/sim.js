@@ -38,6 +38,8 @@ const BODIES = [
   { id: 'triton', tilt: 2.738, node: 3, name: 'Triton', parent: 16, R: 1353.4e3, mu: 1.4276e12, a: 3.5476e8, th0: 1.1, w: -1.2374e-5, atm: 0, amp: 900, freq: 3, oct: 12, seed: 103, col: '#d9c3ba' },
   { id: 'pluto', tilt: 0.2993, node: 1.925, name: 'Pluto', parent: 0, R: 1188.3e3, mu: 8.696e11, a: 5.90638e12, th0: 5.2, w: -1.1386e-5, atm: 0, amp: 3200, freq: 2, oct: 12, seed: 107, craters: true, col: '#c9ab8c' }
 ];
+// for menus: outward from the Sun, each planet followed by its moons. The order above is what saves count on.
+const ORDER = [BODIES[0], ...BODIES.filter(b => b.parent === 0).sort((a, b) => a.a - b.a).flatMap(p => [p, ...BODIES.filter(m => m.parent > 0 && BODIES[m.parent] === p).sort((a, b) => a.a - b.a)])];
 BODIES.forEach(b => { b.park ??= b.atm ? b.atm + 40e3 : b.amp * 1.4 + 23e3; });
 // Earth's air density by height (km, kg/m³), after the 1976 US Standard Atmosphere
 const AIR = [[0, 1.225], [5, 0.7364], [10, 0.4135], [15, 0.1948], [20, 0.08891], [25, 0.04008], [30, 0.01841], [40, 3.996e-3], [50, 1.027e-3], [60, 3.097e-4], [70, 8.283e-5], [80, 1.846e-5], [90, 3.416e-6], [100, 5.604e-7], [110, 9.708e-8], [120, 2.222e-8], [150, 2.076e-9]].map(([h, d]) => [h * 1e3, Math.log(d)]);
@@ -1158,6 +1160,6 @@ class Flight {
     if (this.thr > 0 && this.thr < s.minT * 0.6) this.thr = 0;
   }
 }
-const api = { BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
+const api = { BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

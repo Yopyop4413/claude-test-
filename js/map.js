@@ -19,7 +19,7 @@ class OrbitMap {
     if (i === 'ship') this.z = this.F / Math.max(3e6, (this.f ? this.f.alt : 0) * 3); else { const b = BODIES[i], far = b.kids.length ? (i ? Math.max(...b.kids.map(k => k.a)) : BODIES[10].a) * 1.15 : b.R * 3.4; this.z = Math.min(this.w, this.h) * 0.42 / far; }
     this.z = Math.min(this.z, this.most());
   }
-  cycle(d) { const l = ['ship', ...BODIES.map(b => b.i)]; this.look(l[(l.indexOf(this.focus) + d + l.length) % l.length]); }
+  cycle(d) { const l = ['ship', ...Sim.ORDER.map(b => b.i)]; this.look(l[(l.indexOf(this.focus) + d + l.length) % l.length]); }
   spin(dx, dy) { this.az += dx * 0.006; this.tilt = clamp(this.tilt + dy * 0.006, 0, Math.PI); }
   // turned coordinates: right, up and toward you. North is up when seen edge-on.
   turned([x, y, z]) { const c = Math.cos(this.az), s = Math.sin(this.az), e = Math.cos(this.tilt), k = Math.sin(this.tilt), X = x * c + y * s, Y = x * s - y * c; return [X, Y * e - z * k, -Y * k - z * e]; }
