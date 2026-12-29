@@ -57,15 +57,15 @@ const airU = () => ({ uC: { value: new V3() }, uSky: { value: new V3() }, uS: { 
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGF = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';
 function landMat() {
   return new T.ShaderMaterial({
-    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uCl: { value: 0 }, uT: { value: 0 } }, vertexColors: true,
+    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uAmb: { value: 0 }, uCl: { value: 0 }, uT: { value: 0 } }, vertexColors: true,
     vertexShader: LOGV + `varying vec3 vP,vN,vC; void main(){ vC=color; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz-cameraPosition; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n#include <logdepthbuf_vertex>\n}`,
-    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uCl,uT; varying vec3 vP,vN,vC;
+    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uAmb,uCl,uT; varying vec3 vP,vN,vC;
       float hs(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
       float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float fb(vec3 p){ float a=.5,s=0.; for(int i=0;i<7;i++){ s+=a*ns(p); p=p*2.07+11.3; a*=.52; } return s; }
       void main(){\n#include <logdepthbuf_fragment>
       vec3 n=normalize(vN); float D=length(vP); vec3 d=vP/D; float l=max(dot(n,uS),0.);
-      vec3 c=vC*(l*vec3(1.05,1.,.94)+mix(vec3(.05,.05,.09),uSky*.38,step(.001,uK)*smoothstep(-.1,.3,dot(normalize(uC+d*D/uR),uS))));
+      vec3 c=vC*(uAmb+l*vec3(1.05,1.,.94)+mix(vec3(.05,.05,.09),uSky*.38,step(.001,uK)*smoothstep(-.1,.3,dot(normalize(uC+d*D/uR),uS))));
       float sea=step(vC.r*1.9,vC.b)*step(.001,uK)*step(vC.r,.2); c+=sea*pow(max(dot(reflect(d,n),uS),0.),40.)*vec3(1.,.9,.75)*.5;
       if(uCl>0.){ vec3 q=normalize(uC+d*D/uR)+40.; vec3 w=q*vec3(5.,5.,9.); w+=2.2*fb(w*.6+uT); float k=smoothstep(.46,.63,fb(w*1.7)); c=mix(c,vec3(.97,.98,1.)*(.06+.98*pow(l,.8)),k*uCl*.94); }
       vec4 a=air(d,D/uR); c=mix(c,a.rgb,a.a); gl_FragColor=vec4(mix(c,vC,uGlow),1.); }`
@@ -193,7 +193,7 @@ class View {
   }
   sky() {
     this.dome = new T.Mesh(new T.SphereGeometry(100, 24, 16), new T.ShaderMaterial({ side: T.BackSide, blending: T.CustomBlending, depthTest: false, depthWrite: false, uniforms: airU(),   // not flagged transparent, so it paints before the ship and land
-      vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
+      vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: AIR + 'varying vec3 d; void main(){ gl_FragColor=air(normalize(d),1e9); }' }));
     this.dome.renderOrder = -5; this.dome.frustumCulled = false; this.scene.add(this.dome);
   }
@@ -321,6 +321,21 @@ class View {
   local(f) {                           // the same ship in a frame that turns with the ground
     const a = -f.spin, w = f.air, g = Object.create(f), p = turnZ(f.pos, a), q = turnZ(xyz(w), a), v = { x: p[0], y: p[1], z: p[2], vx: q[0], vy: q[1], vz: q[2], nose: turnZ(f.nose, a), roof: turnZ(f.roof, a), spin: 0, turn: a, speed: w.v };
     for (const k in v) Object.defineProperty(g, k, { value: v[k], writable: true }); return g;
+  }
+  // The worlds behind the orbit map, seen by the map's own camera.
+  chart(map, t) {
+    let s = this.sky2; if (!s) {
+      s = this.sky2 = { scene: new T.Scene(), cam: new T.PerspectiveCamera(OrbitMap.FOV, 1, 10, 6e13) }; s.star = new T.Points(this.star.geometry, this.star.material); s.star.renderOrder = -10; s.dome = new T.Mesh(this.dome.geometry, this.dome.material.clone()); s.dome.renderOrder = -5; s.sun = new T.Sprite(this.disc.material.clone()); s.sun.material.transparent = false; s.sun.material.depthTest = false; s.sun.renderOrder = -4;   // the glow goes under the worlds
+      s.globe = this.globe.map(m => { const g = new T.Mesh(m.geometry, landMat()); g.material.uniforms.uAmb.value = 0.13; g.material.uniforms.uGlow.value = m.material.uniforms.uGlow.value; for (const c of m.children) { const k = new T.Mesh(c.geometry, c.material); k.frustumCulled = false; g.add(k); } return g; }); for (const m of [s.star, s.dome, s.sun, ...s.globe]) { m.frustumCulled = false; s.scene.add(m); }
+    }
+    const { cam } = s, { up, out } = map.axes(), C = mul(out, map.D); cam.aspect = this.w / this.h; cam.position.set(...C); cam.up.set(...up); cam.lookAt(0, 0, 0); cam.setViewOffset(this.w, this.h, -map.px, -map.py, this.w, this.h); cam.updateMatrixWorld(); s.star.position.copy(cam.position); s.dome.position.copy(cam.position);
+    let best = null; BODIES.forEach((b, i) => {
+      const at = xyz(absPos(b, t)), p = add(at, map.o, -1), g = s.globe[i], u = g.material.uniforms, d = add(C, p, -1), px = map.F * b.R / len(d); g.visible = px > 1.5; g.position.set(...p); g.scale.setScalar(b.R); const w = (b.w || 0) * t % 6.283185307; if (b.rings) g.quaternion.setFromAxisAngle(Xax, 0.466).multiply(Qb.setFromAxisAngle(Zax, w)); else g.rotation.z = w;
+      const set = u => { u.uC.value.set(...mul(d, 1 / b.R)); u.uS.value.set(...(b.i ? unit(mul(at, -1)) : [0, 0, 1])); if (u.uR) u.uR.value = b.R; u.uK.value = b.atm && px > 40 ? b.rho0 > 1 ? 0.2 : 0.16 : 0; if (b.atm) { u.uH.value = b.H / b.R; u.uTop.value = 1 + b.haze / b.R; } u.uSky.value.fromArray(b.sky || [0, 0, 0]); };
+      set(u); u.uCl.value = i === HOME ? 1 : 0; if (b.atm && px > 40 && (!best || px > best.px)) best = { px, set }; if (!i) { const l = len(d); s.sun.position.set(...add(C, d, -1e3 / l)); s.sun.scale.setScalar(Math.max(b.R * 9 / l, 90 / map.F) * 1e3); }
+    });
+    s.dome.visible = !!best; if (best) { best.set(s.dome.material.uniforms); s.dome.material.uniforms.uK.value *= 5; }
+    this.r.render(s.scene, cam);
   }
   render(f, dt, o = {}) {
     f = this.local(f); const rot = v => turnZ(v, f.turn), here = turnZ(f.pos, -f.turn);

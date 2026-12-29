@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Farpost</title>
-<meta name="claude:search" content="Farpost is a realistic 3D rocket building and spaceflight simulator. Start at a coastal space center with eight buildings and a runway, drag parts together in the assembly yard or the hangar, tune fuel, thrust, paint and side boosters, plan trips stage by stage, simulate a test flight, launch rockets from Earth, fly jet planes, reach orbits at any tilt, fly by an attitude ball and stage list, dock ships in orbit, walk on other worlds, drive rovers, mine fuel, set up relay satellites, train a crew, and run a career. Dark graphite cockpit panels over a bright launch pad. Space flight simulator, rocket builder, orbital mechanics game.">
+<meta name="claude:search" content="Farpost is a realistic 3D rocket building and spaceflight simulator. Start at a coastal space center with eight buildings and a runway, drag parts together in the assembly yard or the hangar, tune fuel, thrust, paint and side boosters, plan trips stage by stage, plan burns on a 3D orbit map with drag handles, simulate a test flight, launch rockets from Earth, fly jet planes, reach orbits at any tilt, fly by an attitude ball and stage list, dock ships in orbit, walk on other worlds, drive rovers, mine fuel, set up relay satellites, train a crew, and run a career. Dark graphite cockpit panels over a bright launch pad. Space flight simulator, rocket builder, orbital mechanics game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -46,6 +46,7 @@
 <div id="touch" class="only-fly"><div><button data-hold="a" aria-label="Nose left">←</button><button data-hold="d" aria-label="Nose right">→</button></div><div><button data-hold="s" aria-label="Nose up">↑</button><button data-hold="w" aria-label="Nose down">↓</button></div></div>
 <section id="outside" class="only-fly card" hidden></section>
 <section id="coach" class="card" aria-live="polite" hidden></section>
+<div id="pop" class="card" role="menu" hidden></div>
 <div id="mark" hidden></div>
 <div id="toast" role="status"></div>
 <dialog id="dlg" class="card"></dialog>

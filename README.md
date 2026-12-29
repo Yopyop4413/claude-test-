@@ -18,6 +18,7 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - **Rovers and mining:** drive on wheels, and make fuel from the ground.
 - **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has five step by step lessons.
 - **The base:** eight buildings and a runway on their own streets, each a door you click: Assembly, Hangar, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
+- **Map:** 3D worlds and orbits. Click your path to plan a burn or warp there, pull the six handles to change it, drag the middle to move it. Markers for high and low points, encounters, orbit crossings and closest approach. Double-click or Tab to look at another world.
 - **Revert:** undo a whole flight, back to the pad or to assembly.
 - **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan.
 
@@ -31,7 +32,7 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - `js/ship.js`: how rocket parts look: shapes, metal and paint surfaces, reflections
 - `js/base.js`: the space center buildings, streets and traffic
 - `js/view.js`: 3D view (three.js, in `vendor/`)
-- `js/map.js`: orbit map and burn planning
+- `js/map.js`: orbit map: paths, markers, burn handles (the worlds behind it are `chart` in `js/view.js`)
 - `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
 - `windows/`: the Windows app, an Electron window around the same files
 - `test/rockets.js`: rockets used only by the tests
@@ -39,4 +40,4 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds gear tilt plane; do node test/sim.test.js $m & done; wait; node test/plan.test.js
-    for h in a b c d e f g h i j k l m1 m2 m3 n o q r; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f g h i j k l m1 m2 m3 n o q r s; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
