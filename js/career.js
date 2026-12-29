@@ -3,19 +3,19 @@
 'use strict';
 const S = root.Sim || require('./sim.js'), { BODIES, PARTS } = S, idx = id => BODIES.findIndex(b => b.id === id);
 const the = b => (b.id === 'moon' ? 'the ' : '') + b.name;
-const START = ['chute', 'pod', 'probe', 'shield', 'ring', 'cone', 'tankS', 'tankM', 'swift', 'fins'];
+const START = ['chute', 'pod', 'probe', 'shield', 'ring', 'cone', 'tankS', 'tankM', 'swift', 'fins', 'dart', 'chick', 'tankT', 'tankC', 'ringS'];
 const TECH = [
-  { id: 'lift', name: 'Heavy lifting', cost: 6, parts: ['heron', 'tankL', 'tankG', 'mast', 'teacup'], d: 'Workshop: up to 12,000 kN and 2.6 m radius.' },
-  { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo', 'flask'], d: 'Workshop: vacuum engines.' },
+  { id: 'lift', name: 'Heavy lifting', cost: 6, parts: ['heron', 'tankL', 'tankG', 'mast', 'teacup', 'ibis', 'chuteL'], d: 'Workshop: up to 12,000 kN and 2.6 m radius.' },
+  { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo', 'flask', 'midge', 'plover', 'trunk', 'thimble'], d: 'Workshop: vacuum engines.' },
   { id: 'solid', name: 'Side boosters', cost: 14, parts: ['kettle', 'samovar'], d: 'Cheap push for liftoff.', need: 'lift' },
-  { id: 'lander', name: 'Landers', cost: 22, parts: ['wren', 'legs', 'packs'], d: 'Workshop: lander engines.', need: 'upper' },
+  { id: 'lander', name: 'Landers', cost: 22, parts: ['wren', 'legs', 'packs', 'perch', 'flaps'], d: 'Workshop: lander engines.', need: 'upper' },
   { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'puffer'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
-  { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk'], d: 'Workshop: every size and thrust.', need: 'lift' },
+  { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk', 'tankV', 'tankU', 'skua', 'albatross', 'urn', 'keg', 'ringW', 'cowl', 'griddle'], d: 'Workshop: every size and thrust.', need: 'lift' },
   { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab'], d: 'The lab doubles every reading.', need: 'dock' },
-  { id: 'plane', name: 'Wings', cost: 8, parts: ['cockpit', 'kite', 'wings', 'tail', 'gear', 'delta'], d: 'Planes that take off from the runway.' },
+  { id: 'plane', name: 'Wings', cost: 8, parts: ['cockpit', 'kite', 'wings', 'tail', 'gear', 'delta', 'gull'], d: 'Planes that take off from the runway.' },
   { id: 'nuke', name: 'Nuclear engines', cost: 110, parts: ['petrel'], d: 'Workshop: nuclear engines.', need: 'giant' }
 ];
-TECH.splice(2, 0, { id: 'power', name: 'Solar power', cost: 5, parts: ['sails', 'cell', 'whip'], d: 'Keep cores awake and send readings from further away.' });
+TECH.splice(2, 0, { id: 'power', name: 'Solar power', cost: 5, parts: ['sails', 'cell', 'whip', 'stamps', 'cellS'], d: 'Keep cores awake and send readings from further away.' });
 TECH.push({ id: 'far', name: 'Deep space gear', cost: 35, parts: ['dish', 'rtg'], d: 'Radio and power for the far planets.', need: 'power' }, { id: 'rover', name: 'Wheels and mining', cost: 40, parts: ['wheels', 'drill'], d: 'Drive around, and make fuel where you land.', need: 'lander' });
 // every building has three levels. Free play, and careers from before there were levels, have them all.
 const BASE = {
@@ -78,7 +78,7 @@ function met(j, f, walking) {
   switch (j.k) {
     case 'air': return after && on && f.landed && f.prone && f.onRunway && f.maxAlt > Math.max(300, j.h * 1e3) && (f.far || 0) >= j.n * 1e3; case 'polar': return after && on && !f.landed && !f.thrusting && o.pe > f.b.floor && isFinite(o.ap) && Math.abs(o.inc - Math.PI / 2) < 0.14;
     case 'alt': return after && on && f.alt > j.n * 1e3; case 'dock': return !!f.mated && f.t >= j.t; case 'fly': return after && on;
-    case 'orbit': return after && on && !f.landed && !f.thrusting && o.pe - f.b.R > j.lo * 1e3 && o.ap - f.b.R < j.hi * 1e3; case 'home': return after && on && f.landed && f.got.includes('orbit') && f.secs.some(s => s.items.some(i => ['pod', 'coach', 'cockpit'].includes(i.id)));
+    case 'orbit': return after && on && !f.landed && !f.thrusting && o.pe - f.b.R > j.lo * 1e3 && o.ap - f.b.R < j.hi * 1e3; case 'home': return after && on && f.landed && f.got.includes('orbit') && f.secs.some(s => s.items.some(i => PARTS[i.id].seats));
     case 'round': return after && on && !f.landed && !f.thrusting && isFinite(o.ap) && o.ap < f.b.soi && o.pe > f.b.floor; case 'drop': return after && on && f.landed && f.secs.some(s => s.cargo); case 'walk': return on && !!walking; case 'drive': return after && on && f.landed && Math.abs(f.odo) >= 1000; case 'mine': return after && on && f.made >= 10;
   }
 }

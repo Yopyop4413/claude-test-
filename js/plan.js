@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const S = root.Sim || require('./sim.js'), { PARTS, BODIES, HOME, G0, clamp } = S, esc = Math.sqrt;
-const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'wings', 'delta', 'tail', 'gear'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish'], TURNS = [...MOVES, 'legs', 'wheels'];
+const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'stamps', 'flaps'], TURNS = [...MOVES, 'legs', 'wheels'];
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), num = (v, lo, hi) => Number.isFinite(+v) ? clamp(+v, lo, hi) : null;
 
 // ---------- Trips ----------
@@ -61,14 +61,14 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
     if (k && z.fuel > 1 && !z.F && !z.jet && !secs.slice(0, k + 1).some(q => q.F)) say(`Stage ${k + 1} carries fuel no engine uses.`);
   });
   for (const [k, z] of secs.entries()) if (z.fuel > 1 && !z.F && !z.jet && z !== top) say(`Stage ${k + 1} has fuel but no engine to burn it.`, z.items.find(i => PARTS[i.id].fuel)?.idx);
-  const cabin = at(d => PARTS[d.id].seats), chute = design.some(d => d.id === 'chute' || d.side?.packs), sh = at(d => d.id === 'shield');
+  const cabin = at(d => PARTS[d.id].seats), chute = design.some(d => PARTS[d.id].chutes || d.side?.packs), sh = at(d => PARTS[d.id].heat);
   if (cabin >= 0 && !plane) {
     if (!chute && !design.some(d => d.side?.legs)) say('No canopy and no legs, so the crew has no way to land.', cabin);
     if (sh < 0 && st.dv > 9000) say('No Cinder plate. Coming back from orbit will burn the cabin up.', cabin); else if (sh >= 0 && sh < cabin) say('The Cinder plate is above the cabin. It has to be under it.', sh);
     if (sh >= 0 && !design.slice(cabin).some(d => kind(d) === 'ring')) say('No Split ring under the cabin, so you cannot drop the rocket to come home.', cabin);
   }
   if (st.dv > 13000 && !kit.dish && !plane && !design.some(d => d.side?.whip || d.side?.dish)) say('No antenna. The radio only reaches near Earth.');
-  if (st.dv > 9000 && kit.crewed && !kit.sun && !kit.rtg) say('No solar panels. Batteries run flat on a long trip.', cabin);
+  if (st.dv > 9000 && kit.crewed && !kit.sun && !kit.flat && !kit.rtg) say('No solar panels. Batteries run flat on a long trip.', cabin);
   return out;
 }
 

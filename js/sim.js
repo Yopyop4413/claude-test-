@@ -263,15 +263,40 @@ const PARTS = {};
   { id: 'delta', name: 'Delta wings', kind: 'side', slot: 'delta', n: 2, max: 2, dry: 1.9, area: 72, d: 'Big triangles for heavy planes and high flying.' },
   { id: 'tail', name: 'Tail', kind: 'side', slot: 'tail', n: 1, max: 1, dry: 0.6, area: 6, d: 'Steers a plane. Goes on the last tank.' },
   { id: 'gear', name: 'Landing gear', kind: 'side', slot: 'gear', n: 1, max: 1, dry: 0.7, d: 'Three wheels under the belly, for runways.' }
+  , { id: 'chuteL', name: 'Double canopy', kind: 'nose', h: 1.9, r: 1.0, dry: 0.6, chutes: 2.5, d: 'Two and a half times the parachute, for heavy landings.' },
+  { id: 'dart', name: 'Dart cone', kind: 'nose', h: 2.8, r: 1.1, dry: 0.18, d: 'Small nose cone for narrow rockets.' },
+  { id: 'cowl', name: 'Barrel cone', kind: 'nose', h: 9.5, r: 4.2, dry: 3.2, d: 'Big nose cone for the widest rockets.' },
+  { id: 'thimble', name: 'Telegram capsule', kind: 'command', h: 2.9, r: 1.1, dry: 1.9, gas: 0.2, seats: 1, chutes: 1, heat: true, d: 'One seat. Heat shield and parachute are built in.' },
+  { id: 'perch', name: 'Perch cabin', kind: 'command', h: 2.5, r: 1.85, dry: 2.1, gas: 0.5, seats: 2, d: 'Light cabin for two, for landing on moons. Has no heat shield.' },
+  { id: 'chick', name: 'Sparrow core', kind: 'command', h: 0.5, r: 1.1, dry: 0.18, gas: 0.12, core: true, d: 'Tiny guidance computer for narrow rockets. No crew.' },
+  { id: 'tankT', name: 'Thimble tank', kind: 'tank', h: 1.5, r: 1.1, dry: 0.3, fuel: 5, d: '5 t of propellant. Narrow.' },
+  { id: 'tankC', name: 'Flagon tank', kind: 'tank', h: 5.5, r: 1.1, dry: 0.95, fuel: 20, d: '20 t of propellant. Narrow.' },
+  { id: 'tankV', name: 'Bucket tank', kind: 'tank', h: 8.5, r: 2.8, dry: 7.9, fuel: 200, d: '200 t of propellant. Between the slim tanks and the barrels.' },
+  { id: 'tankU', name: 'Cauldron tank', kind: 'tank', h: 17, r: 2.8, dry: 15.6, fuel: 400, d: '400 t of propellant. Same width as the Bucket.' },
+  { id: 'midge', name: 'Midge', kind: 'engine', h: 1, r: 0.6, dry: 0.08, F: 25, isp: 315, sl: 90, minT: 0.2, d: 'Tiny vacuum engine for small probes.' },
+  { id: 'plover', name: 'Plover', kind: 'engine', h: 2.2, r: 1.05, dry: 0.5, F: 420, isp: 342, sl: 115, minT: 0.3, d: 'Vacuum engine for narrow upper stages.' },
+  { id: 'ibis', name: 'Ibis', kind: 'engine', h: 2.4, r: 1.85, dry: 3.9, F: 3000, isp: 338, sl: 302, minT: 0.4, d: 'Open spike engine. Works well both low down and in space, so one stage can go a long way.' },
+  { id: 'skua', name: 'Skua', kind: 'engine', h: 4.4, r: 2.6, dry: 7.5, F: 9000, isp: 366, sl: 140, minT: 0.4, d: 'Four vacuum engines. Sized for Bucket tanks.' },
+  { id: 'albatross', name: 'Albatross', kind: 'engine', h: 4, r: 2.8, dry: 21, F: 23000, isp: 330, sl: 303, minT: 0.4, d: 'Seven big liftoff engines. Sized for Bucket tanks.' },
+  { id: 'gull', name: 'Gull jet', kind: 'engine', h: 4.6, r: 1.6, dry: 6.2, J: 430, isp: 3400, d: 'Stronger than the Kite and burns less, but twice as heavy. Only works in Earth’s air.' },
+  { id: 'urn', name: 'Urn booster', kind: 'side', slot: 'kettles', n: 2, h: 40, r: 1.9, dry: 78, fuel: 500, F: 13000, isp: 270, sl: 243, d: 'Giant solid booster for the heaviest rockets. Cannot be shut off.' },
+  { id: 'keg', name: 'Keg drop tank', kind: 'side', slot: 'kettles', n: 2, h: 22, r: 1.85, dry: 7, fuel: 195, d: 'Big drop tank. Feeds the stage it hangs on, which burns this fuel first.' },
+  { id: 'stamps', name: 'Postage panels', kind: 'side', slot: 'stamps', n: 4, dry: 0.03, d: 'Flat solar panels stuck to the hull. Weak, but they work in air and never unfold.' },
+  { id: 'flaps', name: 'Air brakes', kind: 'side', slot: 'flaps', n: 4, dry: 0.15, d: 'Flaps that swing out on the way down and slow you in air.' },
+  { id: 'cellS', name: 'Spark jar', kind: 'cargo', h: 0.25, r: 1.1, dry: 0.2, d: 'Small battery for narrow rockets.' },
+  { id: 'trunk', name: 'Mail trunk', kind: 'cargo', h: 1.2, r: 1.1, dry: 0.6, cargo: 1, d: 'Small sealed cargo. Counts for deliveries.' },
+  { id: 'ringS', name: 'Small split ring', kind: 'ring', h: 0.35, r: 1.1, dry: 0.12, d: 'Separates everything below it. Narrow.' },
+  { id: 'ringW', name: 'Barrel split ring', kind: 'ring', h: 1, r: 4.2, dry: 2.2, d: 'Separates everything below it. Wide.' },
+  { id: 'griddle', name: 'Griddle plate', kind: 'shield', h: 0.6, r: 3.2, dry: 2.4, heat: true, d: 'Wide heat shield. Its size makes re-entry slower and cooler.' }
 ].forEach(p => PARTS[p.id] = p);
-PARTS.pod.gas = 0.6; PARTS.probe.gas = 0.5; PARTS.pod.seats = 3; PARTS.coach.seats = 6; PARTS.cockpit.seats = 2;
-const VOLT = { pod: 150, cockpit: 120, probe: 60, coach: 300, lab: 80, cell: 900 }, DRAW = { pod: 0.03, cockpit: 0.02, coach: 0.05, probe: 0.02, lab: 0.05 };   // stored charge, and what each part uses a second
+Object.assign(PARTS.chute, { chutes: 1 }); PARTS.shield.heat = PARTS.probe.core = true; PARTS.cargo.cargo = 1; PARTS.pod.gas = 0.6; PARTS.probe.gas = 0.5; PARTS.pod.seats = 3; PARTS.coach.seats = 6; PARTS.cockpit.seats = 2;
+const VOLT = { pod: 150, cockpit: 120, probe: 60, coach: 300, lab: 80, cell: 900, cellS: 200, thimble: 60, perch: 90, chick: 25 }, DRAW = { pod: 0.03, cockpit: 0.02, coach: 0.05, probe: 0.02, lab: 0.05, thimble: 0.015, perch: 0.02, chick: 0.01 };   // stored charge, and what each part uses a second
 // price in millions
 const cost = p => Math.max(0.1, p.c ?? (p.kind === 'command' ? 4 : 0) + p.dry * 0.28 + (p.F || 0) / 1100 + (p.J || 0) / 130 + (p.fuel || 0) * 0.012);
 // what hangs in a side slot: boosters come in kinds, everything else is named after its slot
 const sideId = (d, k) => k === 'kettles' ? d.t?.kb && PARTS[d.t.kb] ? d.t.kb : 'kettle' : k, KB = s => PARTS[s.kb] || PARTS.kettle;
 const priceOf = design => design.reduce((s, d) => s + cost(PARTS[d.id]) + Object.entries(d.side || {}).reduce((q, [k, n]) => q + n * cost(PARTS[sideId(d, k)]), 0), 0);
-const BASEY = { fins: h => -h / 2 + 2.6, packs: h => h * 0.1, sails: h => h * 0.12, rtg: h => -h * 0.05, whip: h => h * 0.2, dish: h => h * 0.22, delta: h => -h * 0.05, tail: h => -h / 2 + 2.1 };   // where side parts sit until you move them
+const BASEY = { fins: h => -h / 2 + 2.6, packs: h => h * 0.1, sails: h => h * 0.12, rtg: h => -h * 0.05, whip: h => h * 0.2, dish: h => h * 0.22, delta: h => -h * 0.05, tail: h => -h / 2 + 2.1, stamps: () => 0, flaps: h => h / 2 - Math.min(1.1, h / 2) };   // where side parts sit until you move them
 // Parts the player designs. Size sets fuel; thrust and type set weight, as they do for real hardware.
 const ETYPE = { lift: { name: 'Liftoff', isp: 311, sl: 283, twr: 125, minT: 0.4 }, vac: { name: 'Vacuum', isp: 352, sl: 125, twr: 105, minT: 0.4 }, land: { name: 'Lander', isp: 325, sl: 110, twr: 45, minT: 0.1 }, nuke: { name: 'Nuclear', isp: 900, sl: 300, twr: 9, minT: 0.3 } };
 function makePart(q) {
@@ -305,9 +330,9 @@ function assemble(design) {
     for (const k of ['wings', 'delta', 'tail']) cur.wing += (side[k] || 0) * PARTS[k].area; cur.tail += side.tail || 0; cur.gear += side.gear || 0;
     cur.fins += side.fins || 0; cur.legs += side.legs || 0; cur.wheels = (cur.wheels || 0) + (side.wheels || 0); cur.r = Math.max(cur.r, p.r);
     if (side.kettles) { const b = PARTS[sideId(d, 'kettles')]; cur.kn += side.kettles; cur.ky = yc + off('kettles'); cur.kf = b.fuel; if (b.id !== 'kettle') cur.kb = b.id; if (b.F && !b.liquid && t.kl) cur.kl = clamp(t.kl, 0.4, 1); }
-    if (d.id === 'chute') cur.chutes++;
-    if (d.id === 'shield') cur.shield = true;
-    if (d.id === 'cargo') cur.cargo++;
+    cur.chutes += p.chutes || 0;
+    if (p.heat) cur.shield = true;
+    cur.cargo += p.cargo || 0; if (side.flaps) cur.flaps = (cur.flaps || 0) + side.flaps;
     if (p.kind === 'command') cur.command++;
   });
   for (const s of secs) {
@@ -380,7 +405,7 @@ function problems(design, bay) {
     const e = s.items.findIndex(p => PARTS[p.id].kind === 'engine');
     if (e >= 0 && e < s.items.length - 1) out.push('An engine is firing into the part below it. Add a Split ring.');
   });
-  const K = kitOf(secs); if (K.probe && !K.crewed && !K.sun && !K.rtg) out.push(`No crew and no power source: its battery lasts ${Math.round(K.cap / K.use / 60)} minutes. Add Sunflower panels.`);
+  const K = kitOf(secs); if (K.probe && !K.crewed && !K.sun && !K.flat && !K.rtg) out.push(`No crew and no power source: its battery lasts ${Math.round(K.cap / K.use / 60)} minutes. Add Sunflower panels.`);
   const c = secs.findIndex(s => s.command); if (c > 0 && c < secs.length - 1 && !secs[secs.length - 1].command) out.push('The top stage has no cabin or core to fly it.');
   return out;
 }
@@ -432,8 +457,8 @@ function where(rec, t) {
 // What is on board: power, radio, wheels, seats
 function kitOf(secs) {
   const n = {}; for (const s of secs) for (const i of s.items) { n[i.id] = (n[i.id] || 0) + 1; for (const k in i.side) n[k] = (n[k] || 0) + i.side[k]; }
-  const sum = t => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0);
-  return { cap: sum(VOLT), use: sum(DRAW), sun: n.sails || 0, rtg: n.rtg || 0, probe: n.probe || 0, crewed: (n.pod || 0) + (n.coach || 0) + (n.cockpit || 0), seats: (n.pod || 0) * 3 + (n.coach || 0) * 6 + (n.cockpit || 0) * 2, gear: n.gear || 0, drills: n.drill || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish), reach: n.dish ? 2e12 : n.whip ? 5e9 : 1e8 };
+  const sum = t => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
+  return { cap: sum(VOLT), use: sum(DRAW), sun: n.sails || 0, flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), gear: n.gear || 0, drills: n.drill || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish), reach: n.dish ? 2e12 : n.whip ? 5e9 : 1e8 };
 }
 // Radio: is there a clear line home, straight or through one relay ship? Earth has stations all round.
 const away = (body, q, t) => add(xyz(absPos(BODIES[body], t)), xyz(q));
@@ -472,7 +497,7 @@ class Flight {
   // electricity, and the mill that lives off it
   power(dt) {
     const k = this.kit; if (this.free || !this.launched) { this.pow = k.cap; this.net = 0; return; }
-    let sun = 0; if (k.sun) { const d = Math.max(3e10, len(add(xyz(absPos(this.b, this.t)), this.pos))); sun = 0.25 * k.sun * (1.496e11 / d) ** 2 * (dt > 900 ? 0.55 : this.sunlit && (!this.inAir || this.landed) ? 1 : 0); }
+    let sun = 0; if (k.sun || k.flat) { const d = Math.max(3e10, len(add(xyz(absPos(this.b, this.t)), this.pos))); sun = (1.496e11 / d) ** 2 * (0.25 * k.sun * (dt > 900 ? 0.55 : this.sunlit && (!this.inAir || this.landed) ? 1 : 0) + 0.03 * k.flat * (dt > 900 ? 0.55 : this.sunlit ? 1 : 0)); }
     const dig = this.drilling && this.landed && k.drills > 0, gen = sun + 0.12 * k.rtg + (this.lvl > 0 ? 1 : 0), use = k.use + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
     if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of this.secs) { const q = Math.min(n, s.cap - s.fuel); s.fuel += q; n -= q; this.made += q; } if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && this.body !== HOME) this.goal('mine'); }
     this.net = gen - use; this.pow = clamp(this.pow + this.net * dt, 0, k.cap);
@@ -613,6 +638,7 @@ class Flight {
     }
     this.events.push({ type: 'stage', a });
   }
+  get flapping() { return this.launched && !this.landed && this.inAir && this.vert < -20 && this.secs.some(s => s.flaps); }   // air brakes swing out by themselves on the way down
   openChute() { if (this.secs.some(s => s.chutes) && !this.chute) { this.chute = 1; this.events.push({ type: 'chute' }); return true; } return false; }
   settle(mark) {                       // stand on the ground and turn with it
     const a = this.spin, w = this.b.w || 0; if (mark) { const u = this.spot = this.here, n = turnZ(this.nose, -a), d = turnZ(this.roof, -a); this.rest = this.prone ? [square(n, u), u] : [u, square(d, u)]; }
@@ -736,6 +762,7 @@ class Flight {
         cda += S * (0.009 + 0.09 * cl * cl / fast + (M > 0.95 ? 0.012 * fast : 0) + 1.3 * Math.max(0, Math.abs(Math.sin(al)) - 0.28)) + (this.brakes ? 9 : 0) + (this.secs.some(z => z.gear) && this.alt < 3e3 && v < 160 ? 2.5 : 0);
         const lift = square(this.roof, V), side = square(this.right, V); D = add(mul(lift, up * dt), side, -q * (L * R * 1.4 + 20) * be / m * dt);
       }
+      if (this.flapping) cda += this.secs.reduce((a, z) => a + (z.flaps || 0), 0) * 9;
       if (this.chute === 2) { cda += this.secs.reduce((q, z) => q + z.chutes, 0) * 2600 * this.reef; const t = cross3(this.nose, mul(V, -1)), e = angle(this.nose, mul(V, -1)) / (len(t) || 1); this.om[0] += (dot(t, this.right) * e * 2 - this.om[0] * 2) * dt; this.om[1] += (dot(t, this.roof) * e * 2 - this.om[1] * 2) * dt; }
       const f = 1 / (1 + 0.0005 * rho * cda * v / m * dt); this.drag = q * cda; D = add(D, W, f - 1); this.vel = add(this.vel, D); this.q = q;
       if (q > this.maxQ) this.maxQ = q; else if (q < this.maxQ * 0.97 && this.maxQ > 10 && this.vert > 0 && !S) this.say('maxq', 'Max Q');
@@ -743,7 +770,7 @@ class Flight {
       if (S ? q * Math.abs(Math.sin(aoa)) > 28 : q * Math.abs(Math.sin(aoa)) > 7 && L > 14) return this.crash(S ? 'The wings tore off. Slow down before you pull hard.' : 'The rocket turned too far sideways to the airflow and broke apart. Keep the nose close to the direction of travel while the air is thick.');
       const hs = 1.83e-4 * Math.sqrt(rho / R) * v ** 3, eq = Math.pow(hs / SIGMA + 290 ** 4, 0.25); this.temp += (eq - this.temp) * (1 - Math.exp(-dt / 5));   // Sutton-Graves heating, radiating skin
       this.heat = Math.max(0, (this.temp - 290) / ((s.shield && Math.cos(aoa) < -0.5 ? 3300 : 1350) - 290));
-      if (this.heat > 1) return this.crash(`Burned up at ${Math.round(this.temp - 273)} °C. Fly the capsule alone, Cinder plate first.`);
+      if (this.heat > 1) return this.crash(`Burned up at ${Math.round(this.temp - 273)} °C. Fly the capsule alone, heat shield first.`);
     } else { this.q = 0; this.temp += (290 - this.temp) * (1 - Math.exp(-dt / 60)); this.heat = Math.max(0, (this.temp - 290) / 1060); }
     const felt = this.rolling ? 1 : len(add(A, D, 1 / dt)) / G0; this.gf += (felt - this.gf) * Math.min(1, dt * 6);
     if (this.gf > 25) return this.crash(`Crushed at ${this.gf.toFixed(0)} g. Come in at a shallower angle.`);
@@ -1004,6 +1031,6 @@ class Flight {
     if (this.thr > 0 && this.thr < s.minT * 0.6) this.thr = 0;
   }
 }
-const api = { dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, BASEY, WARPS, GOALS, kitOf, link, Flight };
+const api = { BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, BASEY, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

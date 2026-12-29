@@ -10,7 +10,7 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 
 In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W would close the tab.
 
-- **Build:** no ready-made rockets. Stack parts on an empty pad, or design tanks, engines, nose cones and frames in the workshop.
+- **Build:** no ready-made rockets. Stack parts on an empty pad, or design tanks, engines, nose cones and frames in the workshop. The shelf has parts for tiny narrow rockets up to giants.
 - **Tune:** click a part to set its fuel, thrust limit, paint, and the kind, height and turn of what hangs on its sides (solid and liquid boosters, drop tanks). Copy, save and share stages and whole designs.
 - **Engineer's desk:** numbers for every stage on any world, a trip planner, advice, balance marks, and a test flight that runs the real flight model in seconds.
 - **Planes:** the Hangar is a second workshop. Cockpit, jet, wings, tail and landing gear, then roll down the runway, bank, stall and land by hand or with the autopilot.

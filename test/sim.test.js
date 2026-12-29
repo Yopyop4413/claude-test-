@@ -1,5 +1,5 @@
 // Flies the preset rockets headlessly. Run all at once:
-// for m in math orbit moon mars dock; do node test/sim.test.js $m & done; wait
+// for m in math orbit moon mars dock parts; do node test/sim.test.js $m & done; wait
 const S = require('../js/sim.js'), A = require('assert'), what = process.argv[2] || 'math';
 const { BODIES: B, Flight } = S, PRESETS = require('./rockets.js');
 const run = (f, stop, max = 4e5) => { let i = 0; while (!f.dead && !stop(f) && i++ < max) { f.advance(1 / 30); for (const e of f.events) if (['call', 'stage', 'open', 'land', 'soi', 'boom', 'dry', 'kdry'].includes(e.type)) console.log(`   T+${f.met.toFixed(0)}`, e.type, e.text || e.a || e.why || '', `${(f.alt / 1e3).toFixed(1)}km air=${f.air.v.toFixed(0)} q=${f.q.toFixed(1)}kPa g=${f.gf.toFixed(1)}`); f.events.length = 0; } return i; };
@@ -108,5 +108,18 @@ if (what === 'plane') {
   const back = (n, max = 1500) => { f.thr = 0.6; f.setAuto('land'); A.equal(f.auto, 'runway'); let i = 0, s = -1; while (!f.landed && !f.dead && i++ < max * 30) { f.advance(1 / 30); if (i % 900 === 0 || f.autoStep !== s || f.rolling && i % 150 === 0) { log(f, n); s = f.autoStep; } for (const e of f.events) if (e.type === 'touch') console.log('   touchdown', e.v.toFixed(2)); f.events.length = 0; } log(f, n); A(f.landed && !f.dead && f.onRunway, f.dead || 'stops on the runway'); };
   back('home'); A(f.got.includes('plane')); f.setAuto('ascend'); A(!f.dead); step(40, 20, 'again'); f.setAuto(null); step(5); f.input.turn = 1; step(40, 20); f.input.turn = 0; back('second');
   const g = new Flight([{ id: 'cockpit' }, { id: 'tankM', side: { wings: 2, gear: 1 } }, { id: 'kite' }]); A(S.problems([{ id: 'cockpit' }, { id: 'tankM', side: { wings: 2, gear: 1 } }, { id: 'kite' }]).some(p => /Tail/.test(p))); const h = new Flight(null, f.save()); h.advance(0.05); A(h.landed && h.prone && Math.abs(h.agl) < 0.01); A(!S.where({ s: f.save() }, f.t + 1e5).leg);
+}
+if (what === 'parts') {                 // every shelf part is reachable, sound, and does what it says
+  const C = require('../js/career.js'), P = S.PARTS, all = Object.values(P).filter(p => !p.custom), D = (...a) => a.map(q => typeof q === 'string' ? { id: q } : q);
+  const c = C.fresh ? C.fresh() : { tech: [] }, open = id => !C.locked({ ...c, tech: C.TECH.map(t => t.id) }, id); for (const p of all) { A(open(p.id), p.id + ' can be researched'); A(p.name && p.d && p.dry > 0 && S.cost(p) > 0, p.id); }
+  A.equal(new Set(all.map(p => p.name)).size, all.length, 'names are unique'); for (const p of all) if (p.fuel && p.kind === 'tank') A(p.fuel < Math.PI * p.r * p.r * p.h * 1.05, p.name + ' holds what its size allows');
+  for (const p of all) { const d = p.kind === 'side' ? [{ id: 'probe' }, { id: 'tankM', side: { [p.slot]: p.n }, t: p.slot === 'kettles' ? { kb: p.id } : undefined }, { id: 'swift' }] : D('probe', p.id, 'tankM', 'swift'), z = S.assemble(d); A(isFinite(S.massOf(z)) && isFinite(S.comOf(z)) && isFinite(S.aero(z).y), p.id); }
+  const fly = (d, n) => { A(!S.fatal(d), n + ': ' + S.problems(d)); const f = new Flight(d); f.setAuto('ascend'); run(f, f => !f.auto); say(n, f); return f; };
+  const f = fly(D('dart', 'chick', 'trunk', 'cellS', 'tankT', 'midge', 'ringS', 'tankC', 'plover', 'ringS', 'tankC', 'tankC', 'swift'), 'Narrow probe'); A(!f.dead && f.orb.pe > f.b.R + 1.4e5, 'narrow rocket reaches orbit'); A(f.kit.probe && !f.kit.crewed); A.equal(new Flight(D('thimble', 'tankC', 'swift')).kit.seats, 1);
+  const f0 = fly(D('thimble', 'ring', 'tankM', 'finch', 'ring', 'tankL', 'ibis'), 'Telegram'); A(!f0.dead && f0.orb.pe > f0.b.R + 1.4e5, 'capsule reaches orbit'); f0.setAuto('land'); run(f0, f => f.landed); say('Telegram home', f0); A(f0.landed && !f0.dead, 'comes home on its own shield and canopy: ' + f0.dead);
+  const f1 = fly([...D('chuteL', 'coach', 'cargo', 'griddle', 'ringW', 'tankU', 'skua', 'ringW', 'tankU'), { id: 'tankU', side: { kettles: 2, fins: 4 }, t: { kb: 'urn' } }, ...D('albatross')], 'Bucket heavy'); A(!f1.dead && f1.orb.pe > f1.b.R + 1.4e5);
+  f1.setAuto('land'); run(f1, f => f.landed); say('Heavy home', f1); A(f1.landed && !f1.dead, String(f1.dead));
+  const drop = n => { const f = new Flight([{ id: 'probe' }, { id: 'tankM', side: n ? { flaps: n } : {}, t: { fill: 0 } }, { id: 'swift' }]), u = f.up; f.launched = true; f.landed = false; f.count = null; f.rail = null; f.pos = S.mul(u, f.b.R + 6000); f.sas = 'up'; let v = 0; for (let i = 0; i < 60 * 40 && f.alt > 800; i++) { f.advance(1 / 60); v = f.air.v; } return v; };
+  const a = drop(0), b = drop(4); console.log('   falling stage', a.toFixed(0), 'm/s, with air brakes', b.toFixed(0)); A(b < a * 0.75, 'air brakes slow a fall');
 }
 console.log(what, 'ok');
