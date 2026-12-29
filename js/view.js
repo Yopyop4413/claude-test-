@@ -365,7 +365,7 @@ class View {
     let [px, py, pz] = P;
     if (b.amp) { const p = add(f.pos, P), r = len(p), u = mul(p, 1 / r), g = b.R + height(b, ...u) + 1.2; if (r < g) [px, py, pz] = add(P, u, g - r); }
     if (this.shake > 0.01) { const k = this.shake * 0.2 * this.sd / 60; px += (Math.random() - 0.5) * k; py += (Math.random() - 0.5) * k; }
-    cam.position.set(px, py, pz); cam.up.set(...U); cam.lookAt(...look); cam.near = 0.3; cam.updateMatrixWorld();
+    cam.position.set(px, py, pz); cam.up.set(...U); cam.lookAt(...look); if (this.tilt) cam.rotateZ(this.tilt); cam.near = 0.3; cam.updateMatrixWorld();
     // on small windows the stack list and shelf cover the right and bottom, so slide the rocket clear of them
     const sx = o.title ? this.w > 900 ? -this.w * 0.17 : 0 : o.yard && !o.home && this.w <= 900 ? this.w <= 480 ? 92 : 105 : 0, sy = o.title ? this.h * ((this.w > 900 ? 0 : 0.07) - (o.lift || 0)) : 75, key = sx || sy !== 75 ? [sx, sy, this.w, this.h].join() : 0; if (key !== this.vk) { this.vk = key; if (key) cam.setViewOffset(this.w, this.h, sx, sy, this.w, this.h); else cam.clearViewOffset(); }
     this.star.position.copy(cam.position); this.dome.position.copy(cam.position); this.disc.position.copy(cam.position).addScaledVector(S, 3e9); this.disc.scale.setScalar(6e8);

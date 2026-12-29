@@ -17,6 +17,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
 - **Flight school:** ten missions from your first hop to a Moon landing and a docking, with briefings, a coach who watches what you do, checkpoints and three stars each.
 - **Flight report:** charts and a log of every flight (H). **Controllers:** Xbox and PlayStation pads work. **Your flag:** design it, then see it on tanks, at the base and on other worlds.
+- **Photo mode:** press 0 to stop the clock and take a picture or a postcard. **Music:** quiet and made up as it plays.
 - **Saves:** a main menu with as many separate games as you like, in free play or career. Esc pauses.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
 - **Stations:** dock ships to the four sides of a Sorting hub, or to a port on the nose or tail. Fly any ship in the stack, undock them in any order, and move crew between them.
@@ -38,7 +39,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - `js/plan.js`: trip planning, design advice, share codes, test flight (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
 - `js/crew.js`: walking and floating outside
-- `js/log.js`, `js/pad.js`, `js/flag.js`: flight recorder, controllers, flag designer
+- `js/log.js`, `js/pad.js`, `js/flag.js`, `js/music.js`: flight recorder, controllers, flag designer, music
 - `js/school.js`: the flight school missions
 - `js/title.js`: the scenes behind the main menu
 - `js/ship.js`: how rocket parts look: shapes, metal and paint surfaces, reflections
