@@ -11,6 +11,7 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - **Power and radio:** solar panels, batteries and nuclear pots keep ships awake. Readings are sent home by antenna or dish, with relay ships for the far side of a world, or carried back.
 - **Rovers and mining:** drive on wheels, and make fuel from the ground.
 - **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has four step by step lessons.
+- **The base:** seven buildings on their own streets, each a door you click: Assembly, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
 - **Revert:** undo a whole flight, back to the pad or to assembly.
 - **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan.
 
@@ -21,6 +22,7 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - `js/career.js`: jobs, research, money (no browser code)
 - `js/crew.js`: walking and floating outside
 - `js/ship.js`: how rocket parts look: shapes, metal and paint surfaces, reflections
+- `js/base.js`: the space center buildings, streets and traffic
 - `js/view.js`: 3D view (three.js, in `vendor/`)
 - `js/map.js`: orbit map and burn planning
 - `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
@@ -29,4 +31,4 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds gear; do node test/sim.test.js $m & done; wait
-    for h in a b c d e f g h i; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f g h i j; do node test/play.js <picture folder> $h & done; wait   # needs Playwright

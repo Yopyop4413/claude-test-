@@ -384,8 +384,8 @@ function clearLine(a, b, t, ids) { const dx = b.x - a.x, dy = b.y - a.y, l = dx 
 const around = i => { const b = BODIES[i], p = BODIES[b.parent]; return [...new Set([i, ...(b.kids || []).map(k => k.i), ...(p ? [p.i, ...p.kids.map(k => k.i)] : [])])]; };
 function link(f) {
   if (f.body === HOME && f.alt < 1e8) return { ok: true, why: 'Linked' }; if (!f.free && f.pow < 1) return { ok: false, why: 'No power' };
-  const t = f.t, k = f.kit, P = away(f.body, f.x, f.y, t), E = absPos(BODIES[HOME], t), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), near = around(f.body), far = D(P, E) > k.reach; if (!far && clearLine(P, E, t, near)) return { ok: true, why: 'Linked' };
-  for (const r of f.others) { const q = where(r, t), m = q && kitOf(r.s.secs); if (!m || !m.relay) continue; const Q = away(q.body, q.x, q.y, t), ids = [...near, ...around(q.body)]; if (D(P, Q) < Math.max(k.reach, m.reach) && D(Q, E) < m.reach && clearLine(P, Q, t, ids) && clearLine(Q, E, t, ids)) return { ok: true, why: 'Via ' + r.name }; }
+  const t = f.t, k = f.kit, P = away(f.body, f.x, f.y, t), E = absPos(BODIES[HOME], t), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), ears = f.ears || 1, near = around(f.body), far = D(P, E) > k.reach * ears; if (!far && clearLine(P, E, t, near)) return { ok: true, why: 'Linked' };
+  for (const r of f.others) { const q = where(r, t), m = q && kitOf(r.s.secs); if (!m || !m.relay) continue; const Q = away(q.body, q.x, q.y, t), ids = [...near, ...around(q.body)]; if (D(P, Q) < Math.max(k.reach, m.reach) && D(Q, E) < m.reach * ears && clearLine(P, Q, t, ids) && clearLine(Q, E, t, ids)) return { ok: true, why: 'Via ' + r.name }; }
   return { ok: false, why: far ? 'Too far' : 'Blocked' };
 }
 

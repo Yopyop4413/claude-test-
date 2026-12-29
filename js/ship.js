@@ -218,5 +218,5 @@ function shipMesh(secs) {
 const skyMap = (stops, sun) => { const t = tex(sheet(512, 256, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); stops.forEach(([k, c]) => q.addColorStop(k, c)); g.fillStyle = q; g.fillRect(0, 0, w, h); const s = g.createRadialGradient(330, 70, 2, 330, 70, sun); s.addColorStop(0, '#fff'); s.addColorStop(0.25, 'rgba(255,250,235,.9)'); s.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); }), true); t.mapping = T.EquirectangularReflectionMapping; return t; };
 function skies(r) { const g = new T.PMREMGenerator(r), o = { air: g.fromEquirectangular(skyMap([[0, '#4a76b4'], [0.42, '#a9c3de'], [0.495, '#eef2f4'], [0.51, '#8d8b74'], [0.7, '#6f6d60'], [1, '#5b5850']], 70)).texture, space: g.fromEquirectangular(skyMap([[0, '#040508'], [0.5, '#07090f'], [0.56, '#7fa2cc'], [0.75, '#54769f'], [1, '#3c5a80']], 40)).texture }; g.dispose(); return o; }
 let lit = null; const light = (env, k) => { lit = [env, k]; for (const m of all) { if (!m.envMap !== !env) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = k; } };
-window.Ship = { partMesh, sideMesh, shipMesh, skies, light, lit: () => lit, glow: k => { P.soot.emissiveIntensity = k; } };
+window.Ship = { weld: g => show(weld(g)), partMesh, sideMesh, shipMesh, skies, light, lit: () => lit, glow: k => { P.soot.emissiveIntensity = k; } };
 })();

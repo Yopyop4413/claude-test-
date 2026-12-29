@@ -206,21 +206,27 @@ class View {
     });
   }
   padSite() {
-    const g = this.pad = new T.Group(), con = std('#a7a59f', 0.95), dark = std('#6c6b68', 0.95), steel = std('#8d959c', 0.6, 0.35), rust = std('#7a4a3a', 0.8), wall = std('#e6e4de', 0.85), road = std('#7c7a75', 1), rs = m => { m.receiveShadow = true; m.userData.flat = 1; return m; };
-    g.add(rs(cyl(62, 74, 3, con, -1.5, 8)), rs(box(16, 0.1, 62, dark, 0, 0.06, 18)), rs(box(9, 0.12, 9, std('#2c2b2a', 1), 0, 0.08, 0)), rs(box(13, 0.5, 620, road, 0, -1.4, -380)));
+    const g = this.pad = new T.Group(), con = std('#a7a59f', 0.95), dark = std('#6c6b68', 0.95), steel = std('#8d959c', 0.6, 0.35), rust = std('#7a4a3a', 0.8), wall = std('#e6e4de', 0.85), rs = m => { m.receiveShadow = true; m.userData.flat = 1; return m; };
+    this.slabs = new T.Group(); this.slabs.userData.door = 'pad'; g.add(this.slabs); this.slabs.add(rs(cyl(62, 74, 3, con, -1.5, 8)), rs(box(16, 0.1, 62, dark, 0, 0.06, 18)), rs(box(9, 0.12, 9, std('#2c2b2a', 1), 0, 0.08, 0)));
     for (const [x, z] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) g.add(box(1.6, 1.2, 1.6, rust, x, 0.6, z));     // hold-down posts
     const lattice = (h, w, m, step) => { const t = new T.Group(); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) t.add(box(0.5, h, 0.5, m, x * w, h / 2, z * w)); for (let y = 0; y < h; y += step) for (const k of [-1, 1]) { t.add(box(w * 2, 0.3, 0.3, m, 0, y, k * w), box(0.3, 0.3, w * 2, m, k * w, y, 0)); const l = Math.hypot(w * 2, step), a = Math.atan2(w * 2, step), d = box(0.22, l, 0.22, m, 0, y + step / 2, k * w), e = box(0.22, l, 0.22, m, k * w, y + step / 2, 0); d.rotation.z = a * k; e.rotation.x = a * k; t.add(d, e); } return t; };
     this.tower = lattice(80, 3.2, steel, 5); this.tower.position.set(-11, 0, -3); this.arms = [0, 1, 2].map(() => { const a = new T.Group(); a.add(box(6, 1, 1.4, steel, 5, 0, 0), box(6, 0.2, 1.8, rust, 5, 0.6, 0)); this.tower.add(a); return a; }); this.tower.add(box(8, 1.2, 8, steel, 0, 80, 0)); g.add(this.tower);
-    for (const [x, z] of [[-58, -46], [58, -46], [0, 66]]) { const m = lattice(105, 1.6, steel, 8); m.position.set(x, -2, z); const r = cyl(0.18, 0.4, 22, wall, 116, 8); m.add(r); g.add(m); }      // lightning masts
-    for (let i = 0; i < 3; i++) { const s = new T.Mesh(new T.SphereGeometry(9, 32, 20), wall); s.position.set(-130 - i * 26, 9, -90 + i * 12); g.add(s); for (let k = 0; k < 6; k++) { const a = k * 1.047, l = cyl(0.4, 0.4, 9, steel, 4, 8); l.position.x = s.position.x + Math.cos(a) * 7.6; l.position.z = s.position.z + Math.sin(a) * 7.6; g.add(l); } }
-    const hall = new T.Group(); hall.add(box(70, 92, 60, wall, 0, 46, 0), box(46, 58, 40, wall, 50, 29, 4), box(13, 82, 0.6, dark, -14, 41, 30.2), box(13, 82, 0.6, dark, 14, 41, 30.2), box(71, 4, 61, std('#2a56c6', 0.7), 0, 90, 0), box(47, 2.4, 41, std('#d3273e', 0.7), 50, 57, 4)); hall.position.set(165, -2, -330); g.add(hall);
-    const water = lattice(46, 3, steel, 6); water.position.set(96, -2, 26); const tank = new T.Mesh(new T.SphereGeometry(8, 28, 18), wall); tank.position.y = 50; tank.scale.y = 0.8; water.add(tank); g.add(water);
-    // tracking dish and post office, both named on the space center screen
-    const dish = new T.Group(), bowl = new T.Mesh(new T.SphereGeometry(20, 36, 14, 0, 6.2832, 0, 1.05), std('#f1efe8', 0.6, 0.05, { side: T.DoubleSide })), horn = cyl(0.5, 0.5, 20, steel, 12, 8), head = new T.Group(); bowl.scale.y = -0.75; bowl.position.y = 15; head.add(bowl, horn, cyl(1.6, 1.6, 2.4, rust, 22, 16)); head.position.y = 24; head.rotation.set(0.5, 0, 0.55); dish.add(cyl(5, 8, 22, wall, 11, 24), box(30, 7, 18, wall, 0, 3.5, 6), box(30.4, 1.6, 18.4, std('#2a56c6', 0.7), 0, 6.4, 6), head); dish.position.set(-175, -2, -250); g.add(dish);
-    const office = new T.Group(), roof = new T.Mesh(new T.CylinderGeometry(0.1, 26, 12, 4), std('#a33a3a', 0.8)); roof.rotation.y = Math.PI / 4; roof.position.y = 24; roof.scale.set(1.35, 1, 0.95); office.add(box(46, 18, 31, std('#cdb48c', 0.85), 0, 9, 0), roof, box(8, 11, 0.6, std('#2a56c6', 0.6), 0, 5.5, 15.8), box(16, 5, 0.6, wall, 0, 14.4, 15.8), cyl(0.3, 0.3, 34, steel, 17, 8)); for (const x of [-17, -10, 10, 17]) office.add(box(4, 6, 0.5, M.glass, x, 8, 15.7)); office.position.set(-78, -2, -110); office.rotation.y = 0.35; g.add(office);
-    const house = new T.Group(); house.add(box(40, 15, 20, wall, 0, 7.5, 0), box(41, 1.6, 21, std('#d3273e', 0.7), 0, 15, 0), box(14, 8, 12, wall, -8, 19, 0), box(15, 1.2, 13, std('#2a56c6', 0.7), -8, 23.4, 0), box(5, 9, 0.6, dark, 0, 4.5, 10.2)); for (const y of [5, 11]) for (const x of [-16, -11, -6, 6, 11, 16]) house.add(box(3, 3, 0.5, M.glass, x, y, 10.1)); house.position.set(112, -2, -140); house.rotation.y = -0.2; g.add(house);
-    this.spots = { yard: [165, 92, -330], pad: [0, 40, 0], ships: [-175, 46, -250], crew: [104, 26, -140], office: [-78, 30, -110] };
-    g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = !m.userData.flat; } }); this.scene.add(g); this.padH = groundAt(BODIES[HOME], 0, 1);
+    const extra = [new T.Group(), new T.Group(), new T.Group()]; this.extra = [];   // what each pad upgrade adds
+    for (const [x, z, k] of [[-58, -46, 0], [58, -46, 1], [0, 66, 2]]) { const m = lattice(105, 1.6, steel, 8); m.position.set(x, -2, z); const r = cyl(0.18, 0.4, 22, wall, 116, 8); m.add(r); extra[k].add(m); }      // lightning masts
+    for (let i = 0; i < 3; i++) { const s = new T.Mesh(new T.SphereGeometry(9, 32, 20), wall); s.position.set(108 + i * 26, 9, -96 + i * 12); extra[i].add(s); for (let k = 0; k < 6; k++) { const a = k * 1.047, l = cyl(0.4, 0.4, 9, steel, 4, 8); l.position.x = s.position.x + Math.cos(a) * 7.6; l.position.z = s.position.z + Math.sin(a) * 7.6; extra[i].add(l); } }
+    const water = lattice(46, 3, steel, 6); water.position.set(96, -2, 26); const tank = new T.Mesh(new T.SphereGeometry(8, 28, 18), wall); tank.position.y = 50; tank.scale.y = 0.8; water.add(tank); extra[1].add(water);
+    for (const q of extra) { const w = Ship.weld(q); this.extra.push(w); g.add(w); } this.setBase({});
+    g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; if (m.userData.flat) m.castShadow = false; else if (!this.base.root.getObjectById(m.id)) m.castShadow = true; } }); this.scene.add(g); this.padH = groundAt(BODIES[HOME], 0, 1);
+  }
+  // buildings follow your upgrades: 0, 1 or 2 for each
+  setBase(lv) {
+    const key = JSON.stringify(lv); if (key === this.bkey) return; this.bkey = key; this.lamp(null); if (this.base) { this.pad.remove(this.base.root); this.base.root.traverse(m => m.isMesh && m.geometry.dispose()); }
+    this.base = Base.build(lv); this.spots = this.base.spots; this.pad.add(this.base.root); this.extra.forEach((e, i) => e.visible = i <= (lv.pad ?? 2));
+  }
+  door(x, y) { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(x / this.w * 2 - 1, 1 - y / this.h * 2), this.cam); const h = r.intersectObjects([...Object.values(this.base.doors), this.slabs, this.ship], true)[0]; let o = h && h.object; while (o && !o.userData.door && o !== this.ship) o = o.parent; return o ? o.userData.door || 'pad' : null; }
+  lamp(k) {                            // light up the building under the pointer
+    if (k === this.lit) return; const swap = (g, on) => g && g.traverse(m => { if (!m.isMesh) return; if (on) { const a = m.userData.was = m.material; m.material = a.userData.lit ||= Object.assign(a.clone(), { emissive: new T.Color('#ffffff'), emissiveIntensity: 0.16 }); } else if (m.userData.was) { m.material = m.userData.was; m.userData.was = null; } });
+    const of = q => q === 'pad' ? this.slabs : this.base && this.base.doors[q]; swap(of(this.lit), false); this.lit = k; swap(of(k), true);
   }
   scatter() {
     const n = 700, tree = new T.IcosahedronGeometry(1, 1), rock = new T.DodecahedronGeometry(1, 0);
@@ -233,7 +239,7 @@ class View {
       const W = Math.round(Sim.TAU * b.R / c);
       for (let j = -16; j <= 9 && k < this.pn; j++) for (let i = -20; i <= 20 && k < this.pn; i++) {
         const u = ((s0 + i) % W + W) % W, h = Sim.hash(u, j, 1, b.seed); if (h > 0.62) continue;
-        const a = (s0 + i + Sim.hash(u, j, 2, 1) - 0.5) * c, z = (j + Sim.hash(u, j, 3, 1) - 0.5) * c; if (b.i === HOME && Math.hypot(a - Math.PI / 2 * b.R, z) < 330) continue;
+        const a = (s0 + i + Sim.hash(u, j, 2, 1) - 0.5) * c, z = (j + Sim.hash(u, j, 3, 1) - 0.5) * c; if (b.i === HOME && (Math.hypot(a - Math.PI / 2 * b.R, z) < 130 || Math.hypot((a - Math.PI / 2 * b.R - 265) / 235, (z + 70) / 285) < 1)) continue;
         const x = Math.cos(z / b.R) * Math.cos(a / b.R), y = Math.cos(z / b.R) * Math.sin(a / b.R), w = Math.sin(z / b.R), e = rawHeight(b, x, y, w); if (b.sea && e < 3) continue; if (Math.abs(z) < 9) continue;
         const g = Sim.hash(u, j, 4, 1), sz = b.sea ? 0.8 + 2.2 * g * g : 0.3 + 2.6 * g ** 4; up.set(x, y, w); q.setFromUnitVectors(Y, up);
         m.compose(new V3(x * (b.R + e) - this.po[0], y * (b.R + e) - this.po[1], w * (b.R + e)).addScaledVector(up, b.sea ? sz * 0.7 : 0), q, new V3(sz, sz * (b.sea ? 1.05 + 0.5 * h : 0.6), sz)); A.setMatrixAt(k, m);
@@ -310,8 +316,8 @@ class View {
     // sunlight comes in slightly from the side so hulls and hills get shape
     const S = this.S.set(...rot(-mx, -my), 0).normalize(); S.z = 0.5; S.normalize();
     // camera orbits the ship; "up" is away from the ground
-    this.sd += (this.dist - this.sd) * Math.min(1, dt * 9); const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), X = [sa, -ca], q = Math.sin(this.yaw) * cp, w = Math.cos(this.yaw) * cp, mid = o.home ? 44 : o.yard ? 0 : -this.sd * 0.05;
-    let px = (X[0] * q + ca * sp) * this.sd + ca * mid, py = (X[1] * q + sa * sp) * this.sd + sa * mid, pz = w * this.sd;
+    this.sd += (this.dist - this.sd) * Math.min(1, dt * 9); const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), X = [sa, -ca], q = Math.sin(this.yaw) * cp, w = Math.cos(this.yaw) * cp, mid = o.home ? 0 : o.yard ? 0 : -this.sd * 0.05;
+    let px = (X[0] * q + ca * sp) * this.sd + ca * mid, py = (X[1] * q + sa * sp) * this.sd + sa * mid, pz = w * this.sd; const C = o.home ? Base.CENTER : [0, 0], cx = X[0] * C[0], cy = X[1] * C[0]; px += cx; py += cy; pz += C[1];
     const W0 = this.walker, Q = this.at = [0, 0, 0]; this.man.visible = !!W0;
     if (W0) {
       const m = this.man, u = new V3(ca, sa, 0), E = new V3(sa, -ca, 0), Zz = new V3(0, 0, 1);
@@ -322,7 +328,7 @@ class View {
     }
     if (b.amp) { const r = Math.hypot(f.x + px, f.y + py, pz), g = b.R + height(b, (f.x + px) / r, (f.y + py) / r, pz / r) + 1.2; if (r < g) { const k = g - r; px += (f.x + px) / r * k; py += (f.y + py) / r * k; } }
     if (this.shake > 0.01) { const k = this.shake * 0.2 * this.sd / 60; px += (Math.random() - 0.5) * k; py += (Math.random() - 0.5) * k; }
-    cam.position.set(px, py, pz); cam.up.set(ca, sa, 0); W0 ? cam.lookAt(...Q) : cam.lookAt(ca * mid, sa * mid, 0); cam.near = 0.3; cam.updateMatrixWorld();
+    cam.position.set(px, py, pz); cam.up.set(ca, sa, 0); W0 ? cam.lookAt(...Q) : cam.lookAt(ca * mid + cx, sa * mid + cy, C[1]); cam.near = 0.3; cam.updateMatrixWorld();
     // on small windows the stack list and shelf cover the right and bottom, so slide the rocket clear of them
     const sx = o.yard && !o.home && this.w <= 900 ? this.w <= 480 ? 92 : 105 : 0, key = sx && [sx, this.w, this.h].join(); if (key !== this.vk) { this.vk = key; if (sx) cam.setViewOffset(this.w, this.h, sx, 75, this.w, this.h); else cam.clearViewOffset(); }
     this.star.position.copy(cam.position); this.dome.position.copy(cam.position); this.disc.position.copy(cam.position).addScaledVector(S, 3e9); this.disc.scale.setScalar(6e8);
@@ -332,12 +338,12 @@ class View {
     const near = b.amp > 0 && f.alt < b.R * 0.5; this.land.update(f, near); if (near) { setAir(this.land.mat.uniforms, b); this.land.mat.uniforms.uCl.value = b.i === HOME ? clamp((f.alt - 6e3) / 14e3, 0, 1) : 0; }
     BODIES.forEach((c, i) => { const g = this.globe[i], p = i === b.i ? null : absPos(c, t); const [gx, gy] = p ? rot(p.x - mx, p.y - my) : [-f.x, -f.y]; g.position.set(gx, gy, 0); if (c.rings) g.quaternion.setFromAxisAngle(Zax, f.turn).multiply(Qa.setFromAxisAngle(Xax, 0.466)).multiply(Qb.setFromAxisAngle(Zax, (c.w || 0) * t % 6.283185307)); else g.rotation.z = p ? (c.w || 0) * t + f.turn : 0; g.material.uniforms.uCl.value = c.i === HOME && (p || !near) ? 1 : 0; g.scale.setScalar(i === b.i && near ? c.R * 0.99 : c.R); g.visible = i !== 0 || b.i === 0 && f.r < 1e9; setAir(g.material.uniforms, c); });
     this.propsAt(f); this.neighbours(f, rot, o);
-    this.pad.visible = b.i === HOME && f.alt < 40e3 && Math.abs(f.x) < 60e3 && f.y > 0; this.pad.position.set(-f.x, b.R + this.padH + 0.3 - f.y, 0);
+    this.pad.visible = b.i === HOME && f.alt < 40e3 && Math.abs(f.x) < 60e3 && f.y > 0; this.pad.position.set(-f.x, b.R + this.padH + 0.3 - f.y, 0); if (this.pad.visible && f.alt < 5e3) this.base.update(this.time, dt);
     // light: dim at night, tinted by air
     let day = clamp((S.x * ca + S.y * sa) * 4 + 0.6, 0, 1); if (f.alt > 60e3) { const d = -(f.x * S.x + f.y * S.y); day = d > 0 && f.r * f.r - d * d < b.R * b.R ? 0 : 1; }
-    const airy = b.atm ? Math.exp(-Math.max(0, f.alt) / b.H / 1.6) : 0; this.sun.intensity = 3.1 * day; this.sun.position.copy(S).multiplyScalar(320); this.hemi.position.set(ca, sa, 0); this.hemi.intensity = 0.55 + 1.5 * airy * day; if (b.sky) this.hemi.color.setRGB(...mix3([0.75, 0.78, 1], mix3(b.sky, [1, 1, 1], 0.45), airy)); this.hemi.groundColor.set(b.sea ? '#6d7658' : b.col).multiplyScalar(near ? 0.8 : 0.35);
+    const airy = b.atm ? Math.exp(-Math.max(0, f.alt) / b.H / 1.6) : 0; this.sun.intensity = 3.1 * day; this.sun.position.copy(S).multiplyScalar(o.home ? 700 : 320).add(this.sun.target.position.set(cx, cy, C[1])); this.sun.target.updateMatrixWorld(); this.hemi.position.set(ca, sa, 0); this.hemi.intensity = 0.55 + 1.5 * airy * day; if (b.sky) this.hemi.color.setRGB(...mix3([0.75, 0.78, 1], mix3(b.sky, [1, 1, 1], 0.45), airy)); this.hemi.groundColor.set(b.sea ? '#6d7658' : b.col).multiplyScalar(near ? 0.8 : 0.35);
     Ship.light(airy > 0.12 ? this.skies.air : this.skies.space, airy > 0.12 ? (0.25 + 0.75 * airy) * (0.12 + 0.88 * day) : 0.25 + 0.6 * day);
-    const sc = this.sun.shadow.camera, sw = o.home ? 85 : clamp(Math.max(this.H * 0.62 + 6, this.sd * 0.42), 12, 85); if (Math.abs(sw / sc.right - 1) > 0.08) { sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.02 + sw * 0.0012; }   // tight shadows on small ships
+    const sc = this.sun.shadow.camera, sw = o.home ? 330 : clamp(Math.max(this.H * 0.62 + 6, this.sd * 0.42), 12, 85); if (Math.abs(sw / sc.right - 1) > 0.08) { sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.far = o.home ? 1500 : 700; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.02 + sw * 0.0012; }   // tight shadows on small ships
     this.r.shadowMap.autoUpdate = true; this.sun.castShadow = f.agl < 400 || this.sd < 260;
     // ship
     const com = comOf(f.secs); this.ship.rotation.z = f.ang - Math.PI / 2; this.body.position.y = -com;
