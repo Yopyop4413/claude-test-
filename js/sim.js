@@ -790,9 +790,10 @@ class Flight {
   }
   get miss() { return angle(this.nose, this.heading()); }
   // Flight director: where the nose should be, even when you fly by hand. It asks a ghost of this ship, flown by the autopilot, which can look but not touch.
-  // Returns { d: direction, k: what for } or, for wings, { th: pitch, bank, k }. Null when there is nothing to aim for.
-  guide(only) {
-    if (this.dead || this.chute === 2) return null; const b = this.b, wing = this.plane && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone);
+  // Returns { d: direction, k: what for } or, for wings, { th: pitch, bank, k }. With nothing special to do it is the way you are going, or straight up. `only`: just what was asked for (autopilot, burn, a pointing mode).
+  guide(only) { if (this.dead) return null; const q = this.chute === 2 ? null : this.lead(only); return q || only ? q : this.plane && this.low ? { th: 0, bank: 0, k: 'level' } : this.low || this.landed ? { d: this.up, k: 'up' } : { d: unit(this.vel), k: 'pro' }; }
+  lead(only) {
+    const b = this.b, wing = this.plane && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone);
     if (this.auto === 'takeoff' || this.auto === 'runway') return { th: this.th || 0, bank: this.bank || 0, k: this.auto };
     if (this.auto) return { d: this.heading(), k: this.auto };
     if (this.sas === 'node' || this.node && !this.low) return this.node ? { d: unit(this.node.b), k: 'node' } : null;
