@@ -1,22 +1,24 @@
 # Farpost
 
-An original, realistic 3D rocket launch and spaceflight game. You run a post office with a launch pad: design your own rockets and parts, launch from a real-scale Earth, dock ships in orbit, walk on other worlds, and run a career.
+An original, realistic 3D rocket launch and spaceflight game. You run a post office with a launch pad: design your own rockets and parts, launch from a real-scale Earth, fly jet planes off a runway, dock ships in orbit, walk on other worlds, and run a career.
 
 **Play:** double-click `index.html` (Safari or Chrome). There is nothing to install and it works offline.
 
 - **Build:** no ready-made rockets. Stack parts on an empty pad, or design tanks, engines, nose cones and frames in the workshop.
+- **Planes:** the Hangar is a second workshop. Cockpit, jet, wings, tail and landing gear, then roll down the runway, bank, stall and land by hand or with the autopilot.
+- **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
 - **Outside:** walk on the ground, float in orbit, plant flags, take samples.
 - **Career (optional):** jobs, money, readings, research and recovered parts.
 - **Power and radio:** solar panels, batteries and nuclear pots keep ships awake. Readings are sent home by antenna or dish, with relay ships for the far side of a world, or carried back.
 - **Rovers and mining:** drive on wheels, and make fuel from the ground.
-- **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has four step by step lessons.
-- **The base:** seven buildings on their own streets, each a door you click: Assembly, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
+- **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has five step by step lessons.
+- **The base:** eight buildings and a runway on their own streets, each a door you click: Assembly, Hangar, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
 - **Revert:** undo a whole flight, back to the pad or to assembly.
 - **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan.
 
 **Real:** sizes, masses and distances of the worlds; day lengths; Earth's air density by height; engine efficiency and minimum throttle; drag through the speed of sound; heating; g-forces.
-**Simplified:** everything flies in one flat plane from the equator, orbits of worlds are perfect circles, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. Power, radio range and mining speed are tuned for play, not real figures. The rockets are fictional.
+**Simplified:** the launch site is on the equator, orbits of worlds are perfect circles (at their real tilts), worlds spin upright, wings and jets use rough formulas, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. Power, radio range and mining speed are tuned for play, not real figures. The rockets are fictional.
 
 - `js/sim.js`: flight model, worlds, parts, docking, autopilot (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
@@ -30,5 +32,5 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds gear; do node test/sim.test.js $m & done; wait
-    for h in a b c d e f g h i j; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for m in math orbit moon mars dock land career worlds gear tilt plane; do node test/sim.test.js $m & done; wait
+    for h in a b c d e f g h i j k l; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
