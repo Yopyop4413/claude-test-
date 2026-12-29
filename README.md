@@ -7,6 +7,8 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 **Windows app:** `cd windows && npm install && npm run build` makes `windows/out/Farpost-Setup.exe` (a one-click installer) and a zip that needs no install. On Linux the installer step needs Wine. The app is not code signed, so Windows shows a warning the first time. It works offline and keeps its own saves. In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W would close the tab.
 
 - **Build:** no ready-made rockets. Stack parts on an empty pad, or design tanks, engines, nose cones and frames in the workshop.
+- **Tune:** click a part to set its fuel, thrust limit, paint, and the kind, height and turn of what hangs on its sides (solid and liquid boosters, drop tanks). Copy, save and share stages and whole designs.
+- **Engineer's desk:** numbers for every stage on any world, a trip planner, advice, balance marks, and a test flight that runs the real flight model in seconds.
 - **Planes:** the Hangar is a second workshop. Cockpit, jet, wings, tail and landing gear, then roll down the runway, bank, stall and land by hand or with the autopilot.
 - **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
@@ -23,6 +25,7 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 **Simplified:** the launch site is on the equator, orbits of worlds are perfect circles (at their real tilts), worlds spin upright, wings and jets use rough formulas, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. Power, radio range and mining speed are tuned for play, not real figures. The rockets are fictional.
 
 - `js/sim.js`: flight model, worlds, parts, docking, autopilot (no browser code)
+- `js/plan.js`: trip planning, design advice, share codes, test flight (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
 - `js/crew.js`: walking and floating outside
 - `js/ship.js`: how rocket parts look: shapes, metal and paint surfaces, reflections
@@ -35,5 +38,5 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds gear tilt plane; do node test/sim.test.js $m & done; wait
-    for h in a b c d e f g h i j k l m1 m2 m3; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for m in math orbit moon mars dock land career worlds gear tilt plane; do node test/sim.test.js $m & done; wait; node test/plan.test.js
+    for h in a b c d e f g h i j k l m1 m2 m3 n o q r; do node test/play.js <picture folder> $h & done; wait   # needs Playwright

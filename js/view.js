@@ -271,9 +271,9 @@ class View {
   setShip(f) {
     this.ship.traverse(m => { if (m.isMesh && !m.userData.keep) m.geometry.dispose(); }); this.ship.clear(); this.flames = [];
     this.body = shipMesh(f.secs); this.ship.add(this.body);
-    const s = f.secs[0], K = PARTS.kettle; const fl = (x, z, y, r, solid, vac) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.95, r * 0.5, 1, 28, 1, true), flameMat()); m.geometry.translate(0, -0.5, 0); m.position.set(x, y, z); if (vac) m.material.uniforms.k.value.set('#8fb0ff'); else m.material.uniforms.k.value.set('#ff8a3c'); this.body.add(m); this.flames.push({ m, r, solid, vac }); };
+    const s = f.secs[0], K = Sim.KB(s); const fl = (x, z, y, r, solid, vac) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.95, r * 0.5, 1, 28, 1, true), flameMat()); m.geometry.translate(0, -0.5, 0); m.position.set(x, y, z); if (vac) m.material.uniforms.k.value.set('#8fb0ff'); else m.material.uniforms.k.value.set('#ff8a3c'); this.body.add(m); this.flames.push({ m, r, solid, vac }); };
     for (const i of s.items) { const p = PARTS[i.id]; if (p.kind === 'engine') { const y = i.y - i.h / 2 + 0.05, vac = p.sl < 200; if (p.J) { fl(0, 0, y, i.r * 0.42, false, false); fl(0, 0, y, i.r * 0.25, false, true); this.flames.slice(-2).forEach(q => q.jet = true); continue; } fl(0, 0, y, i.r * (vac ? 0.75 : 0.95) * (p.id === 'petrel' ? 0.75 : 1), false, vac); fl(0, 0, y, i.r * 0.5, false, vac); }
-      if (i.side.kettles && !s.kgone) for (let q = 0; q < i.side.kettles; q++) { const a = q / i.side.kettles * 6.2832, d = i.r + K.r + 0.3; fl(Math.cos(a) * d, -Math.sin(a) * d, s.ky - K.h / 2 + 0.2, K.r * 0.95, true); } }
+      if (i.side.kettles && !s.kgone && K.F) for (let q = 0; q < i.side.kettles; q++) { const a = q / i.side.kettles * 6.2832 + (i.t?.a?.kettles || 0) * Math.PI / 180, d = i.r + K.r + 0.3; fl(Math.cos(a) * d, -Math.sin(a) * d, s.ky - K.h / 2 + 0.2, K.r * 0.95, !K.liquid); if (K.liquid) this.flames[this.flames.length - 1].sip = true; } }
     this.wide = Math.max(...s.items.map(i => i.r)); if (this.tower) { const h = topOf(f.secs) - bottomOf(f.secs), w = f.prone ? 4 : Math.max(...f.secs.map(z => z.r)) + (f.secs.some(z => z.kn) ? 3.2 : 0); this.tower.scale.y = Math.max(0.35, h * 1.08 / 80); this.tower.position.x = -(w + 8.5); this.arms.forEach((a, i) => { a.scale.x = 1; a.position.y = 80 * [0.36, 0.66, 0.9][i]; }); }
     this.H = topOf(f.secs) - bottomOf(f.secs);
   }
@@ -292,13 +292,22 @@ class View {
     for (let i = 0; i <= n; i++) { const [X, Y] = px(i), q = Math.abs((x - X) * ax + (y - Y) * ay); if (q < d) { d = q; best = i; off = Math.abs((x - X) * ay - (y - Y) * ax); } }
     return { i: best, off, y: at(best).y };
   }
+  // the builder's balance marks: where the weight is with full and empty tanks, and where the air pushes
+  marks(b) {
+    if (this.bm) { this.bm.removeFromParent(); this.bm.traverse(m => { if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); this.bm = null; } if (!b || !this.body) return;
+    const g = this.bm = new T.Group(); g.position.y = -b.full; const k = this.H * 0.055 + 0.35, put = []; for (const [y, c, name, shape] of [[b.full, '#ffc05c', 'Weight, full', 0], [b.empty, '#fff', 'Weight, empty', 0], [b.air, '#8fb4ff', 'Air pushes here', 1]]) {
+      const n = document.createElement('canvas'), x = n.getContext('2d'); n.width = 512; n.height = 80; x.font = '600 40px Barlow, system-ui, sans-serif'; const w = x.measureText(name).width; let Y = y; while (put.some(q => Math.abs(q - Y) < k * 1.05)) Y += (put.some(q => q > Y) ? -1 : 1) * k * 0.3; put.push(Y);
+      x.fillStyle = 'rgba(22,24,26,.88)'; x.beginPath(); x.roundRect(110, 8, w + 32, 64, 10); x.fill(); x.fillStyle = '#f3f1ea'; x.textBaseline = 'middle'; x.fillText(name, 126, 42); x.lineWidth = 7; x.strokeStyle = '#16181a'; x.fillStyle = c; x.beginPath(); if (shape) { x.moveTo(40, 8); x.lineTo(76, 40); x.lineTo(40, 72); x.lineTo(4, 40); x.closePath(); } else x.arc(40, 40, 30, 0, 7); x.fill(); x.stroke();
+      const t = new T.CanvasTexture(n); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, toneMapped: false })); s.center.set(40 / 512, 0.5); s.scale.set(k * 6.4, k, 1); s.position.y = Y; s.renderOrder = 12; g.add(s); }
+    this.ship.add(g);
+  }
   joint(s) { if (!this.jm) { this.jm = new T.Mesh(new T.TorusGeometry(1, 0.03, 10, 64), new T.MeshBasicMaterial({ color: 0xffc05c, depthTest: false })); this.jm.rotation.x = Math.PI / 2; this.jm.renderOrder = 9; } this.jm.removeFromParent(); if (s && s.y !== undefined) { const r = Math.max(...this.items.map(q => PARTS[q.id].r)); this.jm.scale.setScalar(r * 1.25); this.jm.position.y = s.y; this.body.add(this.jm); } }
   fade(i, on) { const g = this.body.children.find(c => c.userData.idx === i); if (g) g.visible = !on; }
   drop(e, f) {
     f = this.local(f);
     const g = new T.Group(); let n = [];
     if (e.sec) n.push([shipMesh([e.sec]), 0, 0, e.com, 0]);
-    else { const it = f.design; let r = 1; for (const i of f.secs[0].items) if (i.side.kettles) r = i.r; for (let q = 0; q < e.kettles; q++) { const a = q / e.kettles * 6.2832, k = partMesh('kettle'), w = new T.Group(); k.position.y = e.y; w.add(k); const d = r + PARTS.kettle.r + 0.3; n.push([w, Math.cos(a) * d, -Math.sin(a) * d, e.com, 1]); } }
+    else { const it = f.design; const K = PARTS[e.kb] || PARTS.kettle; let r = 1, t = 0; for (const i of f.secs[0].items) if (i.side.kettles) { r = i.r; t = (i.t?.a?.kettles || 0) * Math.PI / 180; } for (let q = 0; q < e.kettles; q++) { const a = q / e.kettles * 6.2832 + t, k = partMesh(K.id), w = new T.Group(); k.position.y = e.y; w.add(k); const d = r + K.r + 0.3; n.push([w, Math.cos(a) * d, -Math.sin(a) * d, e.com, 1]); } }
     for (const [m, x, z, com, side] of n) {
       const h = new T.Group(), y = side ? e.y : e.sec.my, N = f.nose, R = f.right, D = f.roof, at = add(add(mul(N, y - com), R, x), D, z), out = Math.hypot(x, z) || 1; m.position.y = -y; h.add(m); h.position.set(...at); pose(h.quaternion, N, D); this.scene.add(h);
       this.debris.push({ h, p: add(f.pos, at), v: add(add(add(f.vel, N, side ? -2 : -4), R, side ? x / out * 9 : 0), D, side ? z / out * 9 : 0), w: side ? (Math.random() - 0.5) * 1.2 : 0.12, life: 25 });
@@ -358,7 +367,7 @@ class View {
       if (f.drilling && dt && Math.random() < 0.6) for (const k of [-1, 1]) puff(add(mul(Rt, k * 2.6), N, -com), add(add(mul(Rt, k * 2), U), Rf, Math.random() - 0.5), 1.2, 0.35, 0.9);
     }
     const s = f.secs[0], rho = f.rho(), on = !f.dead && !o.yard; let F = 0;
-    for (const m of this.flames) { const p = on && (s.lit || s.klit) ? (m.solid ? (s.klit && s.kf > 0 ? 1 : 0) : s.fuel > 0 ? f.lvl : 0) : 0; m.m.visible = p > 0; if (!p || m.jet && !f.breath) { m.m.visible = false; continue; } if (!m.jet) F = Math.max(F, p); const thin = 1 - Math.min(1, rho / 1.2), wide = 1 + thin ** 3 * (m.vac ? 3 : 7), L = m.r * (13 + 9 * p + thin ** 3 * 22) * (1 + 0.05 * Math.random()); m.m.scale.set(1, L, 1); m.m.material.uniforms.w.value = wide * 1.6; m.m.material.uniforms.t.value = this.time; m.m.material.uniforms.p.value = (0.45 + 0.55 * p) * (1 - 0.72 * thin ** 3); }
+    for (const m of this.flames) { const p = on && (s.lit || s.klit) ? (m.sip ? (f.sips ? f.lvl : 0) : !m.solid && !s.lit ? 0 : m.solid ? (s.klit && s.kf > 0 ? 1 : 0) : s.fuel > 0 ? f.lvl : 0) : 0; m.m.visible = p > 0; if (!p || m.jet && !f.breath) { m.m.visible = false; continue; } if (!m.jet) F = Math.max(F, p); const thin = 1 - Math.min(1, rho / 1.2), wide = 1 + thin ** 3 * (m.vac ? 3 : 7), L = m.r * (13 + 9 * p + thin ** 3 * 22) * (1 + 0.05 * Math.random()); m.m.scale.set(1, L, 1); m.m.material.uniforms.w.value = wide * 1.6; m.m.material.uniforms.t.value = this.time; m.m.material.uniforms.p.value = (0.45 + 0.55 * p) * (1 - 0.72 * thin ** 3); }
     Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) : 0;
     const bl = s.y0 - com; this.glow.intensity = F * 9000; this.glow.position.set(...mul(N, bl - 10));
     const mv = this.last && this.last.b === b.i ? add(f.pos, this.last.p, -1) : [0, 0, 0]; this.last = { p: f.pos, b: b.i };

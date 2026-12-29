@@ -38,7 +38,7 @@ const cellMap = tex(sheet(256, 128, (g, w, h) => { g.fillStyle = '#c9ccd2'; g.fi
 const airMap = tex(sheet(256, 64, g => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 256, 64); for (const [k, o] of [['#b3202f', -256], ['#234a9f', -128], ['#b3202f', 0], ['#234a9f', 128], ['#b3202f', 256]]) { g.fillStyle = k; g.beginPath(); g.moveTo(o, 64); g.lineTo(o + 60, 64); g.lineTo(o + 92, 0); g.lineTo(o + 32, 0); g.fill(); } }), true);
 const nameMap = tex(sheet(128, 1024, g => { g.translate(64, 512); g.rotate(-PI / 2); g.fillStyle = '#1d222b'; g.font = '700 112px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.letterSpacing = '26px'; } catch {} g.fillText('FARPOST', 90, 4); g.lineWidth = 9; g.strokeStyle = '#b3202f'; g.strokeRect(-440, -42, 128, 84); g.beginPath(); g.moveTo(-440, -42); g.lineTo(-376, 12); g.lineTo(-312, -42); g.stroke(); }), true);
 
-const all = [], mat = (color, roughness, metalness, o = {}) => { const m = new T.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true, ...o }); all.push(m); return m; };
+let lit = null; const all = [], mat = (color, roughness, metalness, o = {}) => { const m = new T.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true, ...o }); all.push(m); return m; };
 const nv = k => new T.Vector2(k, k), painted = { map: paintMap, normalMap: paintBump, roughnessMap: paintRough, normalScale: nv(0.55) }, brushed = { normalMap: brushBump, normalScale: nv(0.5) };
 const P = {
   white: mat('#e9e6df', 0.62, 0.05, painted), black: mat('#23252a', 0.6, 0.1, painted), red: mat('#ae2130', 0.55, 0.05, painted), blue: mat('#264a96', 0.55, 0.05, painted),
@@ -51,7 +51,9 @@ const P = {
   soot: mat('#262222', 0.8, 0.4, { emissive: '#ff7a2a', emissiveIntensity: 0 }), glass: mat('#0b1622', 0.06, 0.6), cell: mat('#ffffff', 0.22, 0.35, { map: cellMap }),
   air: mat('#ffffff', 0.55, 0, { map: airMap }), name: mat('#ffffff', 0.6, 0, { map: nameMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
 };
-const tints = {}, tint = c => tints[c] || (tints[c] = mat(c, 0.6, 0.05, painted));
+const tints = {}, tint = c => { if (!tints[c]) { const m = tints[c] = mat(c, 0.6, 0.05, painted); if (lit) { m.envMap = lit[0]; m.envMapIntensity = lit[1]; } } return tints[c]; };
+// a fresh coat over whatever was painted; metal, glass and heat tiles underneath stay as they are
+const coat = (g, c, was) => g.traverse(m => { if (m.isMesh && (m.material === P.white || m.material === P.tile || m.material === P.rib || was && m.material === was)) m.material = tint(c); });
 
 // ---------- Shapes. Everything round is a profile spun about the axis, listed bottom to top, as [radius, height, shade] ----------
 const SIZE = new Map([[P.rib, [2.6, 2.6]], [P.ribK, [2.6, 2.6]], [P.tile, [3.9, 3.9]], [P.foil, [1.6, 1.6]], [P.silver, [1.6, 1.6]], [P.char, [1.6, 1.6]], [P.steel, [2, 0.6]], [P.dark, [2, 0.6]], [P.copper, [2, 0.6]]]);
@@ -164,6 +166,17 @@ function raw(id, p, add, plain) {
       add(rev([[0, b], [r, b, 0.6], [r, b + 0.6], [r, t - 0.4], [r, t, 0.75]], P.white), rev([...q, [0, H]], P.red)); for (let i = 0; i <= 5; i++) { const y = b + (t - b) * i / 5; add(rev([[r + 0.004, y - 0.16], [r + 0.03, y - 0.1], [r + 0.03, y + 0.1], [r + 0.004, y + 0.16]], P.dark)); }
       add(rev([[r * 1.24, b - h * 0.045, 0.45], [r * 1.1, b, 0.7], [r + 0.02, b + 0.7]], P.black), rev([[r * 1.24, b - h * 0.045, 0.5], [0, b - 0.1]], P.pit), box(0.16, (t - b) * 0.96, 0.22, P.rib, 0, (b + t) / 2, r + 0.03), patch(r + 0.012, 1, r + 0.012, 1.7, 0, TAU, P.air, [5, 1])); engine(add, 0, 0, b + 0.3, r * 0.78, b + 0.3 + H, { few: 1 }); break;
     }
+    case 'teacup': case 'flask': {
+      const solid = id === 'teacup', b = -H + (solid ? h * 0.1 : r), t = H - (solid ? h * 0.16 : r), q = []; for (let i = 0; i <= 10; i++) q.push([r * (solid ? Math.max(0.1, 1 - (i / 10) ** 1.9 * 0.9) : Math.sqrt(Math.max(0, 1 - (i / 10) ** 2))), t + (H - t) * i / 10]);
+      add(rev([...(solid ? [[0, b], [r, b, 0.6]] : q.map(([x, y]) => [x, -y]).reverse()), [r, b + 0.4], [r, t - 0.3], [r, t, 0.75]], P.white), rev([...q, [0, H]], solid ? P.red : P.white)); for (const y of solid ? [0.25, 0.5, 0.75] : [0, 0.5, 1]) flange(add, r, b + (t - b) * y);
+      if (solid) { add(rev([[r * 1.2, b - h * 0.04, 0.45], [r * 1.08, b, 0.7], [r + 0.02, b + 0.4]], P.black), rev([[r * 1.2, b - h * 0.04, 0.5], [0, b - 0.1]], P.pit), patch(r + 0.012, 0.6, r + 0.012, 1.1, 0, TAU, P.air, [4, 1])); engine(add, 0, 0, b + 0.2, r * 0.74, b + 0.2 + H, { few: 1 }); }
+      else add(rod([r + 0.08, b, 0], [r + 0.08, t, 0], 0.07, P.steel), rev([[r + 0.012, t - 1.2], [r + 0.012, t - 0.8]], P.blue), patch(r + 0.012, b + 0.5, r + 0.012, b + 1, 0, TAU, P.air, [5, 1])); break;
+    }
+    case 'samovar': {
+      const b = -H + h * 0.1, t = H - h * 0.15, q = []; for (let i = 0; i <= 12; i++) q.push([r * Math.max(0.05, 1 - (i / 12) ** 2.1 * 0.95), t + (H - t) * i / 12]);
+      add(rev([[0, b], [r, b, 0.6], [r, b + 0.5], [r, t - 0.4], [r, t, 0.75]], P.white), rev([...q, [0, H]], P.white), rev([[r + 0.012, b + 0.05], [r + 0.012, b + 1.5]], P.ribK), rev([[r + 0.012, 1.2], [r + 0.012, 2.4]], P.ribK), rev([[r + 0.012, t - 0.9], [r + 0.012, t - 0.3]], P.blue)); for (const y of [b + 1.5, 1.2, 2.4, t]) flange(add, r, y);
+      add(box(0.16, (t - b) * 0.96, 0.22, P.rib, 0, (b + t) / 2, r + 0.03), rod([0.35, b, r], [0.35, t, r], 0.05, P.steel), rev([[r * 0.96, b - 0.35, 0.4], [r, b, 0.6]], P.dark), rev([[r * 0.96, b - 0.35, 0.5], [0, b - 0.3]], P.pit)); engine(add, 0, 0, b + 0.1, r * 0.72, b + 0.1 + H); break;
+    }
     default: {
       const c = p.colour ? tint(p.colour) : P.white;
       if (p.look === 'nose') { const q = []; for (let i = 0; i <= 18; i++) { const u = i / 18; q.push([r * Math.pow(Math.sin((1 - u) * PI / 2), 0.8), -H + u * h, i ? 1 : 0.72]); } add(rev([[0, -H], ...q], c)); flange(add, r, -H + 0.04); break; }
@@ -198,7 +211,7 @@ function sideMesh(slot, r, o = [-1.4, 4]) {
   if (slot === 'gear') { if (!r) { r = 1; o = [-1, 1.4]; }                // two main wheels and one under the nose; each leg folds back into the belly
     const g = new T.Group(), D = r + 1.75; for (const [x, y, w] of [[2.3, o[0], 0.5], [-2.3, o[0], 0.5], [0, o[1], 0.36]]) { const l = build('strut' + [r, w, x].join(), add => { const z = r * (x ? 0.55 : 0.8); const q = D - z - w, tyre = k => { const t = new T.Mesh(new T.TorusGeometry(w * 0.68, w * 0.32, 12, 26), P.black), h = drum(w * 0.5, w * 0.5, w * 0.5, P.silver, 0, { seg: 18 }); t.rotation.y = PI / 2; h.rotation.z = PI / 2; for (const m of [t, h]) { m.position.set(k, 0, -q); add(m); } }; for (const k of x ? [-0.3, 0.3] : [-0.18, 0.18]) tyre(k); add(rod([0, 0, 0.4], [0, 0, -q * 0.62], 0.13, P.white, 14), rod([0, 0, -q * 0.55], [0, 0, -q], 0.075, P.steel, 12), rod([0, 0.75, 0.1], [0, 0, -q * 0.5], 0.05, P.dark, 8), rod([-0.36, 0, -q], [0.36, 0, -q], 0.06, P.steel, 10), box(0.05, 0.9, 0.7, P.white, x ? Math.sign(x) * 0.24 : 0.2, 0.1, -q * 0.25)); }); l.position.set(x * Math.min(1, r / 1.85), y, -r * (x ? 0.55 : 0.8)); l.userData.strut = true; g.add(l); } return g;
   }
-  if (slot === 'kettles') { const e = PARTS.kettle.r, k = partMesh('kettle'), g = build('struts' + r, add => { for (const [y, n] of [[8, 1], [-9, 2]]) for (const z of n === 1 ? [0] : [-0.55, 0.55]) add(rod([r - 0.05, y, z], [r + 0.35, y + (n > 1 ? 0.3 : 0), z * 0.5], 0.09, P.steel), box(0.12, 0.5, 0.4, P.dark, r + 0.02, y, z)); }); k.position.x = r + e + 0.3; g.add(k); return g; }
+  if (slot === 'kettles') { const B = PARTS[o] || PARTS.kettle, e = B.r, k = partMesh(B.id), f = B.h / 26, g = build('struts' + r + B.id, add => { for (const [y, n] of [[8 * f, 1], [-9 * f, 2]]) for (const z of n === 1 ? [0] : [-0.55, 0.55]) add(rod([r - 0.05, y, z], [r + 0.35, y + (n > 1 ? 0.3 : 0), z * 0.5], 0.09, P.steel), box(0.12, 0.5, 0.4, P.dark, r + 0.02, y, z)); }); k.position.x = r + e + 0.3; g.add(k); return g; }
   if (slot === 'sails') {                // a hinge on the hull and a wing that slides out; the view sets how far
     const g = build('sailbase' + r, add => add(box(0.24, 1.9, 0.34, P.dark, r + 0.08, 0, 0), rod([r + 0.1, 0, 0], [r + 0.5, 0, 0], 0.08, P.steel)));
     const w = build('sailwing', add => { for (let i = 0; i < 4; i++) { const x = 0.95 + i * 1.62; add(box(1.52, 1.86, 0.05, P.cells, x, 0, 0)); for (const y of [-0.95, 0.95]) add(box(1.56, 0.05, 0.08, P.silver, x, y, 0)); add(box(0.05, 1.9, 0.09, P.steel, x - 0.79, 0, 0)); } add(rod([0, 0, -0.06], [6.6, 0, -0.06], 0.035, P.steel)); });
@@ -231,20 +244,21 @@ function shipMesh(secs) {
   const collar = (g, a, b, h, y, m) => { const q = show(weld(new T.Group().add(drum(a, b, h, m, y), hoop(a + 0.012, 0.045, P.steel, y - h / 2 + 0.05), hoop(b + 0.012, 0.045, P.steel, y + h / 2 - 0.05)))); g.add(q); };
   const named = new Set();              // only the lowest tall tank of each stage carries the name and the black squares
   all.forEach((it, k) => {
-    const p = PARTS[it.id], tall = p.kind === 'tank' && p.h > 8, g = partMesh(it.id, tall && named.has(it.s)), up = all[k + 1]; if (tall) named.add(it.s); g.position.y = it.y; g.userData.idx = it.idx; G.add(g); if (it.flip) g.rotation.z = PI;
+    const p = PARTS[it.id], tall = p.kind === 'tank' && p.h > 8, g = partMesh(it.id, tall && named.has(it.s)), up = all[k + 1]; if (tall) named.add(it.s); g.position.y = it.y; g.userData.idx = it.idx; G.add(g); if (it.flip) g.rotation.z = PI; const T0 = it.t || {}, off = k => +T0.y?.[k] || 0, spin = k => (+T0.a?.[k] || 0) * PI / 180;
     if (up && !it.flip && !up.flip) { const a = it.r, b = ['pod', 'chute', 'port', 'coach', 'mast'].includes(it.id) || p.look === 'nose' || p.look === 'frame' ? a : up.r; if (p.kind !== 'engine' && a - b > 0.3) { const t = (a - b) * 1.7; collar(g, a, b * 1.01, t, it.h / 2 + t / 2, P.rib); } if (b > a + 0.3 && b - a < 1.2) collar(g, a, b, it.h * 0.5, it.h * 0.25, P.rib); }
     if (p.kind === 'engine' && k > 0 && !it.flip) { const top = up ? Math.min(up.r, Math.max(1.85, it.r)) : it.r; collar(g, Math.max(all[k - 1].r, it.r) + 0.03, Math.max(top, it.r) + 0.03, it.h * 1.02, 0, P.ribK); }   // interstage
     const lift = { fins: -it.h / 2 + 2.6, legs: 0, packs: it.h * 0.1, kettles: it.s.ky - it.y, sails: it.h * 0.12, rtg: -it.h * 0.05, whip: it.h * 0.2, dish: it.h * 0.22, wings: 0, delta: -it.h * 0.05, tail: -it.h / 2 + 2.1, gear: 0 }, turn = { rtg: 2.5, whip: -0.95, dish: 0.8 };
     for (const slot of ['fins', 'legs', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'wheels', 'wings', 'delta', 'tail', 'gear']) {
       const n = it.side[slot]; if (!n || (slot === 'kettles' && it.s.kgone)) continue;
-      for (let q = 0; q < n; q++) { const m = sideMesh(slot, it.id === 'pod' ? 1.36 : it.r, slot === 'gear' ? [Sim.comOf(secs) - 1.5 - it.y, Sim.topOf(secs) - 3.4 - it.y] : undefined); m.position.y = slot === 'legs' || slot === 'wheels' ? it.flip ? -it.h / 2 + 1.5 : Math.min(0, it.s.y0 - it.y + 1.5) : lift[slot]; m.rotation.y = q / n * TAU + (slot === 'kettles' ? 0 : turn[slot] ? turn[slot] : slot === 'sails' ? it.side.kettles ? PI / 2 : 0 : slot === 'legs' || slot === 'wheels' ? PI / 4 : n === 4 && it.side.kettles ? PI / 4 : 0); if (slot === 'wheels') m.children.find(q => q.userData.hub).rotation.y = -m.rotation.y; g.add(m); }
+      for (let q = 0; q < n; q++) { const m = sideMesh(slot, it.id === 'pod' ? 1.36 : it.r, slot === 'kettles' ? Sim.KB(it.s).id : slot === 'gear' ? [Sim.comOf(secs) - 1.5 - it.y, Sim.topOf(secs) - 3.4 - it.y] : undefined); m.position.y = slot === 'legs' || slot === 'wheels' ? it.flip ? -it.h / 2 + 1.5 : Math.min(0, it.s.y0 - it.y + 1.5) : lift[slot] + (slot === 'kettles' ? 0 : off(slot)); m.rotation.y = q / n * TAU + spin(slot) + (slot === 'kettles' ? 0 : turn[slot] ? turn[slot] : slot === 'sails' ? it.side.kettles ? PI / 2 : 0 : slot === 'legs' || slot === 'wheels' ? PI / 4 : n === 4 && it.side.kettles ? PI / 4 : 0); if (slot === 'wheels') m.children.find(q => q.userData.hub).rotation.y = -m.rotation.y; g.add(m); }
     }
+    if (T0.c) coat(g, T0.c, p.colour && tint(p.colour));
   });
   return G;
 }
 // ---------- What the metal reflects: a daytime sky over fields, or black space over a bright planet ----------
 const skyMap = (stops, sun) => { const t = tex(sheet(512, 256, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); stops.forEach(([k, c]) => q.addColorStop(k, c)); g.fillStyle = q; g.fillRect(0, 0, w, h); const s = g.createRadialGradient(330, 70, 2, 330, 70, sun); s.addColorStop(0, '#fff'); s.addColorStop(0.25, 'rgba(255,250,235,.9)'); s.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); }), true); t.mapping = T.EquirectangularReflectionMapping; return t; };
 function skies(r) { const g = new T.PMREMGenerator(r), o = { air: g.fromEquirectangular(skyMap([[0, '#4a76b4'], [0.42, '#a9c3de'], [0.495, '#eef2f4'], [0.51, '#8d8b74'], [0.7, '#6f6d60'], [1, '#5b5850']], 70)).texture, space: g.fromEquirectangular(skyMap([[0, '#040508'], [0.5, '#07090f'], [0.56, '#7fa2cc'], [0.75, '#54769f'], [1, '#3c5a80']], 40)).texture }; g.dispose(); return o; }
-let lit = null; const light = (env, k) => { lit = [env, k]; for (const m of all) { if (!m.envMap !== !env) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = k; } };
+const light = (env, k) => { lit = [env, k]; for (const m of all) { if (!m.envMap !== !env) m.needsUpdate = true; m.envMap = env; m.envMapIntensity = k; } };
 window.Ship = { weld: g => show(weld(g)), partMesh, sideMesh, shipMesh, skies, light, lit: () => lit, glow: k => { P.soot.emissiveIntensity = k; } };
 })();

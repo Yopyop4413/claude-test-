@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Farpost</title>
-<meta name="claude:search" content="Farpost is a realistic 3D rocket building and spaceflight simulator. Start at a coastal space center with eight buildings and a runway, drag parts together in the assembly yard or the hangar, launch rockets from Earth, fly jet planes, reach orbits at any tilt, fly by an attitude ball and stage list, dock ships in orbit, walk on other worlds, drive rovers, mine fuel, set up relay satellites, train a crew, and run a career. Dark graphite cockpit panels over a bright launch pad. Space flight simulator, rocket builder, orbital mechanics game.">
+<meta name="claude:search" content="Farpost is a realistic 3D rocket building and spaceflight simulator. Start at a coastal space center with eight buildings and a runway, drag parts together in the assembly yard or the hangar, tune fuel, thrust, paint and side boosters, plan trips stage by stage, simulate a test flight, launch rockets from Earth, fly jet planes, reach orbits at any tilt, fly by an attitude ball and stage list, dock ships in orbit, walk on other worlds, drive rovers, mine fuel, set up relay satellites, train a crew, and run a career. Dark graphite cockpit panels over a bright launch pad. Space flight simulator, rocket builder, orbital mechanics game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -23,8 +23,8 @@
   <button id="undo" title="Undo (⌘Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
   <button id="go" class="main">Launch</button>
 </section>
-<aside id="parts" class="card only-yard" aria-label="Parts"><div id="tabs" role="tablist"></div><div id="shelf"></div></aside>
-<aside id="ship" class="card only-yard" aria-label="Your rocket"><h2>Stack</h2><ol id="stack"></ol><div id="sides"></div></aside>
+<aside id="parts" class="card only-yard" aria-label="Parts"><div id="tabs" role="tablist"></div><div id="bins"><input id="find" type="search" placeholder="Find a part" aria-label="Find a part" autocomplete="off" spellcheck="false"><div id="shelf"></div></div></aside>
+<aside id="ship" class="card only-yard" aria-label="Your rocket"><h2>Stack <small id="topst"></small></h2><ol id="stack"></ol><div id="sides"></div></aside>
 <section id="sum" class="card only-yard" aria-label="Report"></section>
 <div id="tip" class="card" hidden></div><img id="ghost" alt="" hidden>
 
@@ -52,6 +52,7 @@
 
 <script src="vendor/three.min.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/career.js"></script>
 <script src="js/crew.js"></script>
 <script src="js/ship.js"></script>

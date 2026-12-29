@@ -5,9 +5,9 @@ const S = root.Sim || require('./sim.js'), { BODIES, PARTS } = S, idx = id => BO
 const the = b => (b.id === 'moon' ? 'the ' : '') + b.name;
 const START = ['chute', 'pod', 'probe', 'shield', 'ring', 'cone', 'tankS', 'tankM', 'swift', 'fins'];
 const TECH = [
-  { id: 'lift', name: 'Heavy lifting', cost: 6, parts: ['heron', 'tankL', 'tankG', 'mast'], d: 'Workshop: up to 12,000 kN and 2.6 m radius.' },
-  { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo'], d: 'Workshop: vacuum engines.' },
-  { id: 'solid', name: 'Solid boosters', cost: 14, parts: ['kettle'], d: 'Cheap push for liftoff.', need: 'lift' },
+  { id: 'lift', name: 'Heavy lifting', cost: 6, parts: ['heron', 'tankL', 'tankG', 'mast', 'teacup'], d: 'Workshop: up to 12,000 kN and 2.6 m radius.' },
+  { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo', 'flask'], d: 'Workshop: vacuum engines.' },
+  { id: 'solid', name: 'Side boosters', cost: 14, parts: ['kettle', 'samovar'], d: 'Cheap push for liftoff.', need: 'lift' },
   { id: 'lander', name: 'Landers', cost: 22, parts: ['wren', 'legs', 'packs'], d: 'Workshop: lander engines.', need: 'upper' },
   { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'puffer'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
   { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk'], d: 'Workshop: every size and thrust.', need: 'lift' },
