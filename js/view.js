@@ -57,15 +57,17 @@ const airU = () => ({ uC: { value: new V3() }, uSky: { value: new V3() }, uS: { 
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGF = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';
 function landMat() {
   return new T.ShaderMaterial({
-    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uAmb: { value: 0 }, uCl: { value: 0 }, uT: { value: 0 } }, vertexColors: true,
+    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uAmb: { value: 0 }, uCl: { value: 0 }, uT: { value: 0 }, uLp: { value: new V3() }, uLd: { value: new V3(0, 1, 0) }, uLk: { value: new T.Vector3() }, uFp: { value: new V3() }, uFk: { value: 0 } }, vertexColors: true,
     vertexShader: LOGV + `varying vec3 vP,vN,vC; void main(){ vC=color; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz-cameraPosition; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n#include <logdepthbuf_vertex>\n}`,
-    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uAmb,uCl,uT; varying vec3 vP,vN,vC;
+    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uAmb,uCl,uT,uFk; uniform vec3 uLp,uLd,uLk,uFp; varying vec3 vP,vN,vC;
       float hs(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
       float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float fb(vec3 p){ float a=.5,s=0.; for(int i=0;i<7;i++){ s+=a*ns(p); p=p*2.07+11.3; a*=.52; } return s; }
       void main(){\n#include <logdepthbuf_fragment>
       vec3 n=normalize(vN); float D=length(vP); vec3 d=vP/D; float l=max(dot(n,uS),0.);
       vec3 c=vC*(uAmb+l*vec3(1.05,1.,.94)+mix(vec3(.05,.05,.09),uSky*.38,step(.001,uK)*smoothstep(-.1,.3,dot(normalize(uC+d*D/uR),uS))));
+      if(uLk.x>0.){ vec3 q=uLp-vP; float r=length(q); q/=r; c+=vC*vec3(1.,.95,.86)*uLk.x*smoothstep(uLk.y,uLk.z,dot(-q,uLd))*max(dot(n,q),0.)/max(r,4.); }
+      if(uFk>0.){ vec3 q=uFp-vP; float r=length(q); c+=vC*vec3(1.,.62,.32)*uFk*max(dot(n,q/r),0.)/max(r*r,60.); }
       float sea=step(vC.r*1.9,vC.b)*step(.001,uK)*step(vC.r,.2); c+=sea*pow(max(dot(reflect(d,n),uS),0.),40.)*vec3(1.,.9,.75)*.5;
       if(uCl>0.){ vec3 q=normalize(uC+d*D/uR)+40.; vec3 w=q*vec3(5.,5.,9.); w+=2.2*fb(w*.6+uT); float k=smoothstep(.46,.63,fb(w*1.7)); c=mix(c,vec3(.97,.98,1.)*(.06+.98*pow(l,.8)),k*uCl*.94); }
       vec4 a=air(d,D/uR); c=mix(c,a.rgb,a.a); gl_FragColor=vec4(mix(c,vC,uGlow),1.); }`
@@ -180,7 +182,7 @@ class View {
     this.hemi = new T.HemisphereLight(0xffffff, 0x886666, 1); this.scene.add(this.sun, this.sun.target, this.hemi);
     this.stars(); this.sky(); this.globes(); this.land = new Land(this.scene); this.padSite(); this.scatter();
     this.ship = new T.Group(); this.scene.add(this.ship); this.smoke = new Smoke(this.scene); this.debris = []; this.time = 0; this.S = new V3();
-    this.near = new Map(); this.man = courier(); this.man.visible = false; this.scene.add(this.man); this.flags = []; this.poles = []; this.flames = []; this.glow = new T.PointLight(0xffa050, 0, 260); this.scene.add(this.glow);
+    this.near = new Map(); this.man = courier(); this.man.visible = false; this.scene.add(this.man); this.flags = []; this.poles = []; this.flames = []; this.glow = new T.PointLight(0xffa050, 0, 260); this.scene.add(this.glow); this.beam = new T.SpotLight(0xfff3dc, 0, 900, 0.5, 0.6, 1); this.wash = new T.PointLight(0xdfe9ff, 0, 400, 1); this.scene.add(this.beam, this.beam.target, this.wash); this.nav = ['#ff3040', '#30ff70'].map(c => { const m = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), new T.MeshBasicMaterial({ color: c })); m.visible = false; this.scene.add(m); return m; });
     this.canopy = this.makeCanopy(); this.scene.add(this.canopy);
   }
   stars() {
@@ -393,6 +395,11 @@ class View {
     for (const m of this.flames) { const p = on && (s.lit || s.klit) ? (m.sip ? (f.sips ? f.lvl : 0) : !m.solid && !s.lit ? 0 : m.solid ? (s.klit && s.kf > 0 ? 1 : 0) : s.fuel > 0 ? f.lvl : 0) : 0; m.m.visible = p > 0; if (!p || m.jet && !f.breath) { m.m.visible = false; continue; } if (!m.jet) F = Math.max(F, p); const thin = 1 - Math.min(1, rho / 1.2), wide = 1 + thin ** 3 * (m.vac ? 3 : 7), L = m.r * (13 + 9 * p + thin ** 3 * 22) * (1 + 0.05 * Math.random()); m.m.scale.set(1, L, 1); m.m.material.uniforms.w.value = wide * 1.6; m.m.material.uniforms.t.value = this.time; m.m.material.uniforms.p.value = (0.45 + 0.55 * p) * (1 - 0.72 * thin ** 3); }
     Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) : 0;
     const bl = s.y0 - com; this.glow.intensity = F * 9000; this.glow.position.set(...mul(N, bl - 10));
+    // lamps: a beam that looks where it is needed (the port, the ground, or ahead), a soft wash on the hull, red and green at the sides
+    { const lit = f.lamps && on && !f.flat && !o.title, tg = lit && f.target && !f.landed && f.relative(), low = lit && !f.plane && !(tg && tg.d < 600) && f.alt - Math.max(0, height(b, ...U)) < 2500, wd = this.wide || 1.5; this.beam.intensity = lit ? 90 : 0; this.wash.intensity = lit ? 0.5 * (this.H + 14) * (1 - 0.8 * day) : 0;
+      if (lit) { const top = topOf(f.secs) - com, dir = tg && tg.d < 600 ? unit(tg.p) : low ? mul(U, -1) : N, side = add(mul(Rt, wd + 1.5), Rf, 1.2), at = low ? side : add(side, N, top); this.beam.angle = low ? 0.85 : 0.42; this.beam.position.set(...at); this.beam.target.position.set(...add(at, dir, 50)); this.beam.target.updateMatrixWorld(); const cp = this.cam.position; this.wash.position.set(cp.x, cp.y, cp.z).setLength(this.H * 0.8 + 8).add(new T.Vector3(...mul(U, this.H * 0.3))); }
+      this.nav.forEach((m, i) => { m.visible = !!lit && (this.time + i * 0.5) % 1.4 < 0.9; if (m.visible) m.position.set(...mul(Rt, (i ? 1 : -1) * (wd + 0.12))); }); }
+    { const u = this.land.mat.uniforms, cp = this.cam.position, bm = this.beam; u.uLk.value.set(bm.intensity * 0.35, Math.cos(bm.angle), Math.cos(bm.angle * 0.45)); u.uLp.value.copy(bm.position).sub(cp); u.uLd.value.copy(bm.target.position).sub(bm.position).normalize(); u.uFk.value = F * 900 * (1 - 0.85 * day); u.uFp.value.copy(this.glow.position).sub(cp); }
     const mv = this.last && this.last.b === b.i ? add(f.pos, this.last.p, -1) : [0, 0, 0]; this.last = { p: f.pos, b: b.i };
     if (len(mv) > 4000) this.smoke.clear();
     const W = this.wide, gy = -f.agl - (com - bottomOf(f.secs)) + 1.5, drift = dt ? mul(mv, 0.02 / dt) : [0, 0, 0], any = k => (Math.random() - 0.5) * k;

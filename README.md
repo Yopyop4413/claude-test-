@@ -18,6 +18,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Flight school:** ten missions from your first hop to a Moon landing and a docking, with briefings, a coach who watches what you do, checkpoints and three stars each.
 - **Flight report:** charts and a log of every flight (H). **Controllers:** Xbox and PlayStation pads work. **Your flag:** design it, then see it on tanks, at the base and on other worlds.
 - **Space rocks:** find one at Tracking, dock with it, mine it for fuel or push it somewhere else.
+- **Ship lights:** press R. The beam points at your docking target, at the ground when low, or straight ahead.
 - **Photo mode:** press 0 to stop the clock and take a picture or a postcard. **Music:** quiet and made up as it plays.
 - **Saves:** a main menu with as many separate games as you like, in free play or career. Esc pauses.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
