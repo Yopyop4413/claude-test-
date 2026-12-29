@@ -10,7 +10,8 @@
   "scripts": {
     "game": "node copy-game.js",
     "start": "npm run game && electron .",
-    "build": "npm run game && electron-builder --win --x64 --publish never"
+    "build": "npm run game && electron-builder --win --x64 --publish never",
+    "build:mac": "npm run game && electron-builder --mac --publish never"
   },
   "devDependencies": {
     "@fontsource/barlow": "^5.0.0",
@@ -34,6 +35,7 @@
       "main.js",
       "preload.js",
       "update.js",
+      "mac-updater.js",
       "game/**"
     ],
     "directories": {
@@ -52,6 +54,34 @@
       "perMachine": false,
       "createDesktopShortcut": "always",
       "artifactName": "Farpost-Setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.simulation-games",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Farpost-mac.${ext}",
+      "extendInfo": {
+        "NSHumanReadableCopyright": "Farpost"
+      }
+    },
+    "dmg": {
+      "title": "Farpost"
     }
   },
   "dependencies": {

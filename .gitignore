@@ -1,4 +1,4 @@
-windows/node_modules/
-windows/game/
-windows/out/
-windows/test/
+desktop/node_modules/
+desktop/game/
+desktop/out/
+desktop/test/

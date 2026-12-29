@@ -4,9 +4,9 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 
 **Play:** double-click `index.html` (Safari or Chrome). There is nothing to install and it works offline.
 
-**Windows app:** `cd windows && npm install && npm run build` makes `windows/out/Farpost-Setup.exe` (a one-click installer) and a zip that needs no install. On Linux the installer step needs Wine. The app is not code signed, so Windows shows a warning the first time. It works offline, keeps its own saves and updates itself: the installed app looks at this repository's Releases page when it opens and every 4 hours, downloads in the background and installs when the game closes, or right away from the blue button. The zip does not update.
+**Mac and Windows apps:** in `desktop/`, run `npm install`, then `npm run build:mac` (on a Mac, makes `out/Farpost-mac.dmg` for Intel and Apple chips) or `npm run build` (makes `out/Farpost-Setup.exe`; on Linux this needs Wine). They are not signed with paid certificates, so each system shows a warning the first time. They work offline, keep their own saves and update themselves: the installed app looks at this repository's Releases page when it opens and every 4 hours, downloads in the background and installs when the game closes, or right away from the blue button. On a Mac it has to be in Applications for that. The Windows zip does not update.
 
-**New Windows version:** raise `version` in `windows/package.json`, commit, then push a tag with the same number (`v1.1.0`). `.github/workflows/windows.yml` tests a real update on Windows and puts the installer on the Releases page. Local test: `node test-build.js <folder>`, then `node test-update.js <folder>`.
+**New app version:** raise `version` in `desktop/package.json`, commit, then push a tag with the same number (`v1.1.0`). `.github/workflows/desktop.yml` tries a real update on both systems and puts the installers on the Releases page. Local test: `node test-build.js <folder>`, then `node test-update.js <folder>`.
 
 In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W would close the tab.
 
@@ -38,7 +38,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - `js/view.js`: 3D view (three.js, in `vendor/`)
 - `js/map.js`: orbit map: paths, markers, burn handles (the worlds behind it are `chart` in `js/view.js`)
 - `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
-- `windows/`: the Windows app, an Electron window around the same files
+- `desktop/`: the Mac and Windows apps, an Electron window around the same files
 - `test/rockets.js`: rockets used only by the tests
 
 **Tests**, each group in parallel:
