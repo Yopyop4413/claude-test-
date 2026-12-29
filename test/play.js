@@ -12,7 +12,7 @@ const web = require('http').createServer((q, s) => { const f = path.join(root, q
   if ('noqr'.includes(half)) await p.addInitScript(() => { window.SMALL = 0.4; });
   await p.addInitScript(() => { if (!localStorage.getItem('farpost.design')) localStorage.setItem('farpost.design', '[{"id":"pod"},{"id":"tankM"},{"id":"heron"}]'); });
   await p.goto(`http://127.0.0.1:${web.address().port}/`); await p.waitForFunction(() => window.game, null, { timeout: 15000 }).catch(e => { console.log('did not start\n' + errs.join('\n').slice(0, 2000)); process.exit(1); }); await p.evaluate(() => { game.view.scale = window.SMALL || 0.6; game.view.resize(innerWidth, innerHeight); });   // software rendering is slow
-  if (!'yz'.includes(half)) await p.click('[data-t=go]');
+  if (!'yz'.includes(half) && half[0] !== 'L') await p.click('[data-t=go]');
  
   const load = k => p.evaluate(d => { game.design = d; }, R[k]);
   if (half === 'f') {        // the screens themselves: space center, tabs, drag and drop, stage button, small windows
@@ -103,6 +103,49 @@ const web = require('http').createServer((q, s) => { const f = path.join(root, q
   } else if (half === 'z') {     // saves and settings after a restart, deleting them all, phones
     const dlg = t => p.click(`#dlg button:text-is("${t}")`); await p.click('[data-t=new]'); await p.fill('#gname', 'Spare'); await dlg('Start'); await p.click('[data-m=pause]'); await dlg('Settings'); await p.selectOption('[data-o=pic]', 'low'); await p.locator('[data-o=vol]').fill('0.5'); await dlg('Done'); await dlg('Keep playing');
     await p.reload(); await p.waitForFunction(() => window.game); A.deepEqual(await p.evaluate(() => [game.saves.length, JSON.parse(localStorage['farpost.opts'])]), [2, { vol: 0.5, pic: 'low' }]); A((await p.textContent('[data-t=go]')).includes('Spare')); await p.waitForTimeout(600); await shot('86-other-scene'); await p.click('[data-t=load]'); for (const k of [1, 0]) { await p.click('.saves [data-do=del] >> nth=0'); await dlg('Delete it'); A.equal(await p.evaluate(() => game.saves.length), k); } A.equal(await p.locator('[data-t=go]').count(), 0); await p.setViewportSize({ width: 390, height: 844 }); await shot('87-phone'); await p.click('[data-t=new]'); await shot('88-new-phone'); await dlg('Start'); await p.waitForTimeout(400); A(await p.evaluate(() => !game.career && !game.fleet.length && !game.title)); await shot('89-phone-base'); console.log('menu ok');
+  } else if (half[0] === 'L') {  // flight school, one mission each: L1 to L10. A student who does what the coach says, by hand.
+    const n = +half.slice(1), id = await p.evaluate(n => School.MISSIONS[n - 1].id, n); if (n === 1) { await p.click('[data-t=school]'); await shot('L-room'); await p.click(`[data-do=fly][data-id=${id}]`); } else await p.evaluate(id => game.learnTo(id), id);
+    await shot('L' + n + '-brief'); let last = '', pic = 0, stuck = 0; const t0 = Date.now();
+    for (let k = 0; k < 4000; k++) {
+      const r = await p.evaluate(({ hand }) => {
+        const M = game.mission, d = document.getElementById('dlg'); if (!M) return { done: 1, text: d.innerText, stars: d.querySelectorAll('.goals .star.on').length }; if (d.open) { const b = d.querySelector('[data-do=aim]') || d.querySelector('.acts button'); if (/Lost in the post/.test(d.innerText)) return { dead: d.innerText }; b.click(); if (d.open) d.close(); game.coach(); return { i: M.i, card: 1 }; }
+        game.watch(); const f = game.flight, s = M.def.steps[M.i], e = document.querySelector('.aimed'), txt = document.getElementById('coach').innerText; if (!s) return { i: M.i }; const id = M.def.id, name = s.t, S = Sim, yard = document.body.className !== 'fly' && document.body.className !== 'fly map' && document.body.className !== 'fly out';
+        const run = (n, g) => { for (let i = 0; i < n && !f.dead; i++) { if (i % 5 === 0) { game.watch(); if (g && g() === false) break; } f.advance(1 / 30); } }, steer = v => { f.sas = 'hold'; f.holdDir = S.unit(v); }, left = f.node ? S.len(f.node.b) : 0;
+        const out = { i: M.i, txt, aim: e && (e.id || e.outerHTML.slice(0, 60)) };
+        if (yard) { if (s.by && !e?.matches('[data-h],#go')) document.querySelector('#coach [data-by]').click(); else if (e?.matches('#go')) game.launch(); else e?.click(); }
+        else if (!f.launched && f.count !== null) run(60); else if (/Watch <b>High/.test(name)) run(60, () => { if (game.help.f.orb.ap - f.b.R > 1.25e4) { f.thr = 0; return false; } });
+        else if (/of 110 km/.test(name)) run(60, () => { const h = f.orb.ap - f.b.R; f.thr = h > 6e4 ? 0.35 : 1; if (h > 1.1e5) { f.thr = 0; return false; } });
+        else if (s.guide === 'ascend') run(60, () => { if (!M.g) return; steer(M.dir); if (f.secs[0].fuel <= 0 || !f.secs[0].lit) f.stage(); f.thr = M.g.thr; if (f.orb.pe - f.b.R > 1.6e5) { f.thr = 0; return false; } });
+        else if ((s.guide === 'land' || s.guide === 'descent')) run(80, () => { if (f.landed) { f.thr = 0; return false; } steer(M.dir); f.thr = M.g.thr; });
+        else if (/between 30 and 70/.test(name)) { if (!f.secs[0].lit) f.stage(); run(30, () => { f.thr = 0.1; if (f.orb.pe - f.b.R < 5e4) { f.thr = 0; return false; } }); }
+        else if (/fall into the air|Hold on|Ride it|Coast/.test(name) && id !== 'dock') { f.setWarp(f.inAir && id === 'home' && f.alt < 1e5 ? 1 : f.chute > 1 || f.alt > 1.5e5 ? 4 : 2); run(60); }
+        else if (/Wait for the burn/.test(name)) { const w = f.node ? f.node.t - f.t - f.burnTime(left) / 2 : 0; if (w > 0) { f.setWarp(w > 3000 ? 5 : w > 400 ? 4 : w > 60 ? 2 : 0); run(w > 60 ? 10 : Math.ceil(w * 30)); } else { f.setWarp(0); if (!f.secs[0].lit) f.stage(); f.thr = 1; run(4); } }
+        else if (/m\/s left is zero/.test(name)) run(40, () => { f.sas = 'node'; if (f.secs[0].fuel <= 0 && f.secs.length > 1) f.stage(); if (!f.secs[0].lit) f.stage(); const l = f.node ? S.len(f.node.b) : 0; f.thr = l < 1.5 ? 0 : S.clamp(l / 60, 0.02, 1); if (!f.thr) return false; });
+        else if (/drag the|green handle|Plan a burn|plan the second/.test(name) || /^You have not/.test(name)) { document.querySelector('#coach [data-by]')?.click(); run(1); }
+        else if (/look at it/.test(name)) { if (!game.map) return out; const w = document.querySelector(M.m.seen ? '[data-look="ship"]' : '[data-look="2"]'); w ? w.dispatchEvent(new MouseEvent('click', { bubbles: true })) || 0 : e?.click(); w?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }
+        else if (/^Fly there/.test(name)) { f.setWarp(7); run(20); } else if (/The Moon has you/.test(name)) { f.sas = 'retro'; const pe = f.orb.toPe; f.setWarp(pe > 3e4 ? 6 : pe > 3000 ? 5 : pe > 300 ? 3 : pe > 60 ? 2 : 0); run(25); }
+        else if (/Burn until <b>High/.test(name)) run(40, () => { f.sas = 'retro'; f.setWarp(0); if (f.secs[0].fuel <= 0 && f.secs.length > 1) f.stage(); if (!f.secs[0].lit) f.stage(); f.thr = 1; if (f.orb.e < 1 && f.orb.ap - f.b.R < 9e5) { f.thr = 0; return false; } });
+        else if (id === 'dock' && /Hold|Coast in|Keep it/.test(name)) run(30, () => { if (f.mated) return false; const r = f.relative(), want = S.clamp(r.d / 45, 0.3, 2.5), m = S.add(r.w, r.p, want / r.d), q = v => Math.abs(v) < 0.06 ? 0 : S.clamp(v * 3, -1, 1); f.sas = 'tgt'; f.input.tx = q(S.dot(m, f.nose)); f.input.ty = q(-S.dot(m, f.right)); f.input.tz = q(S.dot(m, f.roof)); });
+        else if (/full power and roll/.test(name)) { f.thr = 1; run(20); } else if (/light the engine and/.test(name)) { if (!f.secs[0].lit) f.stage(); f.thr = 1; run(10); } else if (/lift the nose/.test(name) && id === 'wing') { run(20, () => { f.input.pitch = f.lean < 0.17 ? 0.5 : 0; }); f.input.pitch = 0; } else if (/Climb to 800/.test(name)) run(30); else if (/bank right/.test(name)) { run(30, () => { f.input.turn = f.tip < 0.5 ? -0.6 : 0; }); f.input.turn = 0; }
+        else if (/^Land on the runway/.test(name)) { if (!f.auto) f.setAuto('land'); f.setWarp(2); run(40); }
+        else if (id === 'exam') { if (/orbit/.test(name)) { if (!f.auto) f.setAuto('ascend'); } else if (!f.target && !f.mated) game.target('office'); else if (!f.auto && !f.mated) f.setAuto('meet'); run(60); }
+        else if (/go outside/.test(name)) game.stepOut(); else if (/Plant flag/.test(name)) document.querySelector('[data-o=flag]')?.click();
+        else if (e) { e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); e.click(); run(8); } else run(5);
+        if (!f.dead) f.input.tx = f.input.ty = f.input.tz = 0; game.coach(); return out;
+      }, {}).catch(e => { console.log('error', e.message.slice(0, 700)); process.exit(1); });
+      if (r.dead) { console.log(r.dead); process.exit(1); } if (r.done) { console.log('L' + n + ' done, stars: ' + r.stars); await shot('L' + n + '-done'); A(r.stars >= 2 || n > 9, 'stars');
+        if (n === 1) {                 // back at the menu: progress shows, and no game of the player's own was touched
+          await p.evaluate(() => { for (const b of document.querySelectorAll('#dlg .acts button')) if (b.textContent === 'Main menu') return b.click(); }); await p.waitForTimeout(400);
+          const t = await p.evaluate(() => ({ menu: document.querySelector('[data-t=school]')?.innerText, title: !!game.title, saves: game.saves.map(q => q.id), mission: !!game.mission })); console.log(JSON.stringify(t)); A(t.title && /1 of 10/.test(t.menu) && !t.saves.includes('school') && !t.mission, 'back to the menu');
+        }
+        if (n === 9) {                 // a crash goes back to the checkpoint, not to the start
+          await p.evaluate(() => game.learnTo('land')); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('dlg').close(); game.flight.stage(); game.flight.thr = 1; game.coach(); game.coach(); game.flight.crash('Test'); }); await p.waitForTimeout(3500);
+          const c = await p.evaluate(() => { const d = document.getElementById('dlg'), t = d.innerText; d.querySelector('.acts button').click(); game.coach(); return { t: t.slice(0, 60), i: game.mission.i, dead: !!game.flight.dead, open: d.open }; }); console.log(JSON.stringify(c)); A(!c.dead && !c.open && /Lost/.test(c.t), 'checkpoint');
+          await p.keyboard.press('Escape'); await p.waitForTimeout(200); await shot('L-pause'); A(await p.evaluate(() => /Back to checkpoint/.test(document.getElementById('dlg').innerText)), 'pause menu');
+        } break; }
+      if (r.i !== last && r.txt) { last = r.i; stuck = Date.now(); console.log(((Date.now() - t0) / 1000).toFixed(0) + ' s, ' + r.txt.replace(/\s*\n\s*/g, ' | ').slice(0, 230), '->', r.aim || '-'); if ([3, 9, 11, 14, 17].includes(r.i) && n !== 4 || n === 4 && r.i % 3 === 1 || r.i === 1) { await p.waitForTimeout(150); await p.screenshot({ path: path.join(out, `L${n}-${r.i}.png`) }); } }
+      if (stuck && Date.now() - stuck > 40000) { console.log('STUCK', JSON.stringify(r)); process.exit(1); } await p.waitForTimeout(r.card ? 250 : 30);
+    }
   } else if (half === 'd') {     // workshop, two ships, docking, spacewalk
     await p.click('[data-h=yard]'); await p.click('[data-tab=Engines]'); await p.click('[data-make]'); await p.fill('[data-k=name]', 'Test engine'); await p.selectOption('[data-k=type]', 'engine'); await p.evaluate(() => { for (const [k, v] of [['F', 3.9], ['n', 5]]) { const e = document.querySelector(`[data-k=${k}]`); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } }); await shot('13-workshop');
     await p.click('#dlg [data-i="0"]'); A.equal(await p.locator('#stack li').count(), 1); A((await p.textContent('#stack')).includes('Test engine')); A(await p.evaluate(() => Object.values(Sim.PARTS).some(q => q.name === 'Test engine' && q.n === 5 && q.F > 7000)));

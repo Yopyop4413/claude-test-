@@ -722,7 +722,7 @@ class Flight {
     if (s.kn && !s.kgone) return 'Drop boosters';
     if (this.shell && (!this.inAir || this.alt > 90e3)) return 'Open fairing';
     if (this.secs.length > 1 && !this.secs[1].mate) return go || !this.secs[0].shield ? 'Separate' : 'Drop heat shield';
-    if (this.shell) return 'Open fairing'; if (s.chutes && !this.chute) return 'Open canopy';
+    if (this.shell) return 'Open fairing'; if (s.chutes && !this.chute && this.b.atm) return 'Open canopy';
     return null;
   }
   light(s) { s.lit = !(s.hold && !s.kgone); s.klit = true; }           // a held engine waits for its boosters to drop

@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id), copy = o => JSON.parse(JSON.stringi
 // A browser on Windows closes the tab on Ctrl+W and a page can't stop it, so there Ctrl is not the throttle. The Windows app has no such shortcut.
 const PC = !/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), CTRL = !PC || /Electron/.test(navigator.userAgent), UNDO = PC ? 'Ctrl+Z' : '⌘Z', REDO = PC ? 'Ctrl+Y' : '⇧⌘Z';
 // Every save has its own keys. The first one keeps the plain names from before there were saves. Where the browser refuses to store, the game remembers until it closes.
-const mem = {}, ALL = ['muted', 'saves', 'save', 'opts', 'scene'], raw = {
+const mem = {}, ALL = ['muted', 'saves', 'save', 'opts', 'scene', 'tutor'], raw = {
   get(k) { if (k in mem) return mem[k]; try { return localStorage.getItem('farpost.' + k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('farpost.' + k, v); delete mem[k]; } catch { mem[k] = v; } },
   del(k) { delete mem[k]; try { localStorage.removeItem('farpost.' + k); } catch {} },
@@ -393,17 +393,18 @@ const LESSONS = [
 ];
 function learn(k, i = 0) { school = { k, i }; store.set('school', school); coach(); }
 function coach() {
+  if (M) return tutor();
   const e = $('coach'), l = school && LESSONS[school.k]; e.hidden = !l || !!walker; if (!l) return;
   while (school.i < l.steps.length && l.steps[school.i][1](flight)) { school.i++; store.set('school', school); snd.ding(); }
   if (school.i >= l.steps.length) { if (!learnt.includes(school.k)) learnt.push(school.k); store.set('learnt', learnt); school = null; store.set('school', null); e.hidden = true; return toast(`<b>Lesson passed: ${l.name}</b>`, '', 5000); }
   put('coach', `<div><b>${l.name}</b><span>${school.i + 1} of ${l.steps.length}</span></div><p>${l.steps[school.i][0]}</p><button data-stop>Stop lesson</button>`);
 }
-$('coach').onclick = e => { if (e.target.matches('[data-stop]')) { school = null; store.set('school', null); $('coach').hidden = true; } };
+$('coach').onclick = e => { if (M) { const s = M.def.steps[M.i]; if (e.target.matches('[data-back]')) return rewind(); if (e.target.matches('[data-by]')) { e.target.blur(); if (s.by.a) { M.m.auto = true; flight.setAuto(s.by.a); hud(true); } else s.by.go(H); tutor(); } return; }  if (e.target.matches('[data-stop]')) { school = null; store.set('school', null); $('coach').hidden = true; } };
 // undo a whole flight: money, crew, clock and ships go back to how they were
 const canRevert = () => start0 && start0.id === cur;
 function revert(again) { const s = start0; if (!s) return; if (walker) board(true); career = s.career; people = s.people; fleet = s.fleet; clock = s.clock; flags = s.flags; store.set('flags', flags); start0 = null; cur = null; keep(); toYard(); if (again) launch(); }
 function jobs() { if (!career || yard) return; for (const j of Career.check(career, flight, !!walker && !walker.float)) { snd.ding(); voice.say('Job complete'); toast(`<b>Job done: ${money(j.got)}</b><br>${j.text}`, '', 6500); keep(); } }
-function over() { const gone = lost.map(q => esc(q.name)); fleet = fleet.filter(r => r.id !== cur); keep(); ask(`<h2>Lost in the post</h2><p>${flight.dead}</p><p>Flew for ${dur(flight.met)} and got as high as ${km(flight.maxAlt)}.</p>${gone.length ? `<p>Lost with the ship: ${gone.join(', ')}.${canRevert() ? ' Reverting brings them back.' : ''}</p>` : ''}`, [...(canRevert() ? [['Revert to launch', () => revert(true)]] : []), ...(quick ? [['Load quicksave', back]] : []), ['Back to assembly', () => canRevert() ? revert() : toYard()], ['Space center', toHome]]); }
+function over() { if (M) return ask(`<h2>Lost in the post</h2><div class="brief">${School.FACE}<p>${flight.dead}</p></div><p>It happens to all of us. ${M.cp ? 'The checkpoint is just before it went wrong.' : 'Have another go.'}</p>`, [...(M.cp ? [['Back to checkpoint', rewind]] : []), ['Restart mission', again1], ['Other missions', schoolRoom], ['Main menu', toTitle]]); const gone = lost.map(q => esc(q.name)); fleet = fleet.filter(r => r.id !== cur); keep(); ask(`<h2>Lost in the post</h2><p>${flight.dead}</p><p>Flew for ${dur(flight.met)} and got as high as ${km(flight.maxAlt)}.</p>${gone.length ? `<p>Lost with the ship: ${gone.join(', ')}.${canRevert() ? ' Reverting brings them back.' : ''}</p>` : ''}`, [...(canRevert() ? [['Revert to launch', () => revert(true)]] : []), ...(quick ? [['Load quicksave', back]] : []), ['Back to assembly', () => canRevert() ? revert() : toYard()], ['Space center', toHome]]); }
 let lost = [];
 let quick = null; const back = () => { fleet = copy(quick.fleet); people = copy(quick.people); clock = quick.s.t; flags = store.get('flags', []); const l = quick.label; resume(quick.s, quick.id); flight.label = l; };
 
@@ -429,7 +430,7 @@ const putSaves = () => store.set('saves', saves), touch = () => { const q = save
 function wipe(id) { for (const k of raw.keys(id)) raw.del(k); }
 const ago = t => { const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5 + 0.5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 const summary = q => { const c = peek(q.id, 'career', null), n = peek(q.id, 'fleet', []).length, g = peek(q.id, 'got', []).length; return [c ? `Career, ${money(c.money)}` : 'Free play', n && `${n} ship${n > 1 ? 's' : ''} out there`, g && `${g} stamp${g > 1 ? 's' : ''}`].filter(Boolean).join(', '); };
-function play(id) { read(id); touch(); presetList(); toHome(); snd.ding(); }
+function play(id) { M = null; glow(null); read(id); touch(); presetList(); toHome(); snd.ding(); }
 const spareName = n => { let k = n, i = 2; while (saves.some(q => q.name === k)) k = `${n} ${i++}`; return k; };
 function newGame() {
   ask(`<h2>New game</h2><label class="field">Name<input id="gname" maxlength="28" value="${esc(spareName('My post office'))}" autocomplete="off" spellcheck="false"></label><div class="kinds" role="radiogroup" aria-label="Kind of game"><label><input type="radio" name="kind" value="free" checked><b>Free play</b><small>Every part is unlocked and nothing costs money.</small></label><label><input type="radio" name="kind" value="career"><b>Career</b><small>Start with $100M, a few parts and small buildings. Fly jobs, do research and grow.</small></label></div>`, [['Start', () => {
@@ -452,15 +453,76 @@ function settings(then) {
   $('dlg').onclick = e => { if (e.target.matches('[data-full]')) { act.full(); e.target.textContent = isFull ? 'Turn on' : 'Leave'; } };
 }
 function drawTitle() {
-  const q = byAge()[0]; $('title').querySelector('nav').innerHTML = [...(q ? [['go', 'Continue', `${esc(q.name)}. ${summary(q)}`]] : []), ['new', 'New game'], ...(q ? [['load', 'Load game']] : []), ['set', 'Settings'], ['help', 'Controls'], ...(window.desktop ? [['quit', 'Quit']] : [])].map(([k, n, d]) => `<button data-t="${k}">${n}${d ? `<small>${d}</small>` : ''}</button>`).join('');
+  const q = byAge()[0]; $('title').querySelector('nav').innerHTML = [...(q ? [['go', 'Continue', `${esc(q.name)}. ${summary(q)}`]] : []), ['new', 'New game'], ['school', 'Flight school', passed() ? `${passed()} of ${LIST.length} missions flown` : 'Learn to fly, step by step'], ...(q ? [['load', 'Load game']] : []), ['set', 'Settings'], ['help', 'Controls'], ...(window.desktop ? [['quit', 'Quit']] : [])].map(([k, n, d]) => `<button data-t="${k}">${n}${d ? `<small>${d}</small>` : ''}</button>`).join('');
 }
-$('title').onclick = e => { const k = e.target.closest('[data-t]')?.dataset.t; snd.on(); ({ go: () => play(byAge()[0].id), new: newGame, load: loadGame, set: () => settings(), help: act.help, quit: () => window.close() })[k]?.(); };
+$('title').onclick = e => { const k = e.target.closest('[data-t]')?.dataset.t; snd.on(); ({ go: () => play(byAge()[0].id), new: newGame, load: loadGame, school: schoolRoom, set: () => settings(), help: act.help, quit: () => window.close() })[k]?.(); };
 function toTitle() {
-  if (flight) { if (!yard && flight.launched && !flight.dead) saveFlight(); toHome(); touch(); } const n = store.get('scene', 0); store.set('scene', n + 1); view.clear(); view.marks(null); view.select(-1);
+  M = null; glow(null); if (flight) { if (!yard && flight.launched && !flight.dead) saveFlight(); toHome(); touch(); if (slot === 'school') read(byAge()[0]?.id ?? ''); } const n = store.get('scene', 0); store.set('scene', n + 1); view.clear(); view.marks(null); view.select(-1);
   mode(true); const s = title = Title.scene(n); document.body.className = 'title'; view.setShip(s.f); view.ship.visible = true; view.walker = s.walker || null; view.flags = s.flags; view.yaw = s.yaw; view.pitch = s.pitch; view.dist = view.sd = s.dist * (innerWidth < innerHeight ? 1.15 : 1); $('coach').hidden = true; bar(); drawTitle(); $('title').querySelector('button').focus({ preventScroll: true });
 }
 function quicksave() { if (flight.dead || !flight.launched) return toast('Launch first.'); saveFlight(); quick = { s: flight.save(), fleet: copy(fleet), people: copy(people), id: cur, label: flight.label }; toast('Saved. J loads it.'); }
+
+// ---------- Flight school: school.js has the missions, this plays them in a world of their own ----------
+let M = null, taught = { ...store.get('tutor', {}) };          // M: the mission being flown
+const LIST = School.MISSIONS, starsOf = id => taught[id] || [], passed = () => LIST.filter(q => starsOf(q.id)[0]).length, STAR = on => `<svg viewBox="0 0 24 24" class="star ${on ? 'on' : ''}" role="img" aria-label="${on ? 'Star' : 'No star'}"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg>`;
+const H = {
+  ...School.HELP, get yard() { return yard; }, get home() { return home; }, get bay() { return bay; }, get sel() { return sel; }, get d() { return design; }, get map() { return showMap; }, get focus() { return map.focus; }, get f() { return flight; }, get walker() { return walker; }, get flags() { return flags.filter(k => !k.crate).length; }, get m() { return M.m; },
+  has, fatal, at: id => design.findIndex(d => d.id === id), dv: () => design.length ? Sim.stats(design).dv : 0, secs: () => Sim.stats(design).stages.filter(q => q.dv > 0).length, crew: n => people.slice(0, n).map(q => q.id), clock: t => { clock = t; }, yardNow: () => toYard(false, 'yard'),
+  design(l, b = 'yard') { if (b !== bay) return store.set(SLOT[b][0], l); design = Plan.clean(l); sel = -1; rebuild(); if (home) signs(); }, ship(id, name, f) { f.label = name; fleet.push({ id, name, s: f.save() }); }, fly(f, label) { f.label = label; resume(f.save(), uid()); flight.label = label; },
+  node(t, pro) { flight.planNode(t, pro, 0); planAge = 9; hud(true); }, round() { const f = flight, o = f.orb, at = Sim.kepler(f.path(1)[0].s, o.toAp, f.b.mu); H.node(f.t + o.toAp, Math.sqrt(f.b.mu / o.ap) - Sim.len(Sim.vxyz(at))); },
+  climb(h) { const f = flight, t = Math.max(f.node?.t || 0, f.t + 600), L = f.path(1)[0], q = Sim.kepler(L.s, t - L.t0, f.b.mu), r = Math.hypot(q.x, q.y, q.z), a = (r + f.b.R + h) / 2; H.node(t, Math.sqrt(f.b.mu * (2 / r - 1 / a)) - Sim.len(Sim.vxyz(q))); },
+  meets(f, x = f.node ? f.nodePath(3) : f.path(3)) { const l = x.find(q => q.body === 2); return !!l && Sim.orbit(l.s, BODIES[2].mu).pe - BODIES[2].R > 3e4; },
+  best() { if (M.win) return M.win; const g = new Flight(null, flight.save()), T = g.orb.T, try1 = t => { g.planNode(t, 3160, 0); const l = g.nodePath(3).find(q => q.body === 2); if (!l) return 1e99; const pe = Sim.orbit(l.s, BODIES[2].mu).pe - BODIES[2].R; return pe > 8e4 ? pe : 1e98; }; let b = [1e99, 0]; const t0 = g.t + 300; for (let i = 0; i < 240; i++) { const t = t0 + T * i / 240, v = try1(t); if (v < b[0]) b = [v, t]; } for (let i = -8; i <= 8; i++) { const t = b[1] + T * i / 2400, v = try1(t); if (v < b[0]) b = [v, t]; } return M.win = { t: b[1], T }; },
+  toMoon() { const w = H.best(); let t = w.t; while (t < flight.t + 120) t += w.T; H.node(t, 3160); }, window(f) { const w = H.best(), d = Math.round((((w.t - f.node.t) / w.T % 1 + 1.5) % 1 - 0.5) * 360); return H.meets(f) ? '' : Math.abs(d) > 2 ? `Slide it about ${Math.abs(d)}° ${d > 0 ? 'forward' : 'back'} along your path.` : 'Very close. Nudge it a little, or add a few m/s.'; },
+  brake() { const f = flight, o = f.orb, at = Sim.kepler(f.path(1)[0].s, o.toPe, f.b.mu); H.node(f.t + o.toPe, Math.sqrt(f.b.mu / o.pe) * 1.05 - Sim.len(Sim.vxyz(at))); flight.setAuto('node'); }
+};
+function schoolRoom() {
+  const next = LIST.find(q => !starsOf(q.id)[0]);
+  panel(`<div class="brief">${School.FACE}<p>${passed() ? passed() === LIST.length ? 'You have flown every mission. Go for the stars you missed, or start a game of your own.' : 'Good to have you back. Pick up where you left off, or fly an old one again for more stars.' : 'Never flown before? Start with the first mission. Each one teaches one thing, with somebody next to you the whole way.'}</p></div><div class="list missions">${LIST.map((q, i) => `<div class="${q === next ? 'next' : ''}">${stamp(q.stamp).replaceAll('m-' + q.stamp, 's-' + q.id)}<span><b>${i + 1}. ${q.name}</b><small>${q.d} About ${q.min} minutes.</small></span><span class="stars">${q.stars.map((_, j) => STAR(starsOf(q.id)[j])).join('')}</span><button data-do="fly" data-id="${q.id}" class="${q === next ? 'main' : ''}">${starsOf(q.id)[0] ? 'Again' : 'Start'}</button></div>`).join('')}</div>`, (a, id) => { $('dlg').close(); enroll(id); }); $('dlg').classList.add('wide');
+}
+function enroll(id) {
+  if (!title && slot !== 'school') { if (!yard && flight.launched && !flight.dead) saveFlight(); touch(); }
+  M = null; if (walker) board(true); wipe('school'); read('school'); presetList(); toHome(); const def = LIST.find(q => q.id === id); M = { def, i: 0, on: -1, shown: -1, mem: {}, m: { tries: 0 }, launch: def.steps.findIndex(q => q.launch) }; def.start?.(H); pop(); bar(); $('coach').hidden = true; brief();
+}
+const starList = (def, got) => `<ul class="goals">${def.stars.map(([n], i) => `<li>${STAR(got ? got[i] : starsOf(def.id)[i])}${n}</li>`).join('')}</ul>`;
+function brief() { const q = M.def; ask(`<h2>${q.name}</h2><div class="brief">${School.FACE}<p>${q.say}</p></div>${School.ART[q.art]}<h3>Three stars</h3>${starList(q)}`, [['Let’s go'], ['Other missions', schoolRoom]]); }
+function again1() { const t = M.m.tries + 1, id = M.def.id; enroll(id); M.m.tries = t; }
+function rewind() { const c = M.cp; if (!c) return again1(); if (walker) board(true); fleet = copy(c.fleet); people = copy(c.people); flags = copy(c.flags); resume(copy(c.s), c.id); flight.label = c.label; const t = M.m.tries + 1; M.m = { ...c.m, tries: t }; M.i = c.i; M.on = -1; M.mem = {}; }
+function finish() {
+  const q = M.def, was = starsOf(q.id), got = q.stars.map(([, ok]) => !!ok(M.m, M.f)), n = LIST.indexOf(q) + 1, nx = LIST[n]; taught[q.id] = got.map((v, i) => v || !!was[i]); store.set('tutor', taught); if (flight.auto && !yard) flight.setAuto(null); M = null; $('coach').hidden = true; glow(null); snd.ding(); voice.say('Mission complete');
+  ask(`<h2>${q.name}: done</h2>${starList(q, got)}<h3>What you learned</h3><ul class="learned">${q.learned.map(t => `<li>${t}</li>`).join('')}</ul>${nx ? '' : `<p>${passed() === LIST.length ? 'All ten missions flown. You are a Farpost courier, first class.' : 'You passed the exam.'} Now start a game of your own: free play, or a career.</p>`}`, [...(nx ? [[`Next: ${nx.name}`, () => enroll(nx.id)]] : [['Main menu', toTitle]]), ['Fly it again', () => enroll(q.id)], ['All missions', schoolRoom], ...(nx ? [['Main menu', toTitle]] : [])]);
+}
+// the control to press next gets a glowing edge; places on the map get a ring
+let aimed = null; function glow(e, xy) { if (aimed !== e) { aimed?.classList.remove('aimed'); aimed = e; } e?.classList.add('aimed'); const r = $('ring'); r.hidden = !xy; if (xy) { r.style.left = xy[0] + 'px'; r.style.top = xy[1] + 'px'; } }
+function pointAt(list) {
+  for (const q of list || []) {
+    if (q.startsWith('map:')) { if (!showMap || $('dlg').open) continue; const k = q.slice(4), g = k === 'pro' ? map.grips?.find(h => h.k === 'pro' && h.s > 0) : k === 'node' ? map.nxy && { x: map.nxy[0], y: map.nxy[1] } : k === 'path' ? (([a, b] = []) => a && { x: a, y: b })(map.pts[Math.floor(map.pts.length * 0.12)]) : map.tags.find(t => t.name === k); if (g && g.x > 0 && g.x < innerWidth && g.y > 0 && g.y < innerHeight) return glow(null, [g.x, g.y]); continue; }
+    const e = document.querySelector(q); if (e && e.offsetParent !== null || e && getComputedStyle(e).position === 'fixed' && e.offsetWidth) { if (aimed !== e) e.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); return glow(e); }
+  }
+  glow(null);
+}
+function schoolFrame() {                 // every frame: what the stars need to know, the marker on the ball, the glow
+  const f = flight, m = M.m, s = M.def.steps[M.i]; M.dir = null; if (!s) return;
+  if (!yard && !paused) {
+    M.f = f; if (!f.landed && !f.rolling) m.hit = f.vert; m.alt = Math.max(m.alt || 0, f.maxAlt || 0); if (f.auto) m.auto = true; if (f.auto === 'meet') m.meet = true; if (f.target && !f.mated) { const r = f.relative(); if (r && r.d < 4) m.touch = r.v; }
+    if (s.guide && M.mem.kind !== s.guide) M.mem = { kind: s.guide, step: s.step || 0 }; if (s.guide && f.launched) M.g = s.guide === 'descent' ? School.descent(f) : School.ghost(f, s.guide, M.mem); else M.g = null; M.dir = M.g ? M.g.dir : s.dir?.(f) || null;
+  }
+  const lost = s.need === 'node' && !yard && !f.node; pointAt(M.lost ? [] : lost ? ['#pop button', 'map:path', '[data-m=map]'] : s.need && !showMap ? ['[data-m=map]'] : typeof s.aim === 'function' ? s.aim(H) : s.aim);
+}
+function tutor() {
+  const steps = M.def.steps, f = flight; let s; M.lost = false;
+  while (s = steps[M.i]) {
+    if (s.card) { if (M.shown === M.i) { M.i++; continue; } M.shown = M.i; return ask(`<h2>${s.h}</h2>${s.art ? School.ART[s.art] : ''}${s.p}`, [['Got it']]); }
+    if (yard && M.i > M.launch && !s.ok(f, H)) { if (M.launch < 0) { M.lost = true; break; } M.i = M.launch; M.m.tries++; M.cp = null; continue; }
+    if (M.on !== M.i) { M.on = M.i; s.on?.(H); if (s.save && !yard && f.launched && !f.dead && !walker) M.cp = { i: M.i, s: f.save(), id: cur, label: f.label, fleet: copy(fleet), people: copy(people), flags: copy(flags), m: { ...M.m } }; }
+    if (!s.ok(f, H)) break; M.i++; if (!steps[M.i]?.card) snd.ding();
+  }
+  const e = $('coach'); if (!s) return finish(); e.hidden = false; const busy = s.by?.a && f.auto === s.by.a, gone = s.need === 'node' && !yard && !f.node;
+  put('coach', `<div><b>${M.def.name}</b><span>${M.i + 1} of ${steps.length}</span></div><i class="bar"><i style="width:${M.i / steps.length * 100}%"></i></i>${M.lost ? '<p>You left the flight.</p><button data-back>Fly on</button>' : `<p>${gone ? 'Your planned burn is gone. Click your path and plan a new one.' : s.t}</p>${s.why && !gone ? `<small>${s.why}</small>` : ''}<p class="tip"></p>${busy ? '<small>The autopilot is flying.</small>' : s.by ? `<button data-by>${s.by.n}</button>` : ''}`}`);
+  const tip = e.querySelector('.tip'), t = s.need && !gone && !showMap && !yard ? `Press <kbd>M</kbd> for the map.` : !M.lost && s.tip?.(f, H, M.g) || ''; if (tip && tip._t !== t) { tip._t = t; tip.innerHTML = t; tip.hidden = !t; }
+}
 function pause() {
+  if (M) { keys.clear(); ask(`<h2>${M.def.name}</h2>`, [['Keep going'], ...(M.cp ? [['Back to checkpoint', rewind]] : []), ['Restart mission', again1], ['Briefing', brief], ['Other missions', schoolRoom], ['Settings', () => settings(pause)], ['Controls', act.help], ['Main menu', toTitle]]); return $('dlg').classList.add('pause'); }
   const f = flight, fly = !yard; keys.clear();
   ask(`<h2>${fly ? 'Paused' : esc(saveNow()?.name || 'Farpost')}</h2>${fly && canRevert() ? '<p>Reverting undoes this whole flight.</p>' : ''}`, [[fly ? 'Keep flying' : 'Keep playing'], ...(fly && f.launched && !f.dead ? [['Quicksave', quicksave]] : []), ...(fly && quick ? [['Load quicksave', back]] : []), ...(fly && canRevert() ? [['Revert to launch', () => revert(true)], ['Revert to assembly', () => revert()]] : []), ...(home ? [] : [['Space center', act.yard]]), ['Settings', () => settings(pause)], ['Controls', act.help], ['Save and go to main menu', toTitle]]); $('dlg').classList.add('pause');
 }
@@ -544,6 +606,7 @@ function gauge(f) {
   const circle = r => { g.moveTo(r, 0); g.arc(0, 0, r, 0, 7); }, ln = (...p) => { g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); }, rel = f.target && f.relative(), M = speedMode(f) || (f.low ? 'ground' : 'orbit'), w = M === 'target' ? Sim.mul(rel.w, -1) : M === 'ground' ? Sim.xyz(f.air) : f.vel;
   if (!f.low) { const h = f.orb.h; mark(h, '#d9a6ff', () => { ln(0, -13, 13, 10); g.lineTo(-13, 10); g.closePath(); }); mark(Sim.mul(h, -1), '#d9a6ff', () => { ln(0, 13, 13, -10); g.lineTo(-13, -10); g.closePath(); }); }
   if (rel) mark(rel.p, '#ff9ad5', () => { ln(-15, -5, -15, -15); g.lineTo(-5, -15); ln(15, 5, 15, 15); g.lineTo(5, 15); circle(3); });
+  if (M && M.dir) mark(M.dir, '#ffc05c', () => { g.moveTo(0, -19); g.lineTo(19, 0); g.lineTo(0, 19); g.lineTo(-19, 0); g.closePath(); });
   if (f.node) mark(f.node.b, '#8fc4ff', () => { ln(0, -17, 0, 17); ln(-17, 0, 17, 0); });
   if (Sim.len(w) > 0.3) { mark(Sim.mul(w, -1), '#ff8b98', () => { circle(13); ln(-8, -8, 8, 8); ln(8, -8, -8, 8); }); mark(w, '#8df0b4', () => { circle(13); ln(0, -13, 0, -24); ln(-13, 0, -24, 0); ln(13, 0, 24, 0); }); }
   // your ship: fixed in the middle, with a pointer on the rim for the way the nose leans
@@ -659,7 +722,7 @@ function handle(e) {
     case 'touch': voice.say('Touchdown'); snd.thud(0.35, 350, 0.3); toast(`Touchdown at ${e.v.toFixed(1)} m/s. Cut the throttle to brake.`); break;
     case 'land': if (e.plane) { toast(f.onRunway ? 'Stopped on the runway' : `Landed on ${the(e.body)}`, '', 5000); saveFlight(); break; } voice.say(e.wet ? 'Splashdown' : 'Touchdown'); snd.thud(0.5, 250, 0.4); toast(`${e.wet ? 'Splashdown' : 'Touchdown'} on ${BODIES[e.body].name === 'Moon' ? 'the Moon' : BODIES[e.body].name} at ${e.v.toFixed(1)} m/s`, '', 5000); if (f.kit.wheels) toast('Drive with W and S, steer with A and D.', '', 5000); saveFlight(); break;
     case 'boom': lost = people.filter(q => f.crew.includes(q.id)); people = people.filter(q => !lost.includes(q)); if (career) Career.trust(career, lost.length ? -15 : -5); view.boom(f); snd.thud(1, 500, 1.8); if (walker) board(true); if (career && career.money < 60) { career.money = 60; toast('The ministry topped you up to $60M.'); } fleet = fleet.filter(r => r.id !== cur); keep(); setTimeout(() => { if (flight === f && !yard) over(); }, 1700); break;
-    case 'goal': if (!got.includes(e.id)) { got.push(e.id); store.set('got', got); const g = GOALS.find(q => q.id === e.id); snd.ding(); toast(`${stamp(e.id).replaceAll('m-' + e.id, 't-' + e.id)}<span><b>${g.name}</b>New stamp for your album</span>`, 'goal', 5500); } break;
+    case 'goal': if (!M && !got.includes(e.id)) { got.push(e.id); store.set('got', got); const g = GOALS.find(q => q.id === e.id); snd.ding(); toast(`${stamp(e.id).replaceAll('m-' + e.id, 't-' + e.id)}<span><b>${g.name}</b>New stamp for your album</span>`, 'goal', 5500); } break;
   }
 }
 
@@ -668,7 +731,7 @@ let last = 0, saveT = 0, jobT = 0, coachT = 0;
 function frame(now) {
   requestAnimationFrame(frame); const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; if (document.hidden || dt <= 0) return; if (raw < 200) view.pace(raw);
   if (title) { title.f.advance(dt); title.f.events.length = 0; title.age = (title.age || 0) + dt; view.yaw = title.yaw + title.turn * title.age + (title.turn ? 0 : 0.07 * Math.sin(title.age * 0.12)); $('mark').hidden = true; return view.render(title.f, dt, { title: true, ajar: true, lift: title.lift }); }
-  const f = flight; paused = $('dlg').open;
+  const f = flight; paused = $('dlg').open; if (M) schoolFrame();
   if (!yard && !paused) {
     if (walker) { const d = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); walker.step(dt, { f: d('w', 'arrowup') - d('s', 'arrowdown'), r: d('d', 'arrowright') - d('a', 'arrowleft'), u: d(' ', ' ') - d('c', 'c'), run: keys.has('shift') }, view.yaw); f.input.turn = f.input.pitch = f.input.roll = 0; f.setWarp(0); } else {
     const h = k => keys.has(k) ? 1 : 0; if (f.auto !== 'meet') { f.input.tx = h('i') - h('n'); f.input.ty = h('u') - h('o'); f.input.tz = h('t') - h('y'); } if (f.input.tx || f.input.ty || f.input.tz) { if (f.warp > 1) f.setWarp(0); } if (pumpDir) f.pump(pumpDir, dt * 20);
@@ -694,7 +757,7 @@ addEventListener('pagehide', () => { if (!yard && flight.launched && !flight.dea
 
 function start(d) {
   const on = d && (d.f || d.on) && saves.length; read((on ? saves.find(q => q.id === store.get('save', '')) : null)?.id ?? byAge()[0]?.id ?? ''); drawLocks(); presetList(); look(); rebuild(); size(); if (on) toHome(); else toTitle(); { const g = View.courier(), k = photo({ mesh: g }, 200); $('crew').querySelector('img').src = k; endStudio(); } $('load').remove(); if (on && d.f) resume(d.f, d.id || uid());
-  window.claude?.hot?.snapshot?.(() => ({ on: !title, f: !title && !yard && !flight.dead ? flight.save() : null, id: cur })); window.game = { get title() { return title; }, get saves() { return saves; }, toTitle, get flight() { return flight; }, view, map, launch, toYard, toHome, resume, get walker() { return walker; }, get fleet() { return fleet; }, get career() { return career; }, get people() { return people; }, get lesson() { return school; }, learn, revert, get bay() { return bay; }, get clock() { return clock; }, set design(d) { edit(() => { design = d; sel = -1; }); }, stepOut, target, flyShip }; requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+  window.claude?.hot?.snapshot?.(() => ({ on: !title && slot !== 'school', f: !title && slot !== 'school' && !yard && !flight.dead ? flight.save() : null, id: cur })); window.game = { get title() { return title; }, get saves() { return saves; }, toTitle, get flight() { return flight; }, view, map, launch, toYard, toHome, resume, get walker() { return walker; }, get fleet() { return fleet; }, get career() { return career; }, get people() { return people; }, get lesson() { return school; }, get mission() { return M; }, learnTo: enroll, coach, help: H, watch: schoolFrame, learn, revert, get bay() { return bay; }, get clock() { return clock; }, set design(d) { edit(() => { design = d; sel = -1; }); }, stepOut, target, flyShip }; requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 }
 setTimeout(() => { try { window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {}); } catch (e) { $('load').innerHTML = '<h1>Farpost</h1><p>This browser could not start 3D graphics. Try the latest Safari or Chrome.</p>'; console.error(e); } }, 30);
 }
