@@ -149,7 +149,7 @@ if (what === 'station') {               // a hub with ships on its sides, nose a
 }
 if (what === 'parts') {                 // every shelf part is reachable, sound, and does what it says
   const C = require('../js/career.js'), P = S.PARTS, all = Object.values(P).filter(p => !p.custom), D = (...a) => a.map(q => typeof q === 'string' ? { id: q } : q);
-  const c = C.fresh ? C.fresh() : { tech: [] }, open = id => !C.locked({ ...c, tech: C.TECH.map(t => t.id) }, id); for (const p of all) { A(open(p.id), p.id + ' can be researched'); A(p.name && p.d && p.dry > 0 && S.cost(p) > 0, p.id); }
+  const c = C.fresh ? C.fresh() : { tech: [] }, open = id => !C.locked({ ...c, tech: C.TECH.map(t => t.id) }, id); for (const p of all) { A(open(p.id) !== !!p.rock, p.id + (p.rock ? ' is found, never built' : ' can be researched')); A(p.name && p.d && p.dry > 0 && S.cost(p) > 0, p.id); }
   A.equal(new Set(all.map(p => p.name)).size, all.length, 'names are unique'); for (const p of all) if (p.fuel && p.kind === 'tank') A(p.fuel < Math.PI * p.r * p.r * p.h * 1.05, p.name + ' holds what its size allows');
   for (const p of all) { const d = p.kind === 'side' ? [{ id: 'probe' }, { id: 'tankM', side: { [p.slot]: p.n }, t: p.slot === 'kettles' ? { kb: p.id } : undefined }, { id: 'swift' }] : D('probe', p.id, 'tankM', 'swift'), z = S.assemble(d); A(isFinite(S.massOf(z)) && isFinite(S.comOf(z)) && isFinite(S.aero(z).y), p.id); }
   const fly = (d, n) => { A(!S.fatal(d), n + ': ' + S.problems(d)); const f = new Flight(d); f.setAuto('ascend'); run(f, f => !f.auto); say(n, f); return f; };
