@@ -1,0 +1,31 @@
+{
+  "name": "farpost",
+  "productName": "Farpost",
+  "version": "1.0.0",
+  "description": "Rocket launch and spaceflight game",
+  "author": "Farpost",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "game": "node copy-game.js",
+    "start": "npm run game && electron .",
+    "build": "npm run game && electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.0.0",
+    "@fontsource/barlow-condensed": "^5.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "game.farpost.app",
+    "publish": null,
+    "productName": "Farpost",
+    "electronLanguages": ["en-US"],
+    "files": ["main.js", "game/**"],
+    "directories": { "output": "out", "buildResources": "build" },
+    "win": { "target": ["nsis", "zip"], "icon": "build/icon.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "artifactName": "Farpost-Setup.${ext}" }
+  }
+}

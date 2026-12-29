@@ -4,6 +4,8 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 
 **Play:** double-click `index.html` (Safari or Chrome). There is nothing to install and it works offline.
 
+**Windows app:** `cd windows && npm install && npm run build` makes `windows/out/Farpost-Setup.exe` (a one-click installer) and a zip that needs no install. On Linux the installer step needs Wine. The app is not code signed, so Windows shows a warning the first time. It works offline and keeps its own saves. In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W would close the tab.
+
 - **Build:** no ready-made rockets. Stack parts on an empty pad, or design tanks, engines, nose cones and frames in the workshop.
 - **Planes:** the Hangar is a second workshop. Cockpit, jet, wings, tail and landing gear, then roll down the runway, bank, stall and land by hand or with the autopilot.
 - **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
@@ -28,9 +30,10 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - `js/view.js`: 3D view (three.js, in `vendor/`)
 - `js/map.js`: orbit map and burn planning
 - `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
+- `windows/`: the Windows app, an Electron window around the same files
 - `test/rockets.js`: rockets used only by the tests
 
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds gear tilt plane; do node test/sim.test.js $m & done; wait
-    for h in a b c d e f g h i j k l; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f g h i j k l m1 m2 m3; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
