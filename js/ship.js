@@ -50,7 +50,7 @@ const P = {
   bell: mat('#ffffff', 0.38, 0.85, { map: bellMap, normalMap: tubeBump, normalScale: nv(0.7) }), vac: mat('#ffffff', 0.42, 0.8, { map: vacMap, normalMap: tubeBump, normalScale: nv(0.35) }),
   soot: mat('#262222', 0.8, 0.4, { emissive: '#ff7a2a', emissiveIntensity: 0 }), glass: mat('#0b1622', 0.06, 0.6), cell: mat('#ffffff', 0.22, 0.35, { map: cellMap }),
   ghost: mat('#dfe8f2', 0.25, 0.1, { transparent: true, opacity: 0.16, depthWrite: false }), none: mat('#ffffff', 1, 0, { visible: false }),
-  air: mat('#ffffff', 0.55, 0, { map: airMap }), name: mat('#ffffff', 0.6, 0, { map: nameMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+  flag: mat('#ffffff', 0.6, 0, { map: Flag.tex }), air: mat('#ffffff', 0.55, 0, { map: airMap }), name: mat('#ffffff', 0.6, 0, { map: nameMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
 };
 const tints = {}, tint = c => { if (!tints[c]) { const m = tints[c] = mat(c, 0.6, 0.05, painted); if (lit) { m.envMap = lit[0]; m.envMapIntensity = lit[1]; } } return tints[c]; };
 // a fresh coat over whatever was painted; metal, glass and heat tiles underneath stay as they are
@@ -238,7 +238,7 @@ function raw(id, p, add, plain) {
       const e = Math.min(1.1, h * 0.16) * (r > 3 ? 1.5 : 1), up = H - e, dn = -H + e, a = 1.15;
       add(drum(r, r, h, c)); if (h > 2.5) { add(rev([[r + 0.012, -H + 0.05, 0.7], [r + 0.012, -H + 0.35], [r + 0.012, dn]], p.colour ? P.ribK : P.rib), rev([[r + 0.012, up], [r + 0.012, H - 0.35], [r + 0.012, H - 0.05, 0.7]], p.colour ? P.ribK : P.rib)); flange(add, r, dn); flange(add, r, up); } flange(add, r, -H + 0.04); flange(add, r, H - 0.04);
 if (h > 1.2) { const w = 0.13 + r * 0.025, l = h - 0.16, g = rev([[0.001, -l / 2], [w * 0.7, -l / 2 + w * 0.6], [w, -l / 2 + w * 1.6], [w, l / 2 - w * 1.6], [w * 0.7, l / 2 - w * 0.6], [0.001, l / 2]], P.white, { seg: 16 }); add(on(g, r, a, 0)); }
-      if (h > 8) { const w = r * 0.62, l = Math.min(w * 8, h * (h > 12 ? 0.55 : 0.46)), y = h > 12 ? h * 0.06 : -h * 0.05; if (!plain) for (const q of [0.3, 0.3 + PI]) add(patch(r + 0.016, y - l / 2, r + 0.016, y + l / 2, q, l / 8 / r, P.name)); add(patch(r + 0.014, up - r * 0.32, r + 0.014, up - r * 0.06, 0, TAU, P.air, [Math.round(r * 3.2), 1])); }
+      if (h > 8) { const w = r * 0.62, l = Math.min(w * 8, h * (h > 12 ? 0.55 : 0.46)), y = h > 12 ? h * 0.06 : -h * 0.05; if (!plain) for (const q of [0.3, 0.3 + PI]) add(patch(r + 0.016, y - l / 2, r + 0.016, y + l / 2, q, l / 8 / r, P.name)); if (!plain && h > 2.4) { const f = Math.min(r * 0.95, h * 0.5, 2.6), z = y + (h > 12 ? l / 2 - f / 3 : 0); for (const q of [0.3 + PI / 2, 0.3 - PI / 2]) add(patch(r + 0.016, z - f / 3, r + 0.016, z + f / 3, q, f / r, P.flag)); } add(patch(r + 0.014, up - r * 0.32, r + 0.014, up - r * 0.06, 0, TAU, P.air, [Math.round(r * 3.2), 1])); }
       if (h > 15 && !plain) { const l = r * 1.1; for (const [q, y] of [[0, dn + l * 0.5], [PI, dn + l * 0.5], [PI / 2, dn + l * 1.5], [-PI / 2, dn + l * 1.5]]) add(rev([[r + 0.013, y - l / 2], [r + 0.013, y + l / 2]], P.black, { from: q - PI / 4 + 0.75, arc: PI / 2, seg: 12 })); }
     }
   }

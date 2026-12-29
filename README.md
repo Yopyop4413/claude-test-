@@ -16,6 +16,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Planes:** the Hangar is a second workshop. Cockpit, jet, wings, tail and landing gear, then roll down the runway, bank, stall and land by hand or with the autopilot.
 - **Orbits in 3D:** launch on any heading, orbit over the poles, burn north or south to change tilt, and turn the map with a drag.
 - **Flight school:** ten missions from your first hop to a Moon landing and a docking, with briefings, a coach who watches what you do, checkpoints and three stars each.
+- **Flight report:** charts and a log of every flight (H). **Controllers:** Xbox and PlayStation pads work. **Your flag:** design it, then see it on tanks, at the base and on other worlds.
 - **Saves:** a main menu with as many separate games as you like, in free play or career. Esc pauses.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
 - **Stations:** dock ships to the four sides of a Sorting hub, or to a port on the nose or tail. Fly any ship in the stack, undock them in any order, and move crew between them.
@@ -37,6 +38,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - `js/plan.js`: trip planning, design advice, share codes, test flight (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
 - `js/crew.js`: walking and floating outside
+- `js/log.js`, `js/pad.js`, `js/flag.js`: flight recorder, controllers, flag designer
 - `js/school.js`: the flight school missions
 - `js/title.js`: the scenes behind the main menu
 - `js/ship.js`: how rocket parts look: shapes, metal and paint surfaces, reflections
@@ -50,4 +52,4 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 **Tests**, each group in parallel:
 
     for m in math orbit moon mars dock land career worlds gear tilt plane parts freight station; do node test/sim.test.js $m & done; wait; node test/plan.test.js
-    for h in a b c d e f g h i j k l m1 m2 m3 n o q r s t u w x y z L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for h in a b c d e f g h i j k l m1 m2 m3 n o q r s t u v w x y z L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
