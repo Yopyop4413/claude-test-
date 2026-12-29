@@ -325,7 +325,7 @@ class View {
   clear() { this.debris.forEach(d => this.scene.remove(d.h)); this.debris = []; this.smoke.clear(); this.ship.visible = true; this.last = null; this.E = null; this.walker = null; for (const id of [...this.near.keys()]) this.scrap(id); this.canopy.userData.s = 0; }
   resize(w, h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 48; this.cam.updateProjectionMatrix(); }
   // Retina is lovely until it is not: if frames run long, drop render resolution a notch.
-  pace(ms) { this.avg = this.avg ? this.avg * 0.95 + ms * 0.05 : ms; if (this.avg > 24) { if (++this.slow > 60 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale - 0.15); this.slow = 0; this.avg = 0; this.resize(this.w, this.h); } } else this.slow = Math.max(0, this.slow - 1); }
+  pace(ms) { if (this.fixed) return; this.avg = this.avg ? this.avg * 0.95 + ms * 0.05 : ms; if (this.avg > 24) { if (++this.slow > 60 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale - 0.15); this.slow = 0; this.avg = 0; this.resize(this.w, this.h); } } else this.slow = Math.max(0, this.slow - 1); }
   local(f) {                           // the same ship in a frame that turns with the ground
     const a = -f.spin, w = f.air, g = Object.create(f), p = turnZ(f.pos, a), q = turnZ(xyz(w), a), v = { x: p[0], y: p[1], z: p[2], vx: q[0], vy: q[1], vz: q[2], nose: turnZ(f.nose, a), roof: turnZ(f.roof, a), spin: 0, turn: a, speed: w.v };
     for (const k in v) Object.defineProperty(g, k, { value: v[k], writable: true }); return g;
@@ -367,7 +367,7 @@ class View {
     if (this.shake > 0.01) { const k = this.shake * 0.2 * this.sd / 60; px += (Math.random() - 0.5) * k; py += (Math.random() - 0.5) * k; }
     cam.position.set(px, py, pz); cam.up.set(...U); cam.lookAt(...look); cam.near = 0.3; cam.updateMatrixWorld();
     // on small windows the stack list and shelf cover the right and bottom, so slide the rocket clear of them
-    const sx = o.yard && !o.home && this.w <= 900 ? this.w <= 480 ? 92 : 105 : 0, key = sx && [sx, this.w, this.h].join(); if (key !== this.vk) { this.vk = key; if (sx) cam.setViewOffset(this.w, this.h, sx, 75, this.w, this.h); else cam.clearViewOffset(); }
+    const sx = o.title ? this.w > 900 ? -this.w * 0.17 : 0 : o.yard && !o.home && this.w <= 900 ? this.w <= 480 ? 92 : 105 : 0, sy = o.title ? this.h * ((this.w > 900 ? 0 : 0.07) - (o.lift || 0)) : 75, key = sx || sy !== 75 ? [sx, sy, this.w, this.h].join() : 0; if (key !== this.vk) { this.vk = key; if (key) cam.setViewOffset(this.w, this.h, sx, sy, this.w, this.h); else cam.clearViewOffset(); }
     this.star.position.copy(cam.position); this.dome.position.copy(cam.position); this.disc.position.copy(cam.position).addScaledVector(S, 3e9); this.disc.scale.setScalar(6e8);
     // air belongs to this world, or to its parent if this world has none
     const setAir = (u, c) => { const p = c.i === b.i ? f.pos : rot(add(me, xyz(absPos(c, t)), -1)); u.uC.value.set((p[0] + px) / c.R, (p[1] + py) / c.R, (p[2] + pz) / c.R); u.uS.value.copy(S); if (u.uR) u.uR.value = c.R; if (c.atm) { u.uH.value = c.H / c.R; u.uTop.value = 1 + c.haze / c.R; u.uSky.value.fromArray(c.sky); u.uK.value = c.rho0 > 1 ? 0.2 : 0.16; } else { u.uK.value = 0; u.uSky.value.set(0, 0, 0); } };

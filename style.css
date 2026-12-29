@@ -3,7 +3,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:#0c0d10;color:var(--ink);font:500 15px/1.35 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;font-variant-numeric:tabular-nums}
-[hidden],body:not(.yard) .only-yard,body:not(.fly) .only-fly,body:not(.home) .only-home{display:none!important}
+[hidden],body:not(.yard) .only-yard,body:not(.fly) .only-fly,body:not(.home) .only-home,body:not(.title) .only-title{display:none!important}
 #view,#map{position:fixed;inset:0;width:100%;height:100%;outline:0;touch-action:none;cursor:grab}#view:active,#map:active{cursor:grabbing}
 h1,h2,h3,strong,.big{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
 button,select,input:not([type=range]){font:600 15px Barlow,system-ui,sans-serif;color:var(--ink);background:#3b3f44;border:0;border-radius:5px;padding:0 12px;min-height:34px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
@@ -23,6 +23,16 @@ input[type=range]{accent-color:var(--red)}
 #purse{display:flex;gap:8px}#purse b{background:var(--p);box-shadow:inset 0 0 0 1px var(--e);border-radius:5px;padding:6px 12px}.fly #purse{display:none}
 #menu{display:flex;gap:4px;margin-left:auto}#menu button{width:40px;height:40px;padding:0;display:grid;place-content:center;background:var(--p);box-shadow:0 0 0 1px #0b0c0d,inset 0 0 0 1px var(--e)}#menu button:hover{background:#4c5157}#menu button[aria-pressed=true]{background:var(--blue)}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}button svg{pointer-events:none}
+
+/* main menu */
+.title #view{pointer-events:none}.title #bar{z-index:2}.title #bar strong{display:none}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:26px;padding:24px 24px 24px max(5vw,24px);background:linear-gradient(90deg,rgba(6,8,12,.72),rgba(6,8,12,.35) 34%,transparent 54%)}
+#title h1{font-size:clamp(84px,13vw,168px);line-height:.95;letter-spacing:-.01em;color:#fff;padding-bottom:16px;position:relative}#title h1::after{content:"";position:absolute;inset:auto 0 0;height:8px;background:var(--air)}
+#title nav{display:grid;justify-items:start;gap:2px}#title nav button{background:none;box-shadow:none;border-radius:4px;color:#fff;text-align:left;font:600 32px/1.05 "Barlow Condensed",Barlow,sans-serif;padding:8px 18px 9px;margin-left:-18px;min-height:48px}#title nav small{display:block;font:500 15px/1.35 Barlow,sans-serif;color:#d5d8da;margin-top:3px}#title nav button:hover,#title nav button:focus{background:var(--red);outline:0}#title nav button:focus-visible{outline:3px solid #8fb4ff}
+#title nav button:is(:hover,:focus) small{color:#fff}
+.field{display:grid;gap:6px;margin-bottom:16px;font-weight:600}.kinds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}.kinds label{display:grid;gap:4px;align-content:start;background:var(--q);border-radius:6px;padding:14px 16px;cursor:pointer;box-shadow:inset 0 0 0 1px var(--e)}.kinds input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}.kinds b{font:700 24px/1.1 "Barlow Condensed",Barlow,sans-serif}.kinds small{font-size:14px;color:var(--soft)}.kinds label:has(:checked){background:var(--blue);box-shadow:none}.kinds label:has(:checked) small{color:#fff}.kinds label:has(:focus-visible){outline:3px solid #8fb4ff;outline-offset:2px}
+.opts{display:grid;gap:8px;margin-bottom:20px}.opts label{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center;min-height:40px;font-weight:600}.opts button{justify-self:start}
+dialog.card.pause{width:min(92vw,360px)}.pause .acts{display:grid}#dlg [id=gname]{margin-bottom:16px}.field #gname{margin:0}
 
 /* space center */
 #home button{position:fixed;transform:translate(-50%,-100%);display:grid;text-align:left;padding:9px 14px 10px;background:var(--p);box-shadow:0 0 0 1px #0b0c0d,inset 0 0 0 1px var(--e),0 6px 16px rgba(0,0,0,.35);font:700 22px/1.1 "Barlow Condensed",Barlow,sans-serif;white-space:nowrap}
@@ -119,6 +129,7 @@ dialog h2{font-size:34px;margin-bottom:10px}dialog h3{font-size:22px;margin:14px
  #stages,#acts,#res{width:176px}#stages{bottom:290px}#burn,#crew{bottom:290px}#nums{width:176px}#clock{width:196px}#list{max-height:30vh}
 }
 @media(max-width:700px){.fly #coach{left:192px;top:270px;width:200px}#alt{top:104px;left:8px;transform:none;width:236px}#nums{top:226px;width:176px}#toast{top:216px}#res{top:104px;width:auto;left:252px}#acts{top:270px}#home button{font-size:18px;padding:7px 10px}#home small{display:none}}
+@media(max-width:900px){#title{justify-content:space-between;gap:16px;padding:72px 24px 28px;background:linear-gradient(rgba(6,8,12,.5),transparent 34%,rgba(6,8,12,.78) 66%)}#title nav button{font-size:28px;min-height:44px;padding-block:6px 7px}}@media(max-width:560px){.kinds{grid-template-columns:1fr}.saves>div{flex-wrap:wrap}.saves>div>span{flex:1 0 100%}}
 @media(max-width:480px){.step{font-size:13px}.step button{width:27px}.step [data-tune]{width:22px;padding:0}.step b{width:13px}.yard #coach{width:182px}.fly #coach{left:8px;top:210px;width:200px}
  #menu button{width:36px;height:36px}#bar{padding:0 8px;gap:8px}#bar strong{font-size:24px}#purse b{padding:5px 8px;font-size:13px}.fly #menu{flex-wrap:wrap;justify-content:end;width:120px;margin-top:44px}#clock{width:200px}
  #craft select,#redo{display:none}#ship{width:176px}#sum{right:192px}#list .s{padding:5px}#list .s svg{width:16px;height:16px}#sum .s,#sum .say{display:none}.sl{grid-template-columns:52px 1fr 48px;font-size:13px}.charts{grid-template-columns:1fr}.tools button{padding:0 7px;font-size:13px}.more button{font-size:13px}

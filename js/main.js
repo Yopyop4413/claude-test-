@@ -4,29 +4,29 @@ const { BODIES, PARTS, LOADS, GOALS, WARPS, Flight, clamp, wrap } = Sim;
 const $ = id => document.getElementById(id), copy = o => JSON.parse(JSON.stringify(o));
 // A browser on Windows closes the tab on Ctrl+W and a page can't stop it, so there Ctrl is not the throttle. The Windows app has no such shortcut.
 const PC = !/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), CTRL = !PC || /Electron/.test(navigator.userAgent), UNDO = PC ? 'Ctrl+Z' : '⌘Z', REDO = PC ? 'Ctrl+Y' : '⇧⌘Z';
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('farpost.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('farpost.' + k, JSON.stringify(v)); } catch {} } };
+// Every save has its own keys. The first one keeps the plain names from before there were saves. Where the browser refuses to store, the game remembers until it closes.
+const mem = {}, ALL = ['muted', 'saves', 'save', 'opts', 'scene'], raw = {
+  get(k) { if (k in mem) return mem[k]; try { return localStorage.getItem('farpost.' + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('farpost.' + k, v); delete mem[k]; } catch { mem[k] = v; } },
+  del(k) { delete mem[k]; try { localStorage.removeItem('farpost.' + k); } catch {} },
+  keys(id) { let a = Object.keys(mem); try { a = [...new Set([...a, ...Object.keys(localStorage).filter(k => k.startsWith('farpost.')).map(k => k.slice(8))])]; } catch {} return a.filter(k => id ? k.startsWith(id + '.') : !k.includes('.') && !ALL.includes(k)); }
+};
+let slot = ''; const keyIn = (id, k) => id && !ALL.includes(k) ? id + '.' + k : k, peek = (id, k, d) => { try { return JSON.parse(raw.get(keyIn(id, k))) ?? d; } catch { return d; } };
+const store = { get: (k, d) => peek(slot, k, d), set(k, v) { raw.set(keyIn(slot, k), JSON.stringify(v)); } };
 const KS = { nose: 'Nose', command: 'Command', cargo: 'Cargo and safety', shield: 'Cargo and safety', ring: 'Cargo and safety', tank: 'Tanks', engine: 'Engines', mine: 'My parts', side: 'On the side' };
 const km = m => { const a = Math.abs(m); return a < 1e4 ? `${m.toFixed(0)} m` : a < 1e6 ? `${(m / 1e3).toFixed(1)} km` : a < 1e9 ? `${Math.round(m / 1e3).toLocaleString('en-US')} km` : `${(m / 1e9).toFixed(2)}M km`; };
 const dur = s => { if (!isFinite(s)) return '–'; s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, q = n => String(n).padStart(2, '0'); return d ? `${d}d ${h}h` : h ? `${h}:${q(m)}:${q(s % 60)}` : `${m}:${q(s % 60)}`; };
 window.UI = { km, dur };
 
 const view = new View($('view')), map = new OrbitMap($('map'));
-let bay = 'yard', design = store.get('design2', null), flight, yard = true, home = true, cat = store.get('cat', 'Command'), showMap = false, sel = -1, past = [], future = [], got = store.get('got', []).filter(id => GOALS.some(g => g.id === id)), muted = store.get('muted', false), plan = {}, planAge = 9, paused = false;
-{ // rockets from the first, smaller-scale version keep a slot of their own
-  const h = s => { let v = 7; for (const c of s) v = v * 31 + c.charCodeAt(0) | 0; return v; }; if (!store.get('cleared', false) && !store.set('cleared', true) && design && [858614594,741246700,1595999319].includes(h(JSON.stringify(design)))) design = [];     // the game used to load one of its own rockets for you
-  const old = store.get('design', null), mine = store.get('mine', {}); if (!design && Array.isArray(old) && old.length && !store.get('moved', false)) { mine[Object.keys(mine).length + 1] = old; store.set('mine', mine); store.set('moved', true); }
-}
-for (const q of store.get('custom', [])) Sim.makePart(q);
-design = Plan.clean(design);
+let bay = 'yard', design = [], flight, yard = true, home = false, title = {}, cat = 'Command', showMap = false, sel = -1, past = [], future = [], got = [], muted = store.get('muted', false), plan = {}, planAge = 9, paused = false;
 // every ship you have out there, one shared clock, planted flags, and the career if there is one
-let fleet = store.get('fleet', []), cur = null, clock = store.get('clock', 0), flags = store.get('flags', []), career = store.get('career', null), walker = null, pumpDir = 0, shipName = store.get('name', '');
+let fleet = [], cur = null, clock = 0, flags = [], career = null, walker = null, pumpDir = 0, shipName = '';
 const SLOT = { yard: ['design2', 'name'], hangar: ['plane1', 'name1'] }, fatal = () => Sim.fatal(design, bay);
 function setBay(k) { if (k === bay) return; bay = k; past = []; future = []; sel = -1; design = Plan.clean(store.get(SLOT[k][0], [])); trial = null; shipName = $('name').value = store.get(SLOT[k][1], ''); presetList(); }
 const money = v => `$${(+v.toFixed(v < 10 ? 1 : 0)).toLocaleString('en-US')}M`, the = i => Career.the(BODIES[i]), uid = () => Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-{ const old = store.get('flight2', null); if (old) { fleet.push({ id: uid(), name: 'First ship', s: old }); clock = Math.max(clock, old.t); store.set('flight2', null); store.set('fleet', fleet); } }
 // the people who fly: one of each job to begin with
-let people = store.get('people', null), picked = null, start0 = null, school = store.get('school', null), learnt = store.get('learnt', []);
-if (!Array.isArray(people)) { people = []; for (const j in Career.JOBS) people.push(Career.recruit(people, j)); }
+let people = [], picked = null, start0 = null, school = null, learnt = [];
 const keep = () => { store.set('people', people); store.set('fleet', fleet); store.set('clock', clock); store.set('career', career); };
 
 // ---------- Stamps ----------
@@ -55,15 +55,16 @@ const ART = {
 const stamp = id => { let d = ''; for (let i = 0; i < 9; i++) d += `<circle cx="${7 + i * 13.25}" cy="0" r="3.6"/><circle cx="${7 + i * 13.25}" cy="120" r="3.6"/><circle cx="0" cy="${7 + i * 13.25}" r="3.6"/><circle cx="120" cy="${7 + i * 13.25}" r="3.6"/>`; return `<svg viewBox="0 0 120 120" aria-hidden="true"><mask id="m-${id}"><path d="M0 0h120v120H0z" fill="#fff"/><g fill="#000">${d}</g></mask><path d="M0 0h120v120H0z" fill="#f1efe8" mask="url(#m-${id})"/><svg x="10" y="10" width="100" height="100" viewBox="0 0 100 100"><path d="M0 0h100v100H0z" fill="${ART[id][0]}"/>${ART[id][1]}</svg></svg>`; };
 
 // ---------- Sound: filtered noise, made on the fly ----------
-const snd = { on() { if (this.c || muted) return; try { const c = this.c = new (window.AudioContext || window.webkitAudioContext)(), n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) d[i] = (l = l * 0.96 + (Math.random() * 2 - 1) * 0.16); this.buf = b; const s = c.createBufferSource(); s.buffer = b; s.loop = true; this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.g = c.createGain(); this.g.gain.value = 0; s.connect(this.f).connect(this.g).connect(c.destination); s.start(); } catch {} },
+const snd = { on() { if (this.c || muted) return; try { const c = this.c = new (window.AudioContext || window.webkitAudioContext)(), n = c.sampleRate * 2, m = this.m = c.createGain(), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) d[i] = (l = l * 0.96 + (Math.random() * 2 - 1) * 0.16); this.buf = b; this.level(); m.connect(c.destination); const s = c.createBufferSource(); s.buffer = b; s.loop = true; this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.g = c.createGain(); this.g.gain.value = 0; s.connect(this.f).connect(this.g).connect(this.m); s.start(); } catch {} },
+  level() { if (this.c) this.m.gain.value = opts.vol ** 2; },
   set(v, air) { if (!this.c) return; const t = this.c.currentTime; this.g.gain.setTargetAtTime(muted ? 0 : v * (0.12 + 0.5 * air), t, 0.08); this.f.frequency.setTargetAtTime(140 + 900 * air * v, t, 0.1); },
-  thud(v = 0.5, f = 300, len = 0.4) { if (!this.c || muted) return; const c = this.c, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.buf; q.type = 'lowpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(q).connect(g).connect(c.destination); s.start(t, Math.random()); s.stop(t + len); },
-  ding() { if (!this.c || muted) return; [660, 880, 1320].forEach((f, i) => { const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.11; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.55); }); } };
+  thud(v = 0.5, f = 300, len = 0.4) { if (!this.c || muted) return; const c = this.c, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.buf; q.type = 'lowpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(q).connect(g).connect(this.m); s.start(t, Math.random()); s.stop(t + len); },
+  ding() { if (!this.c || muted) return; [660, 880, 1320].forEach((f, i) => { const c = this.c, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.11; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(this.m); o.start(t); o.stop(t + 0.55); }); } };
 
 // Launch control: the Mac's own speech voice, if the page is allowed to use it
-const voice = { say(t, cut) { if (muted) return; try { const s = window.speechSynthesis; if (!s) return; if (cut) s.cancel(); const u = new SpeechSynthesisUtterance(t), v = s.getVoices().filter(q => /^en/i.test(q.lang)); u.voice = v.find(q => /Samantha|Alex|Daniel/.test(q.name)) || v[0] || null; u.rate = 1.08; u.pitch = 0.9; s.speak(u); } catch {} } };
+const voice = { say(t, cut) { if (muted) return; try { const s = window.speechSynthesis; if (!s) return; if (cut) s.cancel(); const u = new SpeechSynthesisUtterance(t), v = s.getVoices().filter(q => /^en/i.test(q.lang)); u.voice = v.find(q => /Samantha|Alex|Daniel/.test(q.name)) || v[0] || null; u.volume = opts.vol; u.rate = 1.08; u.pitch = 0.9; s.speak(u); } catch {} } };
 function toast(html, cls = '', ms = 3200) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), ms); }
-function ask(html, acts) { const d = $('dlg'); d.onclick = d.oninput = d.onchange = null; d.classList.remove('wide'); delete d.dataset.k; d.innerHTML = html + `<div class="acts">${acts.map((a, i) => `<button data-i="${i}" class="${i ? '' : 'main'}">${a[0]}</button>`).join('')}</div>`; d.querySelectorAll('.acts button').forEach(b => b.onclick = () => { d.close(); acts[b.dataset.i][1]?.(); }); if (!d.open) d.showModal(); }
+function ask(html, acts) { const d = $('dlg'); d.onclick = d.oninput = d.onchange = null; d.classList.remove('wide', 'pause'); delete d.dataset.k; d.innerHTML = html + `<div class="acts">${acts.map((a, i) => `<button data-i="${i}" class="${i ? '' : 'main'}">${a[0]}</button>`).join('')}</div>`; d.querySelectorAll('.acts button').forEach(b => b.onclick = () => { d.close(); acts[b.dataset.i][1]?.(); }); if (!d.open) d.showModal(); }
 $('dlg').addEventListener('close', () => { keys.clear(); $('view').focus(); });
 
 // ---------- Yard ----------
@@ -77,7 +78,7 @@ const facts = p => (p.J ? `${p.J} kN, ${p.dry} t` : p.F ? `${p.F.toLocaleString(
 const svg = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
   'Saved stages': '<path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>', Command: '<path d="M8 5h8l4 14H4z"/><circle cx="12" cy="12" r="2.4"/>', Nose: '<path d="M5 20c0-8 3-14 7-17 4 3 7 9 7 17z"/>', Tanks: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 9h12M6 15h12"/>', Engines: '<path d="M8 3h8v5l3 9H5l3-9zM9 20v1M12 20v2M15 20v1"/>', 'On the side': '<rect x="9" y="3" width="6" height="18" rx="2"/><path d="M9 12l-6 8h6M15 12l6 8h-6"/>', 'Cargo and safety': '<path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/>', 'My parts': '<path d="M4 20l9-9M13 4a5 5 0 016 6l-3 1-3-3z"/>',
-  map: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-30 12 12)"/>', ships: '<path d="M4 14a8 8 0 0011 6L4 9a8 8 0 000 5zM10 14l5-5M14 4a6 6 0 016 6"/>', office: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 7 9-7"/>', album: '<path d="M4 4h16v16H4z" stroke-dasharray="2 2.6"/><path d="M8 15l3-4 2 2 2-3 1 5z"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .8-1.5 1.2-1.5 2.5M12 17v.1"/>', snd: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>', off: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', yard: '<path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/>',
+  pause: '<path d="M4 6h16M4 12h16M4 18h16"/>', map: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-30 12 12)"/>', ships: '<path d="M4 14a8 8 0 0011 6L4 9a8 8 0 000 5zM10 14l5-5M14 4a6 6 0 016 6"/>', office: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 7 9-7"/>', album: '<path d="M4 4h16v16H4z" stroke-dasharray="2 2.6"/><path d="M8 15l3-4 2 2 2-3 1 5z"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .8-1.5 1.2-1.5 2.5M12 17v.1"/>', snd: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>', off: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', yard: '<path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/>',
   update: '<path d="M12 3v11M7 10l5 5 5-5M4 20h16"/>', engine: '<path d="M8 4h8v5l3 8H5l3-8z"/>', chute: '<path d="M3 12a9 9 0 0118 0zM3 12l9 9 9-9M12 12v9"/>', ring: '<path d="M4 9h16M4 15h16M12 6V3M12 21v-3"/>', solid: '<path d="M9 7l3-4 3 4v11H9zM8 21h8"/>',
   nrm: '<path d="M12 4l9 15H3z"/><circle cx="12" cy="14" r="1.4"/>', anti: '<path d="M12 20L3 5h18z"/><circle cx="12" cy="10" r="1.4"/><path d="M12 2v2M4 20l3-4M20 20l-3-4"/>', jet: '<path d="M7 3h10l1 13H6zM8 16l1 5M12 16v5M16 16l-1 5M7 8h10"/>',
   hold: '<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', pro: '<circle cx="12" cy="13" r="5"/><path d="M12 8V2M7 13H2M17 13h5"/><path d="M12 13v.1"/>', retro: '<circle cx="12" cy="12" r="6"/><path d="M8 8l8 8M16 8l-8 8M12 6V2M7 16l-4 4M17 16l4 4"/>', up: '<path d="M12 21V4M6 10l6-6 6 6"/>', node: '<path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>'
@@ -140,7 +141,7 @@ function addPart(id) {
   edit(() => { const i = p.kind === 'nose' ? sel > 0 && PARTS[design[sel].id].kind === 'ring' ? sel + 1 : 0 : sel >= 0 ? sel + 1 : design.length; design.splice(i, 0, { id }); sel = i; });
 }
 // ---------- Adjusting the part you clicked ----------
-let tune = '', sliding = '', wait = 0, balanceOn = store.get('balance', false), trial = null, trip = store.get('trip', { id: 'moon', land: true, back: true }), place = '1', slow = 0;
+let tune = '', sliding = '', wait = 0, balanceOn = false, trial = null, trip = {}, place = '1', slow = 0;
 const PAINT = ['#ae2130', '#264a96', '#d98a2b', '#3f7a4f', '#23252a', '#8d9096'], canPaint = id => !['ring', 'shield', 'engine'].includes(PARTS[id].kind) && !['cell', 'cellS', 'puffer', 'mast', 'truss'].includes(id);
 const stageOf = i => { let a = i, b = i + 1; while (a > 0 && PARTS[design[a].id].kind !== 'ring') a--; while (b < design.length && PARTS[design[b].id].kind !== 'ring') b++; return [a, b]; };
 function setT(k, v, sub, i = sel) {        // one adjustment on one part; null goes back to normal
@@ -264,7 +265,7 @@ $('preset').onchange = e => { const v = e.target.value, mine = store.get('mine',
 $('name').value = shipName; $('name').oninput = e => { shipName = e.target.value; store.set(SLOT[bay][1], shipName); }; $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
 // ---------- Screens ----------
-function mode(y, h = false) { view.lamp(null); $('view').style.cursor = ''; yard = y; home = y && h; document.body.className = home ? 'home' : y ? 'yard' : showMap ? 'fly map' : 'fly'; tip(null); if (y) setMap(false); keys.clear(); bar(); }
+function mode(y, h = false) { title = null; view.lamp(null); $('view').style.cursor = ''; yard = y; home = y && h; document.body.className = home ? 'home' : y ? 'yard' : showMap ? 'fly map' : 'fly'; tip(null); if (y) setMap(false); keys.clear(); bar(); }
 function toYard(h = false, k = bay) { if (walker) board(true); setBay(h ? 'yard' : k); view.clear(); mode(true, h); cur = null; drawLocks(); rebuild(); if (h) { view.yaw = -0.12; view.pitch = innerWidth < innerHeight ? 0.55 : 0.38; { const a = innerWidth / innerHeight; view.dist = view.sd = clamp(345 / a / (a < 1 ? 0.6 : 0.445), 430, 1000); } signs(); } else { view.yaw = 0.5; view.pitch = 0.06; view.sd = view.dist; } }
 const toHome = () => toYard(true);
 // the space center: each building is a door
@@ -296,13 +297,13 @@ function flyShip(id) {                  // take over a ship already out there, b
 function setMap(v) { showMap = v; $('map').hidden = !v; document.body.classList.toggle('map', v); pop(); map.grab = null; if (v) { map.fit(flight); planAge = 9; } map.hover = null; bar(); $('burn').hidden = !(v || flight.node); }
 let fresh = null, byHand = false;                      // Windows and Mac app: the version waiting to be installed
 function bar() {
-  const b = home ? [...(fresh ? [['update', 'Update ready']] : []), ['album', 'Stamps'], ['help', 'Controls'], ['snd', 'Sound'], ['full', 'Full screen']] : yard ? [['help', 'Controls'], ['snd', 'Sound'], ['full', 'Full screen'], ['yard', 'Space center']] : [['map', 'Orbit map', showMap], ['ships', 'Ships'], ...(career ? [['office', 'Jobs']] : []), ['help', 'Controls'], ['snd', 'Sound'], ['full', 'Full screen'], ['yard', 'Space center']];
+  const b = title ? [...(fresh ? [['update', 'Update ready']] : []), ['snd', 'Sound'], ['full', 'Full screen']] : home ? [...(fresh ? [['update', 'Update ready']] : []), ['album', 'Stamps'], ['snd', 'Sound'], ['full', 'Full screen'], ['pause', 'Menu']] : yard ? [['help', 'Controls'], ['snd', 'Sound'], ['full', 'Full screen'], ['yard', 'Space center'], ['pause', 'Menu']] : [['map', 'Orbit map', showMap], ['ships', 'Ships'], ...(career ? [['office', 'Jobs']] : []), ['snd', 'Sound'], ['full', 'Full screen'], ['yard', 'Space center'], ['pause', 'Menu']];
   $('menu').innerHTML = b.map(([k, n, p]) => { const t = k === 'snd' ? muted ? 'Sound is off' : 'Sound is on' : n; return `<button data-m="${k}" title="${t}" aria-label="${t}" ${p === undefined ? '' : `aria-pressed="${p}"`}>${svg(ICON[k === 'snd' && muted ? 'off' : k])}</button>`; }).join('');
   $('purse').innerHTML = home && career ? `<b>${money(career.money)}</b><b>${+career.points.toFixed(1)} research</b>` : ''; if (home) signs();
 }
 $('menu').onclick = e => { const m = e.target.dataset.m; e.target.blur(); if (m) act[m](); };
 const act = {
-  map: () => !yard && setMap(!showMap), ships, office: mission,
+  pause, map: () => !yard && setMap(!showMap), ships, office: mission,
   yard: () => { const f = flight; if (!yard && f.launched && !f.dead) { if (f.landed && f.body === Sim.HOME) return bringIn(); saveFlight(); toast(`${esc(f.label)} is still out there. Find it at Tracking.`); } toHome(); },
   snd: () => { muted = !muted; store.set('muted', muted); if (!muted) snd.on(); else try { speechSynthesis.cancel(); } catch {} bar(); },
   update: () => byHand ? ask(`<h2>Update ready</h2><p>Farpost ${esc(fresh)} could not install itself. You can download it and drag it to Applications. Your ships and rockets stay.</p>`, [['Open download page', () => desktop.install()], ['Later']]) : ask(`<h2>Update ready</h2><p>Farpost ${esc(fresh)} is downloaded. The game restarts and your ships and rockets stay. If you wait, it installs when you close the game.</p>`, [['Restart now', () => desktop.install()], ['Later']]),
@@ -405,6 +406,64 @@ function jobs() { if (!career || yard) return; for (const j of Career.check(care
 function over() { const gone = lost.map(q => esc(q.name)); fleet = fleet.filter(r => r.id !== cur); keep(); ask(`<h2>Lost in the post</h2><p>${flight.dead}</p><p>Flew for ${dur(flight.met)} and got as high as ${km(flight.maxAlt)}.</p>${gone.length ? `<p>Lost with the ship: ${gone.join(', ')}.${canRevert() ? ' Reverting brings them back.' : ''}</p>` : ''}`, [...(canRevert() ? [['Revert to launch', () => revert(true)]] : []), ...(quick ? [['Load quicksave', back]] : []), ['Back to assembly', () => canRevert() ? revert() : toYard()], ['Space center', toHome]]); }
 let lost = [];
 let quick = null; const back = () => { fleet = copy(quick.fleet); people = copy(quick.people); clock = quick.s.t; flags = store.get('flags', []); const l = quick.label; resume(quick.s, quick.id); flight.label = l; };
+
+// everything that belongs to one save, read from storage
+function read(id) {
+  slot = id; store.set('save', id); bay = 'yard'; past = []; future = []; sel = -1; cur = null; walker = null; pumpDir = 0; picked = null; start0 = null; quick = null; lost = []; trial = null; plan = {};
+  for (const k in PARTS) if (PARTS[k].custom) delete PARTS[k]; design = store.get('design2', null); cat = store.get('cat', 'Command'); got = store.get('got', []).filter(id => GOALS.some(g => g.id === id));
+  // rockets from the first, smaller-scale version keep a slot of their own
+  const h = s => { let v = 7; for (const c of s) v = v * 31 + c.charCodeAt(0) | 0; return v; }; if (!store.get('cleared', false) && !store.set('cleared', true) && design && [858614594,741246700,1595999319].includes(h(JSON.stringify(design)))) store.set('design2', design = []);     // the game used to load one of its own rockets for you
+  const old = store.get('design', null), mine = store.get('mine', {}); if (!design && Array.isArray(old) && old.length && !store.get('moved', false)) { mine[Object.keys(mine).length + 1] = old; store.set('mine', mine); store.set('moved', true); }
+  for (const q of store.get('custom', [])) Sim.makePart(q);
+  design = Plan.clean(design);
+  fleet = store.get('fleet', []); clock = store.get('clock', 0); flags = store.get('flags', []); career = store.get('career', null); $('name').value = shipName = store.get('name', ''); balanceOn = store.get('balance', false); trip = store.get('trip', { id: 'moon', land: true, back: true });
+  { const old = store.get('flight2', null); if (old) { fleet.push({ id: uid(), name: 'First ship', s: old }); clock = Math.max(clock, old.t); store.set('flight2', null); store.set('fleet', fleet); } }
+  people = store.get('people', null); school = store.get('school', null); learnt = store.get('learnt', []); if (!Array.isArray(people)) { people = []; for (const j in Career.JOBS) people.push(Career.recruit(people, j)); }
+}
+
+// ---------- Main menu, saves, settings and pause ----------
+let saves = store.get('saves', []), opts = { vol: 1, pic: 'auto', ...store.get('opts', {}) };
+const full = v => v && (typeof v === 'object' ? Object.keys(v).length : v), saveNow = () => saves.find(q => q.id === slot), byAge = () => [...saves].sort((a, b) => b.at - a.at);
+if (raw.get('saves') === null && ['design', 'design2', 'plane1', 'fleet', 'career', 'mine', 'custom', 'got', 'flight2'].some(k => full(peek('', k)))) saves.push({ id: '', name: 'My post office', at: Date.now() });     // somebody who played before there were saves
+const putSaves = () => store.set('saves', saves), touch = () => { const q = saveNow(); if (q) { q.at = Date.now(); putSaves(); keep(); } };
+function wipe(id) { for (const k of raw.keys(id)) raw.del(k); }
+const ago = t => { const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5 + 0.5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+const summary = q => { const c = peek(q.id, 'career', null), n = peek(q.id, 'fleet', []).length, g = peek(q.id, 'got', []).length; return [c ? `Career, ${money(c.money)}` : 'Free play', n && `${n} ship${n > 1 ? 's' : ''} out there`, g && `${g} stamp${g > 1 ? 's' : ''}`].filter(Boolean).join(', '); };
+function play(id) { read(id); touch(); presetList(); toHome(); snd.ding(); }
+const spareName = n => { let k = n, i = 2; while (saves.some(q => q.name === k)) k = `${n} ${i++}`; return k; };
+function newGame() {
+  ask(`<h2>New game</h2><label class="field">Name<input id="gname" maxlength="28" value="${esc(spareName('My post office'))}" autocomplete="off" spellcheck="false"></label><div class="kinds" role="radiogroup" aria-label="Kind of game"><label><input type="radio" name="kind" value="free" checked><b>Free play</b><small>Every part is unlocked and nothing costs money.</small></label><label><input type="radio" name="kind" value="career"><b>Career</b><small>Start with $100M, a few parts and small buildings. Fly jobs, do research and grow.</small></label></div>`, [['Start', () => {
+    const name = $('gname').value.trim() || 'My post office', hard = $('dlg').querySelector('[value=career]').checked, id = saves.some(q => !q.id) ? uid() : ''; wipe(id); saves.push({ id, name: spareName(name), at: Date.now() }); putSaves(); play(id); if (hard) { career = Career.fresh(); Career.offers(career); keep(); drawLocks(); rebuild(); bar(); } toast(`Welcome to ${esc(saveNow().name)}`);
+  }], ['Cancel']]); $('gname').select(); $('gname').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dlg').querySelector('.acts .main').click(); } };
+}
+function loadGame() {
+  panel(`<h2>Load game</h2><div class="list saves">${byAge().map(q => `<div><span><b>${esc(q.name)}</b><small>${summary(q)}. Played ${ago(q.at)}</small></span><button class="main" data-do="play" data-id="${q.id}">Play</button><button data-do="name" data-id="${q.id}">Rename</button><button data-do="copy" data-id="${q.id}">Copy</button><button data-do="del" data-id="${q.id}">Delete</button></div>`).join('')}</div>`, (a, id) => {
+    const q = saves.find(k => k.id === id); if (a === 'play') { $('dlg').close(); play(id); }
+    if (a === 'copy') { const to = uid(); for (const k of raw.keys(id)) raw.set(to + '.' + (id ? k.slice(id.length + 1) : k), raw.get(k)); saves.push({ id: to, name: spareName(q.name), at: q.at }); putSaves(); drawTitle(); loadGame(); }
+    if (a === 'name') ask(`<h2>Rename this save</h2><input id="gname" maxlength="28" aria-label="Name" value="${esc(q.name)}" autocomplete="off" spellcheck="false">`, [['Save', () => { q.name = $('gname').value.trim() || q.name; putSaves(); drawTitle(); loadGame(); }], ['Cancel', loadGame]]);
+    if (a === 'del') ask(`<h2>Delete ${esc(q.name)}?</h2><p>Its ships, rockets and career will be gone for good.</p>`, [['Keep it', loadGame], ['Delete it', () => { wipe(id); saves = saves.filter(k => k !== q); putSaves(); if (slot === id) read(byAge()[0]?.id ?? ''); drawTitle(); if (saves.length) loadGame(); }]]);
+  });
+}
+function look() { view.fixed = opts.pic !== 'auto'; if (view.fixed) view.scale = opts.pic === 'high' ? 1 : 0.5; else view.scale = 1; view.resize(innerWidth, innerHeight); }
+function settings(then) {
+  const isFull = document.fullscreenElement || document.webkitFullscreenElement;
+  ask(`<h2>Settings</h2><div class="opts"><label><span>Sound</span><select data-o="snd"><option value="1">On</option><option value="" ${muted ? 'selected' : ''}>Off</option></select></label><label><span>Volume</span><input type="range" data-o="vol" min="0.05" max="1" step="0.05" value="${opts.vol}"></label><label><span>Picture</span><select data-o="pic">${[['auto', 'Automatic'], ['high', 'Sharpest'], ['low', 'Fastest']].map(([k, n]) => `<option value="${k}" ${opts.pic === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label><span>Full screen</span><button data-full>${isFull ? 'Leave' : 'Turn on'}</button></label></div>`, [['Done', then]]);
+  $('dlg').oninput = $('dlg').onchange = e => { const k = e.target.dataset.o, v = e.target.value; if (k === 'snd' && !v !== muted) act.snd(); if (k === 'vol') { opts.vol = +v; snd.level(); if (e.type === 'change') snd.ding(); } if (k === 'pic' && e.type === 'change') { opts.pic = v; look(); } store.set('opts', opts); };
+  $('dlg').onclick = e => { if (e.target.matches('[data-full]')) { act.full(); e.target.textContent = isFull ? 'Turn on' : 'Leave'; } };
+}
+function drawTitle() {
+  const q = byAge()[0]; $('title').querySelector('nav').innerHTML = [...(q ? [['go', 'Continue', `${esc(q.name)}. ${summary(q)}`]] : []), ['new', 'New game'], ...(q ? [['load', 'Load game']] : []), ['set', 'Settings'], ['help', 'Controls'], ...(window.desktop ? [['quit', 'Quit']] : [])].map(([k, n, d]) => `<button data-t="${k}">${n}${d ? `<small>${d}</small>` : ''}</button>`).join('');
+}
+$('title').onclick = e => { const k = e.target.closest('[data-t]')?.dataset.t; snd.on(); ({ go: () => play(byAge()[0].id), new: newGame, load: loadGame, set: () => settings(), help: act.help, quit: () => window.close() })[k]?.(); };
+function toTitle() {
+  if (flight) { if (!yard && flight.launched && !flight.dead) saveFlight(); toHome(); touch(); } const n = store.get('scene', 0); store.set('scene', n + 1); view.clear(); view.marks(null); view.select(-1);
+  mode(true); const s = title = Title.scene(n); document.body.className = 'title'; view.setShip(s.f); view.ship.visible = true; view.walker = s.walker || null; view.flags = s.flags; view.yaw = s.yaw; view.pitch = s.pitch; view.dist = view.sd = s.dist * (innerWidth < innerHeight ? 1.15 : 1); $('coach').hidden = true; bar(); drawTitle(); $('title').querySelector('button').focus({ preventScroll: true });
+}
+function quicksave() { if (flight.dead || !flight.launched) return toast('Launch first.'); saveFlight(); quick = { s: flight.save(), fleet: copy(fleet), people: copy(people), id: cur, label: flight.label }; toast('Saved. J loads it.'); }
+function pause() {
+  const f = flight, fly = !yard; keys.clear();
+  ask(`<h2>${fly ? 'Paused' : esc(saveNow()?.name || 'Farpost')}</h2>${fly && canRevert() ? '<p>Reverting undoes this whole flight.</p>' : ''}`, [[fly ? 'Keep flying' : 'Keep playing'], ...(fly && f.launched && !f.dead ? [['Quicksave', quicksave]] : []), ...(fly && quick ? [['Load quicksave', back]] : []), ...(fly && canRevert() ? [['Revert to launch', () => revert(true)], ['Revert to assembly', () => revert()]] : []), ...(home ? [] : [['Space center', act.yard]]), ['Settings', () => settings(pause)], ['Controls', act.help], ['Save and go to main menu', toTitle]]); $('dlg').classList.add('pause');
+}
 
 // ---------- HUD ----------
 const MODES = [['hold', 'Hold'], ['pro', 'Forward'], ['retro', 'Back'], ['up', 'Up'], ['node', 'Burn'], ['nrm', 'North of orbit'], ['anti', 'South of orbit']];
@@ -546,17 +605,18 @@ const CODE = { Comma: ',', Period: '.', Equal: '=', Minus: '-', Slash: '/' }, ke
 addEventListener('keydown', e => {
   snd.on(); const k = keyOf(e);
   if ($('dlg').open) return;
+  if (title) { if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); const b = [...$('title').querySelectorAll('button')], i = b.indexOf(document.activeElement); b[(i + (k === 'arrowup' ? -1 : 1) + b.length) % b.length].focus(); } if (k === 'f') act.full(); return; }
   if (e.target.matches('select,textarea,input:not([type=range]),#sides input')) return;
   if (e.metaKey || e.altKey || e.ctrlKey && (yard || !CTRL && k !== 'control')) { keys.clear(); if (yard && k === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(e.shiftKey); } if (yard && k === 'y' && e.ctrlKey) { e.preventDefault(); undo(true); } return; }
   if (k === 'shift' && !e.repeat) shiftAt = performance.now();
   if (showMap && !yard && k === 'tab' && [document.body, ...cv].includes(document.activeElement)) { e.preventDefault(); keys.delete('shift'); map.cycle(e.shiftKey ? -1 : 1); return hud(true); }
   if (e.ctrlKey) e.preventDefault(); if (['escape', ' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault(); else if (k === 'tab' || k === 'enter') return;
-  if (home) { if (e.repeat || e.target.matches('#home button')) { if (k === ' ' && !e.repeat) e.target.click(); return; } if (k === ' ') toYard(false, 'yard'); if (k === 'f') act.full(); return; }
+  if (home) { if (e.repeat || e.target.matches('#home button')) { if (k === ' ' && !e.repeat) e.target.click(); return; } if (k === ' ') toYard(false, 'yard'); if (k === 'f') act.full(); if (k === 'escape') pause(); return; }
   if (yard) { if (k === ' ' && !e.repeat) { if (e.target.matches('button')) e.target.blur(); launch(); } if ((k === 'backspace' || k === 'delete') && sel >= 0) { e.preventDefault(); edit(() => { design.splice(sel, 1); sel = Math.min(sel, design.length - 1); }); } if (k === 'arrowup' || k === 'arrowdown') { sel = clamp(sel + (k === 'arrowup' ? -1 : 1), 0, design.length - 1); rebuild(); } if (k === 'c' && sel >= 0) edit(() => { design.splice(sel + 1, 0, copy(design[sel])); sel++; }); if (k === 'escape') { if (sel < 0) return toHome(); sel = -1; rebuild(); } if (k === 'f') act.full(); return; }
   keys.add(k); if (e.repeat) return; const f = flight; if (f.dead) return;
   if (walker) { ({ e: () => board(), v: () => board(), escape: () => board(), b: out.flag, r: out.dig, f: act.full })[k]?.(); return; }
   if ('inuoty'.includes(k) && f.auto) f.setAuto(null);
-  ({ ' ': () => f.stage(), v: stepOut, z: () => { f.thr = 1; f.setWarp(Math.min(f.warp, 2)); }, x: () => f.thr = 0, m: act.map, ',': () => warp(-1), '.': () => warp(1), p: chute, g: () => auto('ascend'), l: () => auto('land'), f: act.full, '1': () => setSas('hold'), '2': () => setSas('pro'), '3': () => setSas('retro'), '4': () => setSas('up'), '5': () => setSas('node'), '6': () => setSas('nrm'), '7': () => setSas('anti'), '/': () => { hop = null; f.setWarp(0); }, k: () => { if (f.dead || !f.launched) return toast('Launch first.'); saveFlight(); quick = { s: f.save(), fleet: copy(fleet), people: copy(people), id: cur, label: f.label }; toast('Saved. J loads it.'); }, j: () => quick ? back() : toast('No quicksave yet. K saves.'), backspace: () => { if (showMap) { map.look('ship'); hud(true); } }, delete: () => showMap && f.node && dropNode(), escape: () => menu ? pop() : showMap ? setMap(false) : ask('<h2>Paused</h2>' + (canRevert() ? '<p>Reverting undoes this whole flight.</p>' : ''), [['Keep flying'], ...(canRevert() ? [['Revert to launch', () => revert(true)], ['Revert to assembly', () => revert()]] : []), ['Space center', act.yard]]) })[k]?.();
+  ({ ' ': () => f.stage(), v: stepOut, z: () => { f.thr = 1; f.setWarp(Math.min(f.warp, 2)); }, x: () => f.thr = 0, m: act.map, ',': () => warp(-1), '.': () => warp(1), p: chute, g: () => auto('ascend'), l: () => auto('land'), f: act.full, '1': () => setSas('hold'), '2': () => setSas('pro'), '3': () => setSas('retro'), '4': () => setSas('up'), '5': () => setSas('node'), '6': () => setSas('nrm'), '7': () => setSas('anti'), '/': () => { hop = null; f.setWarp(0); }, k: quicksave, j: () => quick ? back() : toast('No quicksave yet. K saves.'), backspace: () => { if (showMap) { map.look('ship'); hud(true); } }, delete: () => showMap && f.node && dropNode(), escape: () => menu ? pop() : showMap ? setMap(false) : pause() })[k]?.();
 });
 addEventListener('keyup', e => { keys.delete(keyOf(e)); if (e.key === 'Meta') keys.clear(); });
 addEventListener('blur', () => keys.clear());
@@ -607,6 +667,7 @@ function handle(e) {
 let last = 0, saveT = 0, jobT = 0, coachT = 0;
 function frame(now) {
   requestAnimationFrame(frame); const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; if (document.hidden || dt <= 0) return; if (raw < 200) view.pace(raw);
+  if (title) { title.f.advance(dt); title.f.events.length = 0; title.age = (title.age || 0) + dt; view.yaw = title.yaw + title.turn * title.age + (title.turn ? 0 : 0.07 * Math.sin(title.age * 0.12)); $('mark').hidden = true; return view.render(title.f, dt, { title: true, ajar: true, lift: title.lift }); }
   const f = flight; paused = $('dlg').open;
   if (!yard && !paused) {
     if (walker) { const d = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); walker.step(dt, { f: d('w', 'arrowup') - d('s', 'arrowdown'), r: d('d', 'arrowright') - d('a', 'arrowleft'), u: d(' ', ' ') - d('c', 'c'), run: keys.has('shift') }, view.yaw); f.input.turn = f.input.pitch = f.input.roll = 0; f.setWarp(0); } else {
@@ -628,12 +689,12 @@ function frame(now) {
 window.desktop?.onUpdate((v, page) => { if (fresh === v) return; fresh = v; byHand = page; bar(); toast(page ? 'There is an update to download.' : 'An update is ready. It installs when you close the game.', '', 6000); });
 function size() { const w = innerWidth, h = innerHeight; view.resize(w, h); map.resize(w, h); if (!yard && showMap) map.fit(flight); bar(); }
 addEventListener('resize', size);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { snd.set(0, 0); if (!yard && flight.launched && !flight.dead) saveFlight(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { snd.set(0, 0); if (!title) touch(); if (!yard && flight.launched && !flight.dead) saveFlight(); } });
 addEventListener('pagehide', () => { if (!yard && flight.launched && !flight.dead) saveFlight(); });
 
 function start(d) {
-  drawLocks(); presetList(); rebuild(); size(); toHome(); { const g = View.courier(), k = photo({ mesh: g }, 200); $('crew').querySelector('img').src = k; endStudio(); } $('load').remove(); if (d && d.f) resume(d.f, d.id || uid());
-  window.claude?.hot?.snapshot?.(() => ({ f: !yard && !flight.dead ? flight.save() : null, id: cur })); window.game = { get flight() { return flight; }, view, map, launch, toYard, toHome, resume, get walker() { return walker; }, get fleet() { return fleet; }, get career() { return career; }, get people() { return people; }, get lesson() { return school; }, learn, revert, get bay() { return bay; }, get clock() { return clock; }, set design(d) { edit(() => { design = d; sel = -1; }); }, stepOut, target, flyShip }; requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+  const on = d && (d.f || d.on) && saves.length; read((on ? saves.find(q => q.id === store.get('save', '')) : null)?.id ?? byAge()[0]?.id ?? ''); drawLocks(); presetList(); look(); rebuild(); size(); if (on) toHome(); else toTitle(); { const g = View.courier(), k = photo({ mesh: g }, 200); $('crew').querySelector('img').src = k; endStudio(); } $('load').remove(); if (on && d.f) resume(d.f, d.id || uid());
+  window.claude?.hot?.snapshot?.(() => ({ on: !title, f: !title && !yard && !flight.dead ? flight.save() : null, id: cur })); window.game = { get title() { return title; }, get saves() { return saves; }, toTitle, get flight() { return flight; }, view, map, launch, toYard, toHome, resume, get walker() { return walker; }, get fleet() { return fleet; }, get career() { return career; }, get people() { return people; }, get lesson() { return school; }, learn, revert, get bay() { return bay; }, get clock() { return clock; }, set design(d) { edit(() => { design = d; sel = -1; }); }, stepOut, target, flyShip }; requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 }
 setTimeout(() => { try { window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {}); } catch (e) { $('load').innerHTML = '<h1>Farpost</h1><p>This browser could not start 3D graphics. Try the latest Safari or Chrome.</p>'; console.error(e); } }, 30);
 }
