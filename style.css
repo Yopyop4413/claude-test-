@@ -75,6 +75,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #outside{left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw}#outside button{min-height:42px}
 .out #dial,.out #stages,.out #acts,.out #res,.out #crew{display:none!important}
 #mark{position:fixed;transform:translate(-50%,-50%);pointer-events:none;width:34px;height:34px;border:2px solid var(--go);border-radius:6px}#mark span{position:absolute;top:36px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:600;font-size:14px;text-shadow:0 1px 4px #000,0 0 2px #000}
+#coach{width:252px;display:grid;gap:8px;left:50%;top:64px;transform:translateX(-50%);z-index:2;box-shadow:0 0 0 1px #0b0c0d,inset 0 4px 0 var(--sun),0 6px 20px rgba(0,0,0,.4);padding-top:14px}#coach div{display:flex;justify-content:space-between}#coach span{color:var(--soft)}#coach p{margin:0;font-size:16px}
+.yard #coach{left:auto;right:264px;top:68px;transform:none}.hire{flex-wrap:wrap}.fly #coach{left:232px;top:8px;transform:none;width:min(252px,calc(50vw - 380px))}.fly:has(#coach:not([hidden])) #toast{top:150px}.dim{opacity:.55}#sum button{min-height:30px}
 
 /* windows */
 dialog.card{inset:0;margin:auto;border:0;width:min(94vw,680px);max-height:88vh;overflow:auto;padding:26px 24px 22px;color:var(--ink)}dialog::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:var(--air)}dialog::backdrop{background:rgba(5,6,8,.55)}
@@ -87,13 +89,15 @@ dialog h2{font-size:34px;margin-bottom:10px}dialog h3{font-size:22px;margin:14px
 .cash{display:flex;gap:28px;margin-bottom:6px}.cash b{font:700 34px/1 "Barlow Condensed",Barlow,sans-serif;display:block}
 
 @media(max-width:1100px){#alt{left:236px;transform:none}#nums,#clock,#res,#acts,#stages{width:196px}#alt{left:212px;width:250px}#drum b{width:26px}}
+@media(max-width:1260px){.fly #coach{left:232px;top:104px;width:252px}}
 @media(max-width:900px){
+ .yard #coach{left:8px;right:auto;top:118px;width:200px}.fly #coach{left:212px}
  #craft{left:8px;right:8px;transform:none;width:auto;top:56px}#parts{width:auto;right:8px;top:auto;height:158px;flex-direction:column}#tabs{width:auto;grid-auto-flow:column;grid-auto-columns:40px;justify-content:start;padding:4px;overflow-x:auto}#tabs button{height:34px}
  #shelf{display:flex;overflow:auto hidden;padding:6px}#shelf h2{display:none}#shelf button{flex:none;width:92px;touch-action:pan-x}#shelf img{width:54px;height:54px}#ship{top:118px;bottom:174px;width:210px}#sum{left:8px;right:226px;bottom:174px;margin:0;max-width:none;gap:4px 14px}#sum .s{grid-template-columns:auto 40px auto}#tip{display:none!important}
  #stages,#acts,#res{width:176px}#stages{bottom:290px}#burn,#crew{bottom:290px}#nums{width:176px}#clock{width:196px}#list{max-height:30vh}
 }
-@media(max-width:700px){#alt{top:104px;left:8px;transform:none;width:236px}#nums{top:226px;width:176px}#toast{top:216px}#res{top:104px;width:auto;left:252px}#acts{top:270px}#home button{font-size:18px;padding:7px 10px}#home small{display:none}}
-@media(max-width:480px){
+@media(max-width:700px){.fly #coach{left:192px;top:270px;width:200px}#alt{top:104px;left:8px;transform:none;width:236px}#nums{top:226px;width:176px}#toast{top:216px}#res{top:104px;width:auto;left:252px}#acts{top:270px}#home button{font-size:18px;padding:7px 10px}#home small{display:none}}
+@media(max-width:480px){.step button{width:28px}.yard #coach{width:182px}.fly #coach{left:8px;top:210px;width:200px}
  #menu button{width:36px;height:36px}#bar{padding:0 8px;gap:8px}#bar strong{font-size:24px}#purse b{padding:5px 8px;font-size:13px}.fly #menu{flex-wrap:wrap;justify-content:end;width:120px;margin-top:44px}#clock{width:200px}
  #craft select,#redo{display:none}#ship{width:176px}#sum{right:192px}#list .s{padding:5px}#list .s svg{width:16px;height:16px}#sum .s,#sum .say{display:none}
  #dial{grid-template-columns:62px 34px 172px 34px;gap:5px;padding:6px 8px}#gauge{width:172px;height:172px}#modes button{min-height:36px;font-size:13px}#modes svg{width:16px;height:16px}#throttle{width:28px}#spd{min-width:150px}

@@ -218,7 +218,8 @@ class View {
     // tracking dish and post office, both named on the space center screen
     const dish = new T.Group(), bowl = new T.Mesh(new T.SphereGeometry(20, 36, 14, 0, 6.2832, 0, 1.05), std('#f1efe8', 0.6, 0.05, { side: T.DoubleSide })), horn = cyl(0.5, 0.5, 20, steel, 12, 8), head = new T.Group(); bowl.scale.y = -0.75; bowl.position.y = 15; head.add(bowl, horn, cyl(1.6, 1.6, 2.4, rust, 22, 16)); head.position.y = 24; head.rotation.set(0.5, 0, 0.55); dish.add(cyl(5, 8, 22, wall, 11, 24), box(30, 7, 18, wall, 0, 3.5, 6), box(30.4, 1.6, 18.4, std('#2a56c6', 0.7), 0, 6.4, 6), head); dish.position.set(-175, -2, -250); g.add(dish);
     const office = new T.Group(), roof = new T.Mesh(new T.CylinderGeometry(0.1, 26, 12, 4), std('#a33a3a', 0.8)); roof.rotation.y = Math.PI / 4; roof.position.y = 24; roof.scale.set(1.35, 1, 0.95); office.add(box(46, 18, 31, std('#cdb48c', 0.85), 0, 9, 0), roof, box(8, 11, 0.6, std('#2a56c6', 0.6), 0, 5.5, 15.8), box(16, 5, 0.6, wall, 0, 14.4, 15.8), cyl(0.3, 0.3, 34, steel, 17, 8)); for (const x of [-17, -10, 10, 17]) office.add(box(4, 6, 0.5, M.glass, x, 8, 15.7)); office.position.set(-78, -2, -110); office.rotation.y = 0.35; g.add(office);
-    this.spots = { yard: [165, 92, -330], pad: [0, 40, 0], ships: [-175, 46, -250], office: [-78, 30, -110] };
+    const house = new T.Group(); house.add(box(40, 15, 20, wall, 0, 7.5, 0), box(41, 1.6, 21, std('#d3273e', 0.7), 0, 15, 0), box(14, 8, 12, wall, -8, 19, 0), box(15, 1.2, 13, std('#2a56c6', 0.7), -8, 23.4, 0), box(5, 9, 0.6, dark, 0, 4.5, 10.2)); for (const y of [5, 11]) for (const x of [-16, -11, -6, 6, 11, 16]) house.add(box(3, 3, 0.5, M.glass, x, y, 10.1)); house.position.set(112, -2, -140); house.rotation.y = -0.2; g.add(house);
+    this.spots = { yard: [165, 92, -330], pad: [0, 40, 0], ships: [-175, 46, -250], crew: [104, 26, -140], office: [-78, 30, -110] };
     g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = !m.userData.flat; } }); this.scene.add(g); this.padH = groundAt(BODIES[HOME], 0, 1);
   }
   scatter() {
@@ -340,6 +341,11 @@ class View {
     this.r.shadowMap.autoUpdate = true; this.sun.castShadow = f.agl < 400 || this.sd < 260;
     // ship
     const com = comOf(f.secs); this.ship.rotation.z = f.ang - Math.PI / 2; this.body.position.y = -com;
+    {                                    // panels slide out once there is no wind to tear them off; wheels turn with the ground
+      if (this.gear !== this.body) { this.gear = this.body; this.wings = []; this.wheels = []; this.body.traverse(m => { if (m.userData.wing) this.wings.push(m); if (m.userData.wheel) this.wheels.push(m); }); }
+      const out = !o.yard && f.launched && (!f.inAir || f.landed) && !f.dead; this.open = clamp((this.open || 0) + (out ? dt : -dt * 2) * 0.4, 0, 1); for (const w of this.wings) w.scale.x = 0.05 + 0.95 * this.open; for (const w of this.wheels) w.rotation.z = (f.odo || 0) / 0.66;
+      if (f.drilling && dt && Math.random() < 0.6) for (const k of [-1, 1]) this.smoke.add(sa * k * 2.6 + ca * -com, -ca * k * 2.6 + sa * -com, 0, sa * k * 2 + ca, -ca * k * 2 + sa, Math.random() - 0.5, 1.2, 0.35, 0.9);
+    }
     const s = f.secs[0], rho = f.rho(), on = !f.dead && !o.yard; let F = 0;
     for (const m of this.flames) { const p = on && (s.lit || s.klit) ? (m.solid ? (s.klit && s.kf > 0 ? 1 : 0) : s.fuel > 0 ? f.lvl : 0) : 0; m.m.visible = p > 0; if (!p) continue; F = Math.max(F, p); const thin = 1 - Math.min(1, rho / 1.2), wide = 1 + thin ** 3 * (m.vac ? 3 : 7), L = m.r * (13 + 9 * p + thin ** 3 * 22) * (1 + 0.05 * Math.random()); m.m.scale.set(1, L, 1); m.m.material.uniforms.w.value = wide * 1.6; m.m.material.uniforms.t.value = this.time; m.m.material.uniforms.p.value = (0.45 + 0.55 * p) * (1 - 0.72 * thin ** 3); }
     Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) : 0;

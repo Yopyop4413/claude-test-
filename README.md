@@ -8,10 +8,14 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, move fuel, undock.
 - **Outside:** walk on the ground, float in orbit, plant flags, take samples.
 - **Career (optional):** jobs, money, readings, research and recovered parts.
+- **Power and radio:** solar panels, batteries and nuclear pots keep ships awake. Readings are sent home by antenna or dish, with relay ships for the far side of a world, or carried back.
+- **Rovers and mining:** drive on wheels, and make fuel from the ground.
+- **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has four step by step lessons.
+- **Revert:** undo a whole flight, back to the pad or to assembly.
 - **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan.
 
 **Real:** sizes, masses and distances of the worlds; day lengths; Earth's air density by height; engine efficiency and minimum throttle; drag through the speed of sound; heating; g-forces.
-**Simplified:** everything flies in one flat plane from the equator, orbits of worlds are perfect circles, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. The rockets are fictional.
+**Simplified:** everything flies in one flat plane from the equator, orbits of worlds are perfect circles, gravity comes from one world at a time, the rocket is a rigid body, and starting positions of the planets are made up. Power, radio range and mining speed are tuned for play, not real figures. The rockets are fictional.
 
 - `js/sim.js`: flight model, worlds, parts, docking, autopilot (no browser code)
 - `js/career.js`: jobs, research, money (no browser code)
@@ -24,5 +28,5 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds; do node test/sim.test.js $m & done; wait
-    for h in a b c d e f; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for m in math orbit moon mars dock land career worlds gear; do node test/sim.test.js $m & done; wait
+    for h in a b c d e f g h i; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
