@@ -1,7 +1,7 @@
 {
   "name": "farpost",
   "productName": "Farpost",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Rocket launch and spaceflight game",
   "author": "Farpost",
   "license": "UNLICENSED",
@@ -10,7 +10,7 @@
   "scripts": {
     "game": "node copy-game.js",
     "start": "npm run game && electron .",
-    "build": "npm run game && electron-builder --win --x64"
+    "build": "npm run game && electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
     "@fontsource/barlow": "^5.0.0",
@@ -20,12 +20,45 @@
   },
   "build": {
     "appId": "game.farpost.app",
-    "publish": null,
+    "publish": {
+      "provider": "github",
+      "owner": "yopyop4413",
+      "repo": "claude-test-",
+      "releaseType": "release"
+    },
     "productName": "Farpost",
-    "electronLanguages": ["en-US"],
-    "files": ["main.js", "game/**"],
-    "directories": { "output": "out", "buildResources": "build" },
-    "win": { "target": ["nsis", "zip"], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "artifactName": "Farpost-Setup.${ext}" }
+    "electronLanguages": [
+      "en-US"
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "update.js",
+      "game/**"
+    ],
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "artifactName": "Farpost-Setup.${ext}"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yopyop4413/claude-test-.git"
   }
 }

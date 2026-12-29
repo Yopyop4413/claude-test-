@@ -4,7 +4,11 @@ An original, realistic 3D rocket launch and spaceflight game. You run a post off
 
 **Play:** double-click `index.html` (Safari or Chrome). There is nothing to install and it works offline.
 
-**Windows app:** `cd windows && npm install && npm run build` makes `windows/out/Farpost-Setup.exe` (a one-click installer) and a zip that needs no install. On Linux the installer step needs Wine. The app is not code signed, so Windows shows a warning the first time. It works offline and keeps its own saves. In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W would close the tab.
+**Windows app:** `cd windows && npm install && npm run build` makes `windows/out/Farpost-Setup.exe` (a one-click installer) and a zip that needs no install. On Linux the installer step needs Wine. The app is not code signed, so Windows shows a warning the first time. It works offline, keeps its own saves and updates itself: the installed app looks at this repository's Releases page when it opens and every 4 hours, downloads in the background and installs when the game closes, or right away from the blue button. The zip does not update.
+
+**New Windows version:** raise `version` in `windows/package.json`, commit, then push a tag with the same number (`v1.1.0`). `.github/workflows/windows.yml` tests a real update on Windows and puts the installer on the Releases page. Local test: `node test-build.js <folder>`, then `node test-update.js <folder>`.
+
+In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W would close the tab.
 
 - **Build:** no ready-made rockets. Stack parts on an empty pad, or design tanks, engines, nose cones and frames in the workshop.
 - **Tune:** click a part to set its fuel, thrust limit, paint, and the kind, height and turn of what hangs on its sides (solid and liquid boosters, drop tanks). Copy, save and share stages and whole designs.

@@ -128,3 +128,4 @@ dialog h2{font-size:34px;margin-bottom:10px}dialog h3{font-size:22px;margin:14px
 @media(max-height:680px) and (min-width:481px){#dial{grid-template-columns:78px 40px 160px 40px}#gauge{width:160px;height:160px}#spd{min-width:150px}#modes button{min-height:36px}#modes svg{display:none}#list{max-height:28vh}}
 @media(prefers-reduced-motion:no-preference){#warps button,button{transition:background .12s}}
 @media(max-width:700px){.map #res,.map #nums,.map #acts,.map #burn .step{display:none}}   /* the map needs the room, and its handles do the same job */
+#menu [data-m=update]{background:var(--blue)}
