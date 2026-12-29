@@ -43,6 +43,13 @@ kbd{white-space:nowrap;font:600 13px/1 Barlow,sans-serif;background:var(--q);bor
 .star{width:22px;height:22px;fill:none;stroke:var(--soft);stroke-width:1.6;flex:none}.star.on{fill:var(--sun);stroke:var(--sun)}.stars{display:flex;gap:2px;flex:none!important}.goals,.learned{margin:6px 0 16px;padding:0;list-style:none;display:grid;gap:7px}.goals li{display:flex;gap:10px;align-items:center}.learned{padding-left:20px;list-style:disc}
 .missions>div>svg:first-child{width:52px;height:52px;flex:none}.missions .next{background:var(--q);border-radius:6px;padding-inline:10px;margin-inline:-10px}
 
+.pad :is(button,select,input):focus{outline:3px solid var(--sun);outline-offset:1px}
+/* flight report */
+.tops{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:14px}.tops span{display:block;color:var(--soft);font-size:14px}.tops b{font-size:20px}
+#plots{touch-action:pan-y}#plots figure{margin:0 0 6px}#plots figcaption{font-weight:600;font-size:14px}#plots svg{display:block;width:100%;font:500 13px Barlow,sans-serif;fill:var(--soft)}#plots path{fill:none}#plots .grid{stroke:var(--e);stroke-width:1}#plots .ev{stroke:var(--e);stroke-width:1;stroke-dasharray:2 4}#plots .ln{stroke:#6aa0ff;stroke-width:2;stroke-linejoin:round}#plots .hair{stroke:var(--ink);stroke-width:1}#plots .dot{fill:#6aa0ff;stroke:var(--p);stroke-width:2}
+#plots .read{margin:0 0 8px;min-height:1.4em;color:var(--soft)}#plots .read b{color:var(--ink)}.ends{display:flex;justify-content:space-between;padding:0 8px 0 84px;color:var(--soft);font-size:13px;margin-bottom:12px}
+h3+.events{list-style:none;margin:8px 0 16px;padding:0}.events button{display:flex;gap:14px;width:100%;min-height:32px;padding:0 6px;background:none;box-shadow:none;border:0;text-align:left;justify-content:flex-start;font-weight:500}.events button:hover{background:var(--q)}.events span{min-width:74px;color:var(--soft)}
+
 /* space center */
 #home button{position:fixed;transform:translate(-50%,-100%);display:grid;text-align:left;padding:9px 14px 10px;background:var(--p);box-shadow:0 0 0 1px #0b0c0d,inset 0 0 0 1px var(--e),0 6px 16px rgba(0,0,0,.35);font:700 22px/1.1 "Barlow Condensed",Barlow,sans-serif;white-space:nowrap}
 #home .pips{position:absolute;right:10px;top:12px}#home button:has(.pips){padding-right:52px}
