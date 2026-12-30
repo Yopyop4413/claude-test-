@@ -24,6 +24,7 @@ class Booster extends Flight {
     const u = unit(p), goal = turnZ(this.target0, w * (this.t + t)), e = mul(square0(add(goal, u, -1), u), b.R); return { t, e, hot };
   }
   get finDrag() { return 12; }
+  get ease() { return 1; }           // thr below already holds it to 5 g
   get dv() { const s = this.secs[0]; return s.F / s.mdot * Math.log(this.mass / (this.mass - s.fuel)); }
   set thr(v) { this._thr = v; } get thr() { const s = this.secs?.[0]; return s && s.F ? Math.min(this._thr, 48 * this.mass / s.F) : this._thr; }     // never harder than about 5 g
   steerHome(dir) { this.sas = 'hold'; this.braking = false; this.holdDir = unit(dir); }

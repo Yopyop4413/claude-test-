@@ -13,7 +13,8 @@ const TECH = [
   { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk', 'tankV', 'tankU', 'skua', 'albatross', 'urn', 'keg', 'ringW', 'cowl', 'griddle', 'holdW', 'churnW'], d: 'Workshop: every size and thrust.', need: 'lift' },
   { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab', 'dorm', 'truss'], d: 'The lab doubles every reading.', need: 'dock' },
   { id: 'plane', name: 'Wings', cost: 8, parts: ['cockpit', 'kite', 'wings', 'tail', 'gear', 'delta', 'gull'], d: 'Planes that take off from the runway.' },
-  { id: 'nuke', name: 'Nuclear engines', cost: 110, parts: ['petrel'], d: 'Workshop: nuclear engines.', need: 'giant' }
+  { id: 'nuke', name: 'Nuclear engines', cost: 110, parts: ['petrel'], d: 'Workshop: nuclear engines.', need: 'giant' },
+  { id: 'torch', name: 'Fusion torch', cost: 150, parts: ['condor'], d: 'The strongest engine there is, on a sip of fuel.', need: 'nuke' }
 ];
 TECH.splice(2, 0, { id: 'power', name: 'Solar power', cost: 5, parts: ['sails', 'cell', 'whip', 'stamps', 'cellS'], d: 'Keep cores awake and send readings from further away.' });
 TECH.push({ id: 'far', name: 'Deep space gear', cost: 35, parts: ['dish', 'rtg'], d: 'Radio and power for the far planets.', need: 'power' }, { id: 'rover', name: 'Wheels and mining', cost: 40, parts: ['wheels', 'drill'], d: 'Drive around, and make fuel where you land.', need: 'lander' }, { id: 'stars', name: 'Star drives', cost: 180, parts: ['tern', 'jar', 'cocoon', 'visor', 'lamp', 'godwit', 'jarW'], d: 'Everything a ship needs to cross to another star.', need: 'nuke' });

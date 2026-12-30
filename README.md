@@ -25,6 +25,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, undock.
 - **Autopilot fast forward:** the autopilot speeds up time by itself through climbs, long burns and coasts, and slows down when it matters. Press , and . to set a limit, or turn it off in Settings.
 - **Refueling:** pump fuel and thruster gas between docked ships, or through a Garden hose with no port at all, in orbit or landed side by side. Press Refuel next to a tanker and the autopilot flies there and fills up. Milk churn and Milk float tanks are made for tankers, and the engineer’s desk says how much a rocket can deliver.
+- **Condor:** a fusion torch. The strongest engine in the game and more than ten times as efficient as a normal one. It eases off at 5 g by itself.
 - **Stations:** pick a station with Build on, build a piece and press Launch: the game waits for the right moment, flies there and docks by itself. Drop the engine to free its port. A Sub office is a whole station core in one part. The Dock screen comes up by itself within 3 km and shows the port, your closing speed, how far off you are and what to do next. You can also dock ships to the four sides of a Sorting hub, or to a port on the nose or tail. Fly any ship in the stack, undock them in any order, and move crew between them.
 - **Cargo:** a Clamshell base wraps a fairing around what is above it, which splits open in space. Pack holds with mail crates, fuel drums, small satellites and a rover, then open the doors and unload them.
 - **Outside:** walk on the ground, float in orbit, plant flags, take samples.
@@ -70,6 +71,6 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back fuel hurry build route 'route far near' 'route far hot' 'route far big' 'route far small'; do node test/sim.test.js $m & done; wait; node test/plan.test.js
+    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back fuel hurry build condor route 'route far near' 'route far hot' 'route far big' 'route far small'; do node test/sim.test.js $m & done; wait; node test/plan.test.js
     for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky bars backs L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
     node test/monkey.js 1 60 orbit <picture folder>   # random buttons; also yard, moon, career, plane
