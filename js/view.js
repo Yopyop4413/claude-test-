@@ -319,9 +319,16 @@ class View {
       seen.add(rec.id); let m = this.near.get(rec.id); if (!m || m.userData.s !== rec.s) { if (m) this.scrap(rec.id); m = new T.Group(); const k = shipMesh(rec.s.secs); k.position.y = -comOf(rec.s.secs); m.add(k); m.userData.s = rec.s; this.scene.add(m); this.near.set(rec.id, m); }
       m.position.set(...D); pose(m.quaternion, rot(q.nose), rot(q.roof));
     }
+    this.hosepipe(f, o);
     for (const id of [...this.near.keys()]) if (!seen.has(id)) this.scrap(id);
     while (this.poles.length > this.flags.length) this.poles.pop().removeFromParent();
     this.flags.forEach((k, i) => { let m = this.poles[i]; if (!m || m.userData.kind !== (k.box ? 2 : k.crate ? 1 : 0)) { m?.removeFromParent(); m = this.poles[i] = k.box ? boxMesh() : k.crate ? new T.Group().add(Ship.itemMesh('crate').translateY(0.42)) : flagMesh(); m.userData.kind = k.box ? 2 : k.crate ? 1 : 0; } if (k.box) { const l = m.children[0]; l.scale.x = l.scale.z = Math.max(1, m.position.length() / 160); l.material.opacity = 0.2 + 0.1 * Math.sin(this.time * 3); } if (!m.parent) this.scene.add(m); const b = f.b; m.visible = !o.yard && k.body === f.body && f.agl < 5000; if (!m.visible) return; const l = k.z / b.R, u = k.u || [Math.cos(l) * Math.cos(k.a), Math.cos(l) * Math.sin(k.a), Math.sin(l)]; m.position.set(...add(mul(u, b.R + height(b, ...u)), f.pos, -1)); if (m.position.length() > 9e3) m.visible = false; const E = east(u); m.quaternion.setFromRotationMatrix(M4.makeBasis(vec(E), vec(u), vec(cross3(E, u)))); });
+  }
+  hosepipe(f, o) {                     // the hose between two ships, hanging in a loose curve, with fuel running through it
+    const id = !o.yard && f.flow && (f.flow.from ?? f.flow.to), m = id && this.near.get(id); if (!m) { if (this.hose) this.hose.visible = false; return; }
+    if (!this.hose) { this.hose = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ color: 0xd8a526, roughness: 0.6 })); this.hose.frustumCulled = false; this.scene.add(this.hose); }
+    const a = new T.Vector3(), b = m.position.clone(), d = b.length() || 1, dir = b.clone().divideScalar(d); a.addScaledVector(dir, 2); b.addScaledVector(dir, -2); const up = f.landed ? vec(f.up) : vec(f.roof), mid = a.clone().add(b).multiplyScalar(0.5).addScaledVector(up, (f.landed ? -1 : 1) * Math.min(d * 0.14, f.landed ? 2 : 9) + Math.sin(this.time * 1.4) * 0.3);
+    this.hose.geometry.dispose(); this.hose.geometry = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, b), 28, 0.14 + 0.025 * Math.sin(this.time * 9), 8); this.hose.visible = true;
   }
   scrap(id) { const m = this.near.get(id); if (!m) return; m.traverse(k => k.isMesh && k.geometry.dispose()); this.scene.remove(m); this.near.delete(id); }
   makeCanopy() {

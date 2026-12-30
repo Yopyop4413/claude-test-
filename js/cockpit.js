@@ -41,7 +41,7 @@ function alerts(f, link) {
   if (f.q > 32 && f.thr > 0.75) c('HI AIR PRESS', 'REDUCE THRUST'); if (f.gf > 6) c('G LOAD HI', f.thr > 0.3 ? 'REDUCE THRUST' : ''); if (link && !link.ok && !f.flat) c('COM NO SIGNAL', ''); if (f.floor) c('A.FLOOR', 'ADD SPEED');
   return l.sort((a, b) => b.lv - a.lv);
 }
-const memos = (f, link) => [f.count !== null && 'COUNTDOWN', !f.launched && f.count === null && 'T.O. CONFIG NORMAL', f.dest != null && `NAV ${BODIES[f.dest].name.toUpperCase()}`, f.secs.some(s => s.gear) && f.alt < 3e3 && 'LDG GEAR DN', f.secs.some(s => s.legs) && f.low && !f.plane && 'LEGS', f.brakes && (f.landed || f.rolling ? 'BRAKES ON' : 'SPD BRK'), f.flapping && 'AIR BRAKES', f.chute && 'CANOPY OUT', f.lamps && 'LIGHTS ON', f.drilling && 'MILL ON', link?.ok && 'RADIO LINKED'].filter(Boolean);
+const memos = (f, link) => [f.flow && 'FUEL XFER', f.count !== null && 'COUNTDOWN', !f.launched && f.count === null && 'T.O. CONFIG NORMAL', f.dest != null && `NAV ${BODIES[f.dest].name.toUpperCase()}`, f.secs.some(s => s.gear) && f.alt < 3e3 && 'LDG GEAR DN', f.secs.some(s => s.legs) && f.low && !f.plane && 'LEGS', f.brakes && (f.landed || f.rolling ? 'BRAKES ON' : 'SPD BRK'), f.flapping && 'AIR BRAKES', f.chute && 'CANOPY OUT', f.lamps && 'LIGHTS ON', f.drilling && 'MILL ON', link?.ok && 'RADIO LINKED'].filter(Boolean);
 
 // ---------- Primary flight display ----------
 function pfd(cv, f, o) {

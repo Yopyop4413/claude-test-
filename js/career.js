@@ -9,8 +9,8 @@ const TECH = [
   { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo', 'flask', 'midge', 'plover', 'trunk', 'thimble', 'clam', 'hold'], d: 'Workshop: vacuum engines.' },
   { id: 'solid', name: 'Side boosters', cost: 14, parts: ['kettle', 'samovar'], d: 'Cheap push for liftoff.', need: 'lift' },
   { id: 'lander', name: 'Landers', cost: 22, parts: ['wren', 'legs', 'packs', 'perch', 'flaps'], d: 'Workshop: lander engines.', need: 'upper' },
-  { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'puffer', 'hub'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
-  { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk', 'tankV', 'tankU', 'skua', 'albatross', 'urn', 'keg', 'ringW', 'cowl', 'griddle', 'holdW'], d: 'Workshop: every size and thrust.', need: 'lift' },
+  { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'hose', 'puffer', 'hub', 'churn'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
+  { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk', 'tankV', 'tankU', 'skua', 'albatross', 'urn', 'keg', 'ringW', 'cowl', 'griddle', 'holdW', 'churnW'], d: 'Workshop: every size and thrust.', need: 'lift' },
   { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab', 'dorm', 'truss'], d: 'The lab doubles every reading.', need: 'dock' },
   { id: 'plane', name: 'Wings', cost: 8, parts: ['cockpit', 'kite', 'wings', 'tail', 'gear', 'delta', 'gull'], d: 'Planes that take off from the runway.' },
   { id: 'nuke', name: 'Nuclear engines', cost: 110, parts: ['petrel'], d: 'Workshop: nuclear engines.', need: 'giant' }
@@ -56,7 +56,7 @@ function read(c, f, kind = situation(f)) { const v = worth(c, f, kind), k = f.b.
 function makeJob(c) {
   const R = Math.random, lvl = c.done, pick = a => a[Math.floor(R() * a.length)], id = 'j' + ++c.n;
   const worlds = ['moon', ...(lvl > 6 ? ['mars', 'venus'] : []), ...(lvl > 9 ? ['mercury', 'jupiter'] : []), ...(lvl > 12 ? ['io', 'europa', 'ganymede', 'titan', 'saturn', 'callisto', 'ceres'] : []), ...(lvl > 16 ? ['enceladus', 'uranus', 'neptune', 'triton', 'pluto'] : []), ...(c.tech.includes('stars') ? ['proxb', 'proxd', 'barnb', 'barne', 'trape', 'trapf'] : [])], solid = worlds.filter(w => !BODIES[idx(w)].gas);
-  const kinds = [...(lvl < 4 ? ['alt'] : []), ...(lvl > 0 ? ['orbit', 'home'] : []), ...(lvl > 2 ? ['fly', 'dock'] : []), ...(lvl > 3 ? ['round', 'drop', 'walk'] : []), ...(c.tech.includes('rover') ? ['drive', 'mine'] : []), ...(c.tech.includes('plane') ? ['air', 'air'] : []), ...(lvl > 1 ? ['polar'] : []), ...(c.tech.includes('upper') && lvl > 1 ? ['sat', 'haul'] : []), ...(c.tech.includes('dock') && lvl > 3 ? ['station', 'stock', 'rescue', 'grab'] : []), ...(c.tech.includes('dock') && c.tech.includes('rover') ? ['rock'] : []), ...(lvl > 1 ? ['stay'] : []), ...(lvl > 2 ? ['snap'] : []), ...(c.tech.includes('upper') && c.tech.includes('power') && lvl > 3 ? ['high'] : [])], k = pick(kinds), w = pick(worlds), s = pick(solid), far = q => 0.55 + 0.45 * FAR[q];
+  const kinds = [...(lvl < 4 ? ['alt'] : []), ...(lvl > 0 ? ['orbit', 'home'] : []), ...(lvl > 2 ? ['fly', 'dock'] : []), ...(lvl > 3 ? ['round', 'drop', 'walk'] : []), ...(c.tech.includes('rover') ? ['drive', 'mine'] : []), ...(c.tech.includes('plane') ? ['air', 'air'] : []), ...(lvl > 1 ? ['polar'] : []), ...(c.tech.includes('upper') && lvl > 1 ? ['sat', 'haul'] : []), ...(c.tech.includes('dock') && lvl > 3 ? ['station', 'stock', 'rescue', 'grab', 'milk'] : []), ...(c.tech.includes('dock') && c.tech.includes('rover') ? ['rock'] : []), ...(lvl > 1 ? ['stay'] : []), ...(lvl > 2 ? ['snap'] : []), ...(c.tech.includes('upper') && c.tech.includes('power') && lvl > 3 ? ['high'] : [])], k = pick(kinds), w = pick(worlds), s = pick(solid), far = q => 0.55 + 0.45 * FAR[q];
   if (k === 'alt') { const n = [30, 60, 90, 120, 180, 250][Math.min(5, lvl + Math.floor(R() * 4))]; return { id, k, n, pay: PAY(45 + Math.round(n * 0.3)), text: `Fly higher than ${n} km` }; }
   if (k === 'orbit') { const lo = 160 + Math.floor(R() * 8) * 40, hi = lo + 120; return { id, k, lo, hi, pay: PAY(150 + Math.round(lo * 0.12)), text: `Park a ship in Earth orbit, all of it between ${lo} and ${hi} km` }; }
   if (k === 'air') { const n = 20 + 10 * Math.floor(R() * 9), h = 4 + Math.floor(R() * 7); return R() < 0.5 ? { id, k, n, h: 0, pay: PAY(90 + n), text: `Fly a plane ${n} km out, then land it back on the runway` } : { id, k, n: 0, h, pay: PAY(80 + h * 8), text: `Take a plane above ${h} km, then land it back on the runway` }; }
@@ -65,6 +65,7 @@ function makeJob(c) {
   if (k === 'haul') { const n = 1 + Math.floor(R() * 3); return { id, k, w: s, n, pay: PAY(Math.round((600 + 70 * n) * far(s))), text: `Unload ${n > 1 ? n + ' Mail crates' : 'a Mail crate'} on ${the(BODIES[idx(s)])}` }; }
   if (k === 'station') { const n = 3 + Math.floor(R() * 3); return { id, k, n, pay: PAY(260 + 130 * n), text: `Join ${n} ships into a station in Earth orbit` }; }
   if (k === 'stock') { const n = 2 + Math.floor(R() * 3); return { id, k, n, pay: PAY(260 + 50 * n), text: `Dock in Earth orbit and hand over ${n} Mail crates` }; }
+  if (k === 'milk') { const n = 10 * (1 + Math.floor(R() * 4)); return { id, k, n, pay: PAY(280 + 7 * n), text: `Pump ${n} t of propellant from one ship to another in Earth orbit` }; }
   if (k === 'rescue') { const v = lvl > 8 && R() < 0.4 ? 'moon' : 'earth'; return { id, k, w: v, pay: PAY(v === 'moon' ? 1400 : 620), text: `Rescue a courier stranded in orbit around ${the(BODIES[idx(v)])}, and bring them home` }; }
   if (k === 'grab') return { id, k, pay: PAY(420), text: 'Dock with a space rock' };
   if (k === 'rock') { const n = 2 + Math.floor(R() * 4); return { id, k, n, pay: PAY(480 + 60 * n), text: `Mine ${n} t of fuel from a space rock` }; }
@@ -80,7 +81,7 @@ function makeJob(c) {
   if (k === 'mine') return { id, k, w: s, pay: PAY(Math.round(780 * far(s))), text: `Make 10 t of fuel on ${the(BODIES[idx(s)])}` };
   return { id, k, w: s, pay: PAY(Math.round(720 * far(s))), text: `Walk on ${the(BODIES[idx(s)])}` };
 }
-function offers(c) { for (let i = 0; c.offers.length < 4 && i < 40; i++) { const j = makeJob(c); j.pay = Math.round(j.pay * (0.9 + (c.rep ?? 20) / 200) / 5) * 5; if (![...c.offers, ...c.taken].some(q => q.text === j.text || q.k === j.k && ['orbit', 'dock', 'home', 'polar', 'air', 'station', 'stock', 'rescue', 'grab', 'rock', 'stay', 'high'].includes(j.k))) c.offers.push(j); } return c.offers; }
+function offers(c) { for (let i = 0; c.offers.length < 4 && i < 40; i++) { const j = makeJob(c); j.pay = Math.round(j.pay * (0.9 + (c.rep ?? 20) / 200) / 5) * 5; if (![...c.offers, ...c.taken].some(q => q.text === j.text || q.k === j.k && ['orbit', 'dock', 'home', 'polar', 'air', 'station', 'stock', 'rescue', 'grab', 'milk', 'rock', 'stay', 'high'].includes(j.k))) c.offers.push(j); } return c.offers; }
 function take(c, id, t) { const i = c.offers.findIndex(j => j.id === id); if (i < 0 || c.taken.length >= cap(c, 'mission')) return false; const j = c.offers.splice(i, 1)[0]; j.t = t; j.adv = Math.round(j.pay * 0.2); c.money += j.adv; c.taken.push(j); offers(c); return true; }
 function drop(c, id) { const j = c.taken.find(q => q.id === id); if (!j) return; c.money -= j.adv; trust(c, -4); c.taken = c.taken.filter(q => q !== j); offers(c); }
 function met(j, f, walking) {
@@ -88,6 +89,7 @@ function met(j, f, walking) {
   switch (j.k) {
     case 'sat': return on && !f.landed && f.others.some(o => o.name.startsWith('Pocket satellite') && o.s.t - (o.s.met || 0) >= j.t - 1 && o.s.body === f.body && !o.s.landed && orbits(o.s)); case 'station': return on && !f.landed && f.joined >= j.n && f.t >= j.t && !f.thrusting && o.pe > f.b.floor;
     case 'high': return f.others.some(o => o.name.startsWith('Pocket satellite') && o.s.t - (o.s.met || 0) >= j.t - 1 && o.s.body === S.HOME && !o.s.landed && orbits(o.s) && S.orbit(o.s, BODIES[S.HOME].mu).pe - BODIES[S.HOME].R > j.n * 1e6);
+    case 'milk': return after && on && !f.landed && Math.abs(f.gave || 0) >= j.n - 0.01;
     case 'rescue': return f.body === S.HOME && f.landed && f.crew.includes(j.who); case 'grab': return f.t >= j.t && f.kit.rock > 0; case 'rock': return f.t >= j.t && f.kit.rock > 0 && f.made >= j.n;
     case 'stay': return after && on && !f.landed && !f.thrusting && f.crew.length >= j.n && f.met >= j.d * 86400 && o.pe > f.b.floor; case 'snap': return after && !!f.snaps?.[j.w];
     case 'haul': return after && f.landed && on && (f.given?.[j.w] || 0) >= j.n; case 'stock': return after && on && !f.landed && (f.given?.dock || 0) >= j.n;

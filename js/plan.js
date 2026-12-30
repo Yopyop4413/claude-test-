@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const S = root.Sim || require('./sim.js'), { PARTS, BODIES, HOME, G0, clamp } = S, esc = Math.sqrt;
-const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'stamps', 'flaps'], TURNS = [...MOVES, 'legs', 'wheels'];
+const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps', 'hose'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'stamps', 'flaps', 'hose'], TURNS = [...MOVES, 'legs', 'wheels'];
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), num = (v, lo, hi) => Number.isFinite(+v) ? clamp(+v, lo, hi) : null;
 
 // ---------- Trips ----------
@@ -11,6 +11,13 @@ const LEO = 200e3, circ = (b, h) => esc(b.mu / (b.R + h)), low = b => b.gas ? b.
 const hop = (b, h, inf) => esc(inf * inf + 2 * b.mu / (b.R + h)) - circ(b, h);       // between a low orbit and leaving with speed to spare
 const ellipse = (mu, a, r) => esc(mu * (2 / r - 1 / a));
 const ascent = b => b.id === 'earth' ? 9400 : 1.1 * circ(b, low(b)) + ({ venus: 19000, titan: 1500, mars: 400 }[b.id] || 0);   // the last part is a rough allowance for drag
+// How much propellant a rocket still has once it is in orbit, in tonnes: what a tanker can hand over. Null if it never gets there.
+function haul(design, need = ascent(BODIES[HOME])) {
+  const secs = S.assemble(design), st = S.stats(design).stages, sum = l => l.reduce((a, s) => a + (s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel) ? 0 : s.fuel) + (s.kn && !S.KB(s).F ? s.kn * s.kf : 0), 0);
+  const pad = S.stats(design, 1).stages[0]; if (!pad || !(pad.F > pad.mass * G0)) return null;      // never leaves the pad
+  for (let i = 0; i < st.length; i++) { let used = 0; for (const b of st[i].burns) { if (b.dv >= need) return Math.max(0, sum(secs.slice(i)) - used - b.m0 * (1 - Math.exp(-need * b.md / b.F))); need -= b.dv; used += b.md * b.t; } }
+  return null;
+}
 const CROSS = 6e6;                      // 1% of light speed, there and stopped again
 function trip(id, o = {}) {                 // o: land, back
   const E = BODIES[HOME], b = BODIES.find(q => q.id === id) || E, legs = [{ k: 'up', name: 'Climb to orbit', dv: 9400, body: HOME }]; if (b === E) return legs;
@@ -123,6 +130,6 @@ function* tryout(design) {
   const st = f.secs.map((s, i) => { const B = s.F ? S.burns(s, S.massOf(f.secs.slice(i))) : []; return B.reduce((a, b) => a + b.dv, 0); });
   return { ok, end: ok ? '' : end || 'It never reached orbit.', log, marks, maxQ: f.maxQ, peak, high: Math.max(f.maxAlt, f.alt), t: f.met, left: st.reduce((a, b) => a + b, 0), pe: o.pe - f.b.R, ap: o.ap - f.b.R };
 }
-const api = { trip, fit, advice, balance, clean, pack, unpack, tryout, ascent, SLOTS, MOVES, TURNS };
+const api = { haul, trip, fit, advice, balance, clean, pack, unpack, tryout, ascent, SLOTS, MOVES, TURNS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -298,6 +298,7 @@ const PARTS = {};
   { id: 'rtg', name: 'Ember pot', kind: 'side', slot: 'rtg', n: 1, dry: 0.09, d: 'Nuclear heat into power, day or night, anywhere.' },
   { id: 'whip', name: 'Whisker antenna', kind: 'side', slot: 'whip', n: 1, dry: 0.03, d: 'Radio that reaches past the Moon. Relays other ships.' },
   { id: 'dish', name: 'Big ear dish', kind: 'side', slot: 'dish', n: 1, dry: 0.25, d: 'Radio that reaches every planet. Relays other ships.' },
+  { id: 'hose', name: 'Garden hose', kind: 'side', slot: 'hose', n: 1, max: 1, dry: 0.12, d: 'Moves fuel to or from any ship close by, in orbit or on the ground. Neither ship needs a port.' },
   { id: 'wheels', name: 'Wheels', kind: 'side', slot: 'wheels', n: 4, dry: 0.14, d: 'Land on them, then drive with W S and steer with A D.' }
   , { id: 'cockpit', name: 'Swallow cockpit', kind: 'command', h: 5.4, r: 1.85, dry: 2.6, gas: 0.3, d: 'Pointed cabin for two. Made for planes.' },
   { id: 'kite', name: 'Kite jet', kind: 'engine', h: 4.6, r: 1.6, dry: 3, J: 260, isp: 2400, d: 'Breathes air, so it sips fuel. Only works in Earth’s air, below about 24 km.' },
@@ -314,6 +315,8 @@ const PARTS = {};
   { id: 'tankT', name: 'Thimble tank', kind: 'tank', h: 1.5, r: 1.1, dry: 0.3, fuel: 5, d: '5 t of propellant. Narrow.' },
   { id: 'tankC', name: 'Flagon tank', kind: 'tank', h: 5.5, r: 1.1, dry: 0.95, fuel: 20, d: '20 t of propellant. Narrow.' },
   { id: 'tankV', name: 'Bucket tank', kind: 'tank', h: 8.5, r: 2.8, dry: 7.9, fuel: 200, d: '200 t of propellant. Between the slim tanks and the barrels.' },
+  { id: 'churn', name: 'Milk churn', kind: 'tank', h: 10.6, r: 1.85, dry: 2.3, fuel: 110, c: 5.5, d: '110 t of propellant in a thin, light shell. Made for tankers: more of what you launch is fuel.' },
+  { id: 'churnW', name: 'Milk float', kind: 'tank', h: 12, r: 4.2, dry: 14, fuel: 680, c: 26, d: '680 t of propellant in a light shell, for big tankers and fuel depots. Wide.' },
   { id: 'tankU', name: 'Cauldron tank', kind: 'tank', h: 17, r: 2.8, dry: 15.6, fuel: 400, d: '400 t of propellant. Same width as the Bucket.' },
   { id: 'midge', name: 'Midge', kind: 'engine', h: 1, r: 0.6, dry: 0.08, F: 25, isp: 315, sl: 90, minT: 0.2, d: 'Tiny vacuum engine for small probes.' },
   { id: 'plover', name: 'Plover', kind: 'engine', h: 2.2, r: 1.05, dry: 0.5, F: 420, isp: 342, sl: 115, minT: 0.3, d: 'Vacuum engine for narrow upper stages.' },
@@ -362,7 +365,7 @@ const cost = p => Math.max(0.1, p.c ?? (p.kind === 'command' ? 4 : 0) + p.dry * 
 // what hangs in a side slot: boosters come in kinds, everything else is named after its slot
 const sideId = (d, k) => k === 'kettles' ? d.t?.kb && PARTS[d.t.kb] ? d.t.kb : 'kettle' : k, KB = s => PARTS[s.kb] || PARTS.kettle;
 const priceOf = design => design.reduce((s, d) => s + cost(PARTS[d.id]) + Object.entries(packed(d.id, d.t?.load)).reduce((q, [k, n]) => q + n * LOADS[k].c, 0) + Object.entries(d.side || {}).reduce((q, [k, n]) => q + n * cost(PARTS[sideId(d, k)]), 0), 0);
-const BASEY = { fins: h => -h / 2 + 2.6, packs: h => h * 0.1, sails: h => h * 0.12, rtg: h => -h * 0.05, whip: h => h * 0.2, dish: h => h * 0.22, lamp: h => h * 0.3, delta: h => -h * 0.05, tail: h => -h / 2 + 2.1, stamps: () => 0, flaps: h => h / 2 - Math.min(1.1, h / 2) };   // where side parts sit until you move them
+const BASEY = { fins: h => -h / 2 + 2.6, packs: h => h * 0.1, sails: h => h * 0.12, rtg: h => -h * 0.05, whip: h => h * 0.2, dish: h => h * 0.22, lamp: h => h * 0.3, delta: h => -h * 0.05, tail: h => -h / 2 + 2.1, stamps: () => 0, hose: h => -h * 0.12, flaps: h => h / 2 - Math.min(1.1, h / 2) };   // where side parts sit until you move them
 // Parts the player designs. Size sets fuel; thrust and type set weight, as they do for real hardware.
 const ETYPE = { lift: { name: 'Liftoff', isp: 311, sl: 283, twr: 125, minT: 0.4 }, vac: { name: 'Vacuum', isp: 352, sl: 125, twr: 105, minT: 0.4 }, land: { name: 'Lander', isp: 325, sl: 110, twr: 45, minT: 0.1 }, nuke: { name: 'Nuclear', isp: 900, sl: 300, twr: 9, minT: 0.3 } };
 function makePart(q) {
@@ -381,8 +384,8 @@ function makePart(q) {
 // a split ring takes the width of the stage it sits on
 const fit = (design, i) => { const at = k => design[k] && PARTS[design[k].id]; let a = i + 1; while (at(a)?.kind === 'ring' || at(a)?.clam) a++; if (at(a)) return at(a).r; a = i - 1; while (at(a)?.kind === 'ring' || at(a)?.clam) a--; return (at(a) || PARTS[design[i].id]).r; };
 // how far side parts stick out, for the fairing that has to clear them
-const REACH = { legs: 2.3, fins: 2.65, wheels: 1.2, sails: 0.4, rtg: 0.8, whip: 0.8, dish: 1.9, lamp: 1.1, packs: 0.6, stamps: 0.1, flaps: 0.3 };
-const BUMP = { dish: 6, lamp: 1, hub: 7, truss: 9, sails: 0.8, rtg: 0.5, whip: 0.2 };      // square metres of drag
+const REACH = { legs: 2.3, fins: 2.65, wheels: 1.2, sails: 0.4, rtg: 0.8, whip: 0.8, dish: 1.9, lamp: 1.1, packs: 0.6, stamps: 0.1, hose: 0.6, flaps: 0.3 };
+const BUMP = { dish: 6, lamp: 1, hose: 0.3, hub: 7, truss: 9, sails: 0.8, rtg: 0.5, whip: 0.2 };      // square metres of drag
 const shellOf = (design, i, r, y) => {      // the shell a clamshell base carries: y is where it starts
   const up = design.slice(0, i); if (!up.length) return null;
   const R = Math.max(r, ...up.map((d, k) => (PARTS[d.id].kind === 'ring' ? r : PARTS[d.id].r) + Math.max(0.2, ...Object.keys(d.side || {}).filter(q => d.side[q]).map(q => (REACH[q] || 0) + 0.15)))), L = up.reduce((a, d) => a + PARTS[d.id].h, 0) + 0.3, h = L + R * 1.6;
@@ -466,7 +469,22 @@ function mateSec(rec, at, k, j, t) {        // a whole ship as one section of th
   return { items: ms.flatMap(s => s.items.map(i => ({ ...i, y: Y(i.y), idx: -1 }))), dry, my: Y(sum(s => s.dry * s.my + kMass(s) * s.ky) / dry), fuel, fy: Y(fuel ? sum(s => s.fuel * s.fy) / fuel : comOf(ms)), cap: sum(s => s.cap), F: 0, mdot: 0, mdsl: 0, minT: 0, fins: 0, legs: 0, kn: 0, kf: 0, ky: 0, kgone: false, lit: false, chutes: 0, shield: false, cargo: sum(s => s.cargo), command: 1, r: wide, y0: Math.min(...e) - w, y1: Math.max(...e) + w, mate: { id: rec.id, name: rec.name, s: strip(rec.s), at, k, j, t } };
 }
 // fuel moved while docked is shared out over the other ship's tanks again
-const pourBack = s => { const share = s.cap ? s.fuel / s.cap : 0; for (const q of s.mate.s.secs) q.fuel = q.cap * share; s.mate.s.crew ||= []; return s.mate; };
+const pourBack = s => { if (Math.abs(s.mate.s.secs.reduce((a, q) => a + q.fuel, 0) - s.fuel) > 1e-6) { const share = s.cap ? s.fuel / s.cap : 0; for (const q of s.mate.s.secs) q.fuel = q.cap * share; } s.mate.s.crew ||= []; return s.mate; };
+// Every single tank on a ship and on whatever is docked to it, as { n, cap, star, add }. Drop tanks and liquid boosters count, solid ones cannot be filled.
+const isStar = s => s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel);
+function tanksOf(secs, deep) {
+  return secs.flatMap(s => {
+    if (s.mate) { pourBack(s); return tanksOf(s.mate.s.secs, true); } const out = [], k = KB(s), cap = s.kn && !s.kgone && !deep && (!k.F || k.liquid) ? s.kn * Math.max(0, k.fuel - (s.kres || 0)) : 0;
+    if (s.cap) out.push({ n: s.fuel, cap: s.cap, star: isStar(s), add: v => { s.fuel = clamp(s.fuel + v, 0, s.cap); } }); if (cap) out.push({ n: s.kf * s.kn, cap, star: false, add: v => { s.kf = clamp(s.kf + v / s.kn, 0, cap / s.kn); } }); return out;
+  });
+}
+function resum(secs) { for (const s of secs) if (s.mate) { const ms = s.mate.s.secs, at = atOf(s); resum(ms); s.fuel = ms.reduce((a, q) => a + q.fuel, 0); if (s.fuel) s.fy = at.o[1] + at.n[1] * ms.reduce((a, q) => a + q.fuel * q.fy, 0) / s.fuel; } }
+// v is { secs, g }: g is the flight that holds the thruster gas
+const aboard = v => { const o = { fuel: 0, cap: 0, star: 0, starCap: 0, gas: v.g?.gas || 0, gasCap: v.g?.gasCap || 0 }; for (const q of tanksOf(v.secs, v.deep)) { if (q.star) { o.star += q.n; o.starCap += q.cap; } else { o.fuel += q.n; o.cap += q.cap; } } return o; };
+function pour(a, b, star, most) {      // out of the top tanks of one ship, into the bottom tanks of the other
+  const from = tanksOf(a.secs, a.deep).filter(q => q.star === star).reverse(), to = tanksOf(b.secs, b.deep).filter(q => q.star === star), sum = (l, f) => l.reduce((x, q) => x + f(q), 0), n = Math.min(most, sum(from, q => q.n), sum(to, q => q.cap - q.n)); if (!(n > 1e-9)) return 0;
+  let l = n; for (const q of from) { const x = Math.min(l, q.n); q.add(-x); l -= x; } l = n; for (const q of to) { const x = Math.min(l, q.cap - q.n); q.add(x); l -= x; } resum(a.secs); resum(b.secs); return n;
+}
 // the same stack of docked ships, seen from the one called id
 function reroot(rec, id) {
   const s = rec.s, sec = s.secs.find(q => q.mate?.id === id); if (!sec) return rec; const at = atOf(sec), m = pourBack(sec), c = m.s, r = cross3(at.n, at.f), nose = noseOf(s), F = { n: nose, f: s.roof || [0, 0, 1] }, W = v => inFrame(F, v);
@@ -564,11 +582,12 @@ const GOALS = [
   { id: 'star', name: 'First light', d: 'Reach another star' },
   { id: 'starland', name: 'Longest route', d: 'Land on a world of another star' },
   { id: 'starback', name: 'Home at last', d: 'Come back to the Sun from another star' },
+  { id: 'refuel', name: 'Milk round', d: 'Refuel a ship away from Earth’s ground' },
   { id: 'letter', name: 'Dead letter office', d: 'Find a lost letter on another world' }
 ];
 const SIGMA = 0.85 * 5.67e-8;
 
-const strip = o => { const { others, events, input, rail, ...s } = o; return JSON.parse(JSON.stringify(s)); };
+const strip = o => { const { others, events, input, rail, flow, topUp, ...s } = o; return JSON.parse(JSON.stringify(s)); };
 // saves from before the third dimension kept one angle
 const oldSpot = s => [Math.cos(s.site || 0), Math.sin(s.site || 0), 0], oldRest = s => [oldSpot(s), [0, 0, 1]], noseOf = s => s.nose || [Math.cos(s.ang || 0), Math.sin(s.ang || 0), 0];
 // Where an unattended ship is at time t. Ships are {id, name, s: saved flight}; the current orbit leg is cached.
@@ -596,7 +615,7 @@ function where(rec, t) {
 function kitOf(secs) {
   const n = {}; for (const s of secs) for (const i of s.items) { n[i.id] = (n[i.id] || 0) + 1; for (const k in i.side) n[k] = (n[k] || 0) + i.side[k]; }
   const sum = t => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
-  return { cap: sum(VOLT), use: sum(DRAW), sun: (n.sails || 0) + 8 * (n.truss || 0), flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp), star: (n.tern || 0) + (n.godwit || 0), beds: every(p => p.beds || 0), visor: n.visor || 0, reach: n.lamp ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
+  return { cap: sum(VOLT), use: sum(DRAW), sun: (n.sails || 0) + 8 * (n.truss || 0), flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, hose: n.hose || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp), star: (n.tern || 0) + (n.godwit || 0), beds: every(p => p.beds || 0), visor: n.visor || 0, reach: n.lamp ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
 }
 // Radio: is there a clear line home, straight or through one relay ship? Earth has stations all round.
 const gpos = (i, t) => add(xyz(absPos(BODIES[i], t)), BODIES[BODIES[i].star].gal), away = (body, q, t) => add(gpos(body, t), xyz(q));
@@ -635,10 +654,10 @@ class Flight {
   get sunlit() { const p = add(xyz(absPos(this.b, this.t)), this.pos), d = -dot(this.pos, unit(p)); return this.b.parent < 0 || d > 0 || this.r ** 2 - d * d > this.b.R ** 2; }
   // electricity, and the mill that lives off it
   power(dt) {
-    const k = this.kit; if (this.free || !this.launched || this.trip) { this.pow = k.cap; this.net = 0; return; }
+    this.tend(dt); const k = this.kit; if (this.free || !this.launched || this.trip) { this.pow = k.cap; this.net = 0; return; }
     let sun = 0; if (k.sun || k.flat) { const d = len(add(xyz(absPos(this.b, this.t)), this.pos)); sun = Math.min(25, BODIES[this.b.star].lum * (1.496e11 / d) ** 2) * (0.25 * k.sun * (dt > 900 ? 0.55 : this.sunlit && !this.shell && (!this.inAir || this.landed) ? 1 : 0) + 0.03 * k.flat * (dt > 900 ? 0.55 : this.sunlit ? 1 : 0)); }
     const dig = this.drilling && (this.landed || k.rock > 0) && k.drills > 0, gen = sun + 0.12 * k.rtg + 0.3 * k.star + (this.lvl > 0 ? 1 : 0), use = k.use + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
-    if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of this.secs) { const q = Math.min(n, s.cap - s.fuel); s.fuel += q; n -= q; this.made += q; } if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && (this.body !== HOME || k.rock)) this.goal('mine'); }
+    if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of tanksOf(this.secs)) if (!s.star) { const q = Math.min(n, s.cap - s.n); s.add(q); n -= q; this.made += q; } resum(this.secs); if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && (this.body !== HOME || k.rock)) this.goal('mine'); }
     this.net = gen - use; this.pow = clamp(this.pow + this.net * dt, 0, k.cap);
     if (this.pow <= 0 && !this.flat) { this.flat = true; this.drilling = false; this.events.push({ type: 'say', text: k.crewed ? 'Batteries are flat. No radio until they charge.' : 'Batteries are flat. The core has gone to sleep.' }); } else if (this.flat && this.pow > k.cap * 0.03) { this.flat = false; this.sas = 'hold'; this.holdDir = [...this.nose]; this.events.push({ type: 'say', text: 'Power is back.' }); }
   }
@@ -767,7 +786,7 @@ class Flight {
     const h = this.holds.find(q => q.i.load[k]), L = LOADS[k], no = text => { this.events.push({ type: 'say', text }); return false; }; if (!h || !this.launched || this.dead) return false;
     if (k === 'sat' && (this.landed || this.inAir)) return no('Let it go in space, above the air.'); if (k === 'cart' && !this.landed) return no('Land first, then set the cart down.');
     if (k === 'crate' && !this.landed && !this.mated) return no('Crates go out on the ground, or into a ship you are docked with.'); if (this.landed && Math.abs(this.roll) > 0.1) return no('Stop first.');
-    const tank = own(this.secs).find(s => s.cap - s.fuel > 0.05); if (k === 'drum' && !tank) return no('Your tanks are full.');
+    const tank = own(this.secs).find(s => s.cap - s.fuel > 0.05 && !isStar(s)); if (k === 'drum' && !tank) return no('Your tanks are full.');
     if (!this.doors && !this.setDoors(true)) return false;
     const c0 = comOf(this.secs); h.i.load[k]--; shed(h.s, L.m, h.i.y); if (k === 'crate') h.s.cargo--; if (k === 'drum') tank.fuel = Math.min(tank.cap, tank.fuel + 2); this.balance(c0); this.rail = null; const out = h.i.r + 2.2;
     if (k === 'drum') return no('2 t of propellant poured into your tanks.') || true;
@@ -776,10 +795,46 @@ class Flight {
     if (k === 'cart') { this.spawn('Mail cart', [{ id: 'chick', side: { whip: 1 } }, { id: 'cell', side: { wheels: 4, stamps: 4 } }], f => { f.spot = spot; f.rest = [spot, square(go, spot)]; f.prone = false; f.settle(); f.been = {}; }); return true; }
     this.given ||= {}; const to = this.landed ? this.b.id : 'dock'; this.given[to] = (this.given[to] || 0) + 1; this.events.push({ type: 'crate', body: this.landed ? this.body : null, u: this.landed ? spot : null, name: this.mated?.mate.name }); if (this.landed && this.body !== HOME) this.goal('haul'); return true;
   }
-  pump(dir, dt) {                      // move propellant between docked ships
-    const a = this.mated, b = this.secs.find(s => s.cap && !s.mate); if (!a || !b) return 0;
-    const [from, to] = dir > 0 ? [a, b] : [b, a], n = Math.min(from.fuel, to.cap - to.fuel, 3 * dt); from.fuel -= n; to.fuel += n; return n;
+  // ----- refuelling -----
+  // Ships we can pump to and from: docked ones, and anything a Garden hose reaches. id null is this ship itself.
+  get self() { return { id: null, secs: own(this.secs), g: this }; }
+  get links() { return [...this.mates.map(s => ({ id: s.mate.id, name: s.mate.name, secs: [s], g: s.mate.s, deep: true })), ...this.near()]; }
+  near(only) {
+    if (this.trip || this.dead || !this.launched || this.landed && this.roll) return []; const out = [], mine = this.kit.hose, half = secs => (topOf(secs) - bottomOf(secs)) / 2;
+    for (const r of this.others) {
+      if (only && r.id !== only || r.s.body !== this.body && !r.L || r.s.secs.some(s => s.items.some(i => PARTS[i.id].rock))) continue; const q = where(r, this.t); if (!q || q.trip || q.body !== this.body || !!q.landed !== !!this.landed) continue;
+      const d = len(add(xyz(q), this.pos, -1)); if (d > 600) continue; const gap = d - (this.landed ? 0 : half(this.secs) + half(r.s.secs)); if (gap > (this.landed ? 250 : 120) || !this.landed && len(add(vxyz(q), this.vel, -1)) > 3 || !(mine || kitOf(r.s.secs).hose)) continue;
+      out.push({ id: r.id, name: r.name, secs: r.s.secs, g: r.s, rec: r, hose: true, q });
+    } return out;
   }
+  vessel(id) { return id === null ? this.self : this.links.find(v => v.id === id) || null; }
+  // what: null when it started, or why it did not
+  startFlow(from, to) {
+    const a = this.vessel(from), b = this.vessel(to), who = v => v.id === null ? 'Your' : `${v.name}’s`; if (!a || !b) return 'Too far away. Dock, or bring a Garden hose close.'; if (this.thrusting) return 'Shut the engine off first.'; const A = aboard(a), B = aboard(b);
+    const can = (n, cap, m) => A[n] > m && B[cap] - B[n] > m; if (!can('fuel', 'cap', 0.01) && !can('star', 'starCap', 0.01) && !can('gas', 'gasCap', 0.002)) return B.cap + B.starCap + B.gasCap === 0 ? `${b.id === null ? 'Your ship' : b.name} has no tanks.` : B.cap - B.fuel < 0.02 && B.starCap - B.star < 0.02 ? `${who(b)} tanks are full.` : `${who(a)} tanks are empty.`;
+    this.flow = { from, to, n: 0, gas: 0 }; this.topUp = null; if (this.auto) { this.setAuto(null); this.events.pop(); } this.input.tx = this.input.ty = this.input.tz = 0; this.thr = 0; this.events.push({ type: 'flow', on: true, into: to, name: (from === null ? b : a).name }); return null;
+  }
+  stopFlow(why) { const q = this.flow; if (!q) return; this.flow = null; this.events.push({ type: 'flow', on: false, n: q.n, gas: q.gas, into: q.to, why }); }
+  // Fly to a ship, dock or park beside it, and fill up. Null when it is under way, or why not.
+  refuelFrom(id) {
+    if (this.vessel(id)) return this.startFlow(id, null); const r = this.others.find(o => o.id === id), q = r && where(r, this.t); if (!q || q.body !== this.body) return 'It is around another world.'; if (this.landed || q.landed || this.orb.pe < this.b.floor) return 'Get to orbit first.'; const A = aboard({ secs: r.s.secs, g: r.s }), B = aboard(this.self);
+    if (!(A.fuel > 0.01 && B.cap - B.fuel > 0.01) && !(A.star > 0.01 && B.starCap - B.star > 0.01)) return A.fuel + A.star > 0.01 ? 'Your tanks are full.' : `${r.name} has nothing to give.`;
+    const ports = this.hasPort(this.secs) && this.hasPort(r.s.secs); if (!ports && !this.kit.hose && !kitOf(r.s.secs).hose) return 'One of the two ships needs a Garden hose, or both need a Letterbox port.';
+    if (this.gasCap && this.gas <= 0) return 'Out of thruster gas, so it cannot get close.'; this.tgt = id; this.tport = null; this.node = null; this.setAuto('meet'); this.topUp = id; return null;
+  }
+  tend(dt) {                           // every step: keep pumping, or start once we have got there
+    const q = this.flow; if (!q) { if (this.topUp && !this.auto && !this.then) { const id = this.topUp; this.topUp = null; if (this.vessel(id)) { const no = this.startFlow(id, null); if (no) this.events.push({ type: 'say', text: no }); } } return; }
+    const a = this.vessel(q.from), b = this.vessel(q.to); if (!a || !b) return this.stopFlow('The ships drifted apart, so the hose let go.'); if (this.thrusting) return this.stopFlow('Pumping stopped because the engine lit.');
+    const rec = (a.rec || b.rec), h = v => v.rec && v.q.landed ? comOf(v.secs) : 0, ha = h(a), hb = h(b), B = aboard(b);
+    if (rec && !this.landed) { const w = add(vxyz((a.q || b.q)), this.vel, -1); if (len(w) > 0.01) { this.vel = add(this.vel, w, Math.min(1, dt)); this.rail = null; } }      // the hose holds the ships together
+    const n = pour(a, b, false, Math.max(10, B.cap / 40) * dt) + pour(a, b, true, Math.max(2, B.starCap / 40) * dt), room = Math.max(0, B.gasCap - B.gas), g = Math.min(a.g?.gas || 0, room, Math.max(0.03, B.gasCap / 20) * dt); if (g > 0) { a.g.gas -= g; b.g.gas += g; }
+    for (const [v, was] of [[a, ha], [b, hb]]) if (v.rec && v.q.landed && !v.g.prone) { const r = len(xyz(v.g)), k = 1 + (comOf(v.secs) - was) / r; v.g.x *= k; v.g.y *= k; v.g.z *= k; }      // its middle moves as the tanks fill
+    q.n += n; q.gas += g; if (this.landed) this.settle(); this.gave = (this.gave || 0) + (this.landed || this.orb.pe < this.b.floor ? 0 : q.to === null ? -n : n); if (q.n > 1 && !(this.landed && this.body === HOME)) this.goal('refuel');
+    if (n < 1e-6 && g < 1e-7) this.stopFlow();
+  }
+  get atBase() { return this.landed && this.launched && !this.dead && this.body === HOME && Math.hypot(...siteOf(this.here)) < 6e3 && rawHeight(this.b, ...this.spot) >= 0; }
+  get wants() { return tanksOf(own(this.secs)).reduce((a, q) => a + q.cap - q.n, 0); }       // tonnes until everything is full
+  refill() { if (!this.atBase) return 0; const n = this.wants; for (const q of tanksOf(own(this.secs))) q.add(q.cap - q.n); this.gas = this.gasCap; this.pow = this.kit.cap; this.flat = false; this.thr = this.lvl = 0; this.settle(); return n; }
 
   spool(dt) {
     const s = this.secs[0], core = s.lit && s.fuel > 0 && (s.F || s.jet), sip = this.sips, want = (core || sip) && this.thr > 0 ? Math.max(this.thr, core ? s.minT : 0, sip ? KB(s).minT : 0) : 0;
@@ -1263,8 +1318,8 @@ class Flight {
     // close in on the thrusters: line up nose to nose, then ease forward
     this.thr = 0; this.sas = 'tgt'; const rel = this.relative(rec), port = this.hasPort(this.secs) && !!rel.port, d = rel.d, hold = port ? 0 : 25;
     if (dist > 60e3) { this.autoStep = 0; return; } if (this.gas <= 0) return no('Out of docking gas.');
-    if (!port && d < 40 && rv < 0.3) { this.events.push({ type: 'say', text: `Parked beside ${rec.name}. Your ship needs a Letterbox port on its nose, and theirs needs a free port.` }); this.setAuto(null); return; }
-    const go = d > 20 || rel.off < 0.15 ? 1 : 0, sp = clamp((d - hold) * 0.02, 0.35, 9) * go, w = add(rv3, rel.p, sp / d), g2 = 1 / Math.max(5 / m, 0.01) / 0.8, dead = v => Math.abs(v) < 0.25 ? 0 : clamp(v, -1, 1);
+    if (!port && d < 40 && d > 12 && rv < 0.35) { this.events.push({ type: 'say', text: `Parked beside ${rec.name}. ${this.near(rec.id).length ? 'The hose reaches, so you can pump fuel.' : 'To dock, your ship needs a Letterbox port on its nose and theirs needs a free port. A Garden hose on either ship can move fuel without one.'}` }); this.setAuto(null); return; }
+    const go = d > 20 || rel.off < 0.15 ? 1 : 0, sp = port ? clamp((d - hold) * 0.02, 0.35, 9) * go : clamp((d - hold) * 0.02, -1, 9), w = add(rv3, rel.p, sp / d), g2 = 1 / Math.max(5 / m, 0.01) / 0.8, dead = v => Math.abs(v) < 0.25 ? 0 : clamp(v, -1, 1);
     I.tx = dead(dot(w, this.nose) * g2); I.ty = dead(-dot(w, this.right) * g2); I.tz = dead(dot(w, this.roof) * g2); this.setWarp(d > 300 ? 2 : d > 40 ? 1 : 0);
   }
   pilotLand(b, u, m, g, full, vs, h2) {
@@ -1300,6 +1355,6 @@ class Flight {
     if (this.thr > 0 && this.thr < s.minT * 0.6) this.thr = 0;
   }
 }
-const api = { BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
+const api = { tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
