@@ -859,7 +859,7 @@ class Flight {
   guide(only) { if (this.dead) return null; const q = this.chute === 2 ? null : this.lead(only); return q || only ? q : this.plane && this.low ? { th: 0, bank: 0, k: 'level' } : this.low || this.landed ? { d: this.up, k: 'up' } : { d: unit(this.vel), k: 'pro', thr: this.orb.pe > this.b.floor ? 0 : undefined }; }
   burnThr() {                          // off until half the burn time is left, then full, easing off at the end
     const n = this.node, left = len(n.b), full = this.engineForce(1) / this.mass; if (n.used === 0 && n.t - this.t - Math.min(this.burnTime(left), 900) / 2 > 0) return 0;
-    return angle(this.nose, unit(n.b)) < 0.12 ? clamp(left / Math.max(full, 0.01) / 1.5, 0.02, 1) : 0;
+    return angle(this.nose, unit(n.b)) < 0.12 ? clamp(Math.min(left / 1.5, 70) / Math.max(full, 0.01), 0.02, 1) : 0;
   }
   lead(only) {
     if (this.auto === 'takeoff' || this.auto === 'runway') return { th: this.th || 0, bank: this.bank || 0, k: this.auto, thr: this.thr };
@@ -893,7 +893,7 @@ class Flight {
     if (this.area && q > 1 && this.chute !== 2) return this.wingFly(dt, q, w);
     this.flown = 0;
     const A = this.turnPower(), top = this.mass < 60 ? 0.3 : 0.1; let want = [0, 0, 0], active = true;
-    if (I.turn || I.pitch || I.roll) { want = [I.pitch * top, I.turn * top, I.roll * Math.max(top, 0.25)]; this.holdDir = [...this.nose]; if (this.sas !== 'off') this.sas = 'hold'; if (this.auto) this.setAuto(null); this.braking = true; }
+    if (I.turn || I.pitch || I.roll) { want = [I.pitch * top, I.turn * top, I.roll * Math.max(top, 0.25)]; this.holdDir = [...this.nose]; if (this.sas !== 'off') this.sas = 'hold'; this.braking = true; }
     else if (this.sas === 'off') active = false;
     else if (this.sas === 'hold' && this.braking && len(this.om) > 0.004) this.holdDir = [...this.nose];
     else { this.braking = false; const T = this.heading(), c = cross3(this.nose, T), s = len(c), e = Math.atan2(s, dot(this.nose, T)); if (e > 1e-9) { const k = s > 1e-6 ? mul(c, 1 / s) : this.roof, v = Math.min(Math.sqrt(2 * A * e) * 0.6, top, e * 1.2); want = [dot(k, this.right) * v, dot(k, this.roof) * v, 0]; } }
@@ -909,7 +909,7 @@ class Flight {
   // A and D bank into a turn and level out again; Q and E roll freely.
   wingFly(dt, q, w) {
     const I = this.input, W = xyz(w), u = dot(W, this.nose), n = dot(W, this.roof), al = Math.atan2(-n, u), be = Math.atan2(dot(W, this.right), Math.abs(u) + 1), th = this.lean, ph = this.tip, g = this.b.mu / this.r ** 2, tail = this.secs.some(s => s.tail);
-    if (!this.flown) { this.th = th; this.bank = 0; } this.flown = 1; if ((I.turn || I.pitch || I.roll) && this.auto) this.setAuto(null);
+    if (!this.flown) { this.th = th; this.bank = 0; } this.flown = 1;
     const cp = Math.cos(ph), ps = g * Math.tan(clamp(ph, -1.2, 1.2)) / Math.max(w.v, 40), ct = Math.cos(th), off = this.sas === 'off'; let P, R;
     if (I.pitch || off) { P = I.pitch * 0.5; this.th = th; } else P = clamp((this.th - th) * 1.6, -0.35, 0.35) / (Math.abs(cp) < 0.35 ? Math.sign(cp || 1) * 0.35 : cp);
     if (I.roll) { R = I.roll * 1.5; this.bank = ph; } else if (off) R = -I.turn * 0.8; else { if (Math.abs(this.bank) < 0.06) this.bank = 0; R = clamp(wrap((I.turn ? -I.turn * 0.8 : this.bank) - ph) * 2, -1.3, 1.3); }
@@ -920,7 +920,7 @@ class Flight {
     this.holdDir = [...this.nose]; this.swing(dt); this.stall = al > 0.24;
   }
   taxi(dt, q, v) {                     // on the wheels: steer with A and D, and lift the nose once there is wind over the tail
-    const u = this.up, I = this.input; if ((I.turn || I.pitch) && this.auto) this.setAuto(null); let h = square(this.nose, u); h = spinAbout(h, u, (this.auto ? this.wheel || 0 : I.turn) * clamp(v / 5, 0, 1) * 0.5 / (1 + v / 25) * dt);
+    const u = this.up, I = this.input; let h = square(this.nose, u); h = spinAbout(h, u, (this.auto ? this.wheel || 0 : I.turn) * clamp(v / 5, 0, 1) * 0.5 / (1 + v / 25) * dt);
     const goal = this.auto ? this.th : I.pitch > 0 ? 0.2 : 0, a = this.lean; this.th = this.auto ? this.th : goal; const e = clamp(clamp(goal, 0, 0.2) - a, -0.15 * dt, 0.15 * dt * clamp(q / 1.5, 0, 1)), t = a + e;
     this.nose = unit(add(mul(h, Math.cos(t)), u, Math.sin(t))); this.roof = square(u, this.nose); this.om = [0, 0, 0]; this.bank = 0; this.flown = 1; this.holdDir = [...this.nose];
   }
@@ -1088,7 +1088,7 @@ class Flight {
     if (this.dead) return; const began = this.t, I = this.input;
     if (this.trip) { this.auto = null; this.sail(dt * WARPS[this.warp]); this.pow = this.kit.cap; this.net = 0; this.flat = false; return; }
     if (this.asleep) { if (this.auto) this.setAuto(null); I.turn = I.pitch = I.roll = I.tx = I.ty = I.tz = 0; this.thr = 0; this.sas = 'off'; }
-    if (this.auto) this.pilot(dt);
+    if (this.auto) { I.turn = I.pitch = I.roll = 0; this.pilot(dt); }      // it holds the controls until it is switched off
     const rolls = this.landed && this.launched && !this.prone && this.kit.wheels > 0, moving = rolls && (I.turn || I.pitch || this.roll); if (moving) this.warp = 0;
     if (this.warp > this.maxWarp()) this.warp = this.maxWarp();
     let left = dt * WARPS[this.warp], guard = 0;
@@ -1174,7 +1174,7 @@ class Flight {
       if (wait > 0 && n.used === 0) {
         this.thr = 0; let w = 0; if (e < 0.05 || this.warp > 2) for (let i = WARPS.length - 1; i > 0; i--) if (wait - 12 > WARPS[i] * 0.6) { w = i; break; }
         this.setWarp(w);
-      } else { this.setWarp(Math.min(this.warp, left > 300 ? 2 : 0)); this.thr = e < 0.12 ? clamp(left / Math.max(full, 0.01) / 1.5, 0.02, 1) : 0; if (!s.F) this.setAuto(null); }
+      } else { this.setWarp(Math.min(this.warp, left > 300 ? 2 : 0)); this.thr = e < 0.12 ? clamp(Math.min(left / 1.5, 70) / Math.max(full, 0.01), 0.02, 1) : 0; if (!s.F) this.setAuto(null); }
     } else if (this.auto === 'meet') this.pilotMeet(m, full);
     else if (this.auto === 'land') this.pilotLand(b, u, m, g, full, vs, h2);
   }

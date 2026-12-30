@@ -32,6 +32,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has five step by step lessons.
 - **The base:** eight buildings and a runway on their own streets, each a door you click: Assembly, Hangar, Launch pad, Tracking, Mission control, Research lab, Crew house, Post office. In a career each has three levels that change how it looks and what it allows, plus a research tree and policies.
 - **Other stars:** build a ship with a Tern or Godwit star drive, Star jars, a Bow plate, a Dormouse bay for the crew and a Lighthouse laser. Get to orbit, open the star map and cross to Proxima, Barnard’s Star or TRAPPIST-1, with 13 worlds to orbit and land on. A crossing takes a century or more, and Fast forward runs it in about half a minute. You can save fuel for the way back.
+- **Trips:** pick a world on the map and press Go there. The game works out every burn on the way: leaving, fixing the path, braking into orbit, even waiting for the right week to leave for Mars. The flight director shows each burn so you can fly it yourself, or press Fly there for me. It warns you when fuel looks short.
 - **Map:** 3D worlds and orbits. Click your path to plan a burn or warp there, pull the six handles to change it, drag the middle to move it. Markers for high and low points, encounters, orbit crossings and closest approach. Double-click or Tab to look at another world.
 - **Weather:** clouds, rain and thunderstorms at the base change every few hours. It is only for looks and sound, and Settings can turn it off.
 - **Boosters that land themselves:** tick “Land back on the pad” on a liftoff engine or on side boosters. After they drop they flip, burn back, steer with grid fins, unfold their legs and land where they took off. Press Watch to ride along. In a career, the parts are worth money again.
@@ -56,6 +57,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - `js/ship.js`: how rocket parts look: shapes, metal and paint surfaces, reflections
 - `js/base.js`: the space center buildings, streets and traffic
 - `js/view.js`: 3D view (three.js, in `vendor/`)
+- `js/route.js`: trip routes: finds and plans each burn on the way to another world
 - `js/stars.js`: star map, its panel and the crossing card
 - `js/map.js`: orbit map: paths, markers, burn handles (the worlds behind it are `chart` in `js/view.js`)
 - `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
@@ -64,6 +66,6 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back; do node test/sim.test.js $m & done; wait; node test/plan.test.js
+    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back route 'route far near' 'route far hot' 'route far big' 'route far small'; do node test/sim.test.js $m & done; wait; node test/plan.test.js
     for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky bars backs L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
     node test/monkey.js 1 60 orbit <picture folder>   # random buttons; also yard, moon, career, plane
