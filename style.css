@@ -105,7 +105,7 @@ h3+.events{list-style:none;margin:8px 0 16px;padding:0}.events button{display:fl
 #dial{left:50%;bottom:0;transform:translateX(-50%);display:grid;grid-template-columns:84px 40px 310px 290px;gap:0 8px;align-items:stretch;border-radius:14px 14px 0 0;padding:8px 14px 8px}
 #pfd{position:relative;grid-column:3}#gauge,#sys{display:block;width:100%;border-radius:6px;box-shadow:0 0 0 2px #0b0c0d}#gauge{aspect-ratio:640/620}#sys{aspect-ratio:620/586;cursor:pointer}
 #spd,#altk{position:absolute;top:14%;height:66%;width:17%;min-height:0;padding:0;overflow:hidden;background:none;box-shadow:none;font-size:1px;color:transparent}#spd{left:0}#altk{right:12%}#spd:hover,#altk:hover{box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
-#du{grid-column:4;display:grid;align-content:space-between;gap:5px}#du div{display:grid;grid-template-columns:1fr 1fr;gap:5px}#du button{min-height:22px;height:22px;font-size:12px;padding:0}
+#du{grid-column:4;display:grid;align-content:space-between;gap:5px}#du div{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}#du button{min-height:22px;height:22px;font-size:12px;padding:0}
 #thr{position:relative}#thrg{position:absolute;left:50%;width:34px;height:0;transform:translateX(-50%);pointer-events:none}#thrg::before{content:"";position:absolute;inset:-3.5px -5px;background:#3ee374;border:1.5px solid #08120b;border-radius:2px}#thrg::after{content:"";position:absolute;right:-13px;top:-7px;border:7px solid transparent;border-right-color:#3ee374;border-left:0}#thrg.on::before{background:#b6ffcc}#thrg.on::after{border-right-color:#b6ffcc}
 #modes{grid-column:1;display:grid;grid-template-columns:1fr 1fr;gap:4px}#modes button:first-child{grid-column:1/3}#modes button{min-height:44px;padding:3px 0;font-size:13px;display:grid;justify-items:center;align-content:center;line-height:1.1}#modes svg{width:20px;height:20px}
 #thr{grid-column:2;display:grid;justify-items:center;gap:4px;height:100%;grid-template-rows:1fr auto;font-weight:700;font-size:14px}
@@ -168,8 +168,11 @@ dialog h2{font-size:34px;margin-bottom:10px}dialog h3{font-size:22px;margin:14px
 @media(prefers-reduced-motion:no-preference){#warps button,button{transition:background .12s}}
 @media(max-width:700px){.map #res,.map #nums,.map #acts,.map #burn .step{display:none}}   /* the map needs the room, and its handles do the same job */
 #menu [data-m=update]{background:var(--blue)}
+.need li button{margin-top:3px;font-size:13px}.docked .wide{width:100%}#go{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tankg{display:grid;gap:3px;font-size:14px}.tankg>span:first-child{display:flex;justify-content:space-between;gap:6px}.tankg>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fuels .row{margin-bottom:3px}
 @media(max-width:700px){.fuels .row button{font-size:13px;padding:0 4px;white-space:nowrap}body:has(#acts .fuels) #crew img{display:none}body:has(#acts .fuels) #crew{width:100px}}
 .backs .row{justify-content:space-between;align-items:center}.backs .row span{min-width:0;line-height:1.2}.backs small{display:block;font-weight:400}#acts .backs button{width:auto;flex:none;padding-left:10px;padding-right:10px}
 .sl.ck small{display:block;font-size:13px;line-height:1.25;color:var(--soft)}
 @media(max-width:700px){#acts .backs{max-height:84px;overflow:auto}}
+#port{left:8px;top:208px;width:240px;padding:5px;background:#1d2125}#portv{display:block;width:100%;aspect-ratio:620/586;border-radius:4px}@media(max-width:700px){#port{width:206px;top:206px}}.out #port{display:none}
+@media(max-width:700px){#port{width:200px;top:104px}body:has(#port:not([hidden])) #alt{display:none}}   /* the docking card stops the autopilot, so its panel can make room */

@@ -158,5 +158,41 @@ function nd(cv, f, o) {
   g.restore();
 }
 const fitC = (g, t, x, y, k) => text(g, t, x, y, k, W, 'center', 700);
-window.Cockpit = { pfd, ewd, nd, alerts, memos, modes, dist };
+// ---------- Docking: the way in from far off, then the port itself the way a docking camera sees it ----------
+let plot = null; const NEAR = 400;
+// What to do next, as the numbers see it. r is flight.relative().
+function advise(f, r, keys) {
+  const L = v => [dot(v, f.right), dot(v, f.roof), dot(v, f.nose)], [x, y, z] = L(r.p), w = L(r.w), shut = -dot(r.w, unit(r.p)), k = c => keys ? `   ${c}` : '', side = Math.hypot(x, y), cap = clamp(r.d / 40, 0.5, 8);
+  const move = Math.abs(x) > Math.abs(y) ? x > 0 ? 'MOVE RIGHT' + k('O') : 'MOVE LEFT' + k('U') : y > 0 ? 'MOVE UP' + k('T') : 'MOVE DOWN' + k('Y'), o = { x, y, z, w, shut, side, cap, ok: false };
+  o.say = !r.port ? 'NO FREE PORT THERE' : !f.hasPort(f.secs) ? 'NO PORT ON YOUR NOSE' : f.noDock > f.t ? 'JUST UNDOCKED, BACK AWAY' : shut > cap * 1.6 ? 'TOO FAST, BACK OFF' + k('N') : f.auto === 'meet' ? 'AUTOPILOT IS DOCKING' : r.off > 0.35 ? 'PRESS FACE IT' : side > Math.max(0.4, r.d * 0.08) ? move : shut < 0.08 ? 'MOVE IN' + k('I') : r.d < 6 ? 'THE PORTS ARE PULLING' : 'GOOD, KEEP COMING'; o.ok = /GOOD|PULLING|DOCKING/.test(o.say); return o;
+}
+function dock(cv, f, o) {
+  const g = start(cv), r = o.rel, CX = 310, CY = 262, row = (n, v, c, x) => { text(g, n, x, 520, 19, CYN, 'center'); text(g, v, x, 550, 30, c, 'center', 700); };
+  if (!r) { fitC(g, f.mated ? 'DOCKED' : f.target ? 'TARGET IS TOO FAR' : 'NO TARGET', CX, 250, 34); text(g, f.mated ? '' : f.target ? 'IT IS AROUND ANOTHER WORLD' : 'PICK ONE UNDER SHIPS', CX, 296, 22, CYN, 'center'); return; }
+  const a = advise(f, r, o.keys), fast = a.shut > a.cap; fitC(g, o.name.toUpperCase().slice(0, 24), CX, 24, 24);
+  g.save(); g.beginPath(); g.rect(20, 46, 580, 416); g.clip();
+  if (r.d > NEAR) {                      // side view, target in the middle: ahead of it is right, above it is up
+    const mu = f.b.mu, now = performance.now(), spot = (p, q) => { const u = unit(xyz(q)), v = S.vxyz(q), h = unit(add(v, u, -dot(v, u))), d = add(xyz(p), xyz(q), -1); return [dot(d, h), dot(d, u)]; }, rec = f.target;
+    if (!plot || now - plot.at > 600 || plot.id !== rec.id) { const me = f.state, T = isFinite(f.orb.T) ? f.orb.T : 6000, c = f.approach(me, f.t, T, rec, 60), end = Math.max(300, Math.min(T, (c.t - f.t) * 1.25)), path = []; for (let i = 0; i <= 70; i++) { const t = end * i / 70, q = S.where(rec, f.t + t); if (q) path.push(spot(kepler(me, t, mu), q)); } plot = { at: now, id: rec.id, c, path, near: spot(kepler(me, c.t - f.t, mu), S.where(rec, c.t)) }; }
+    const me = spot(f.state, r.q), far = Math.max(Math.hypot(...me), 500), top = [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6, 1e7, 2e7].find(v => v > far) || 5e7, K = 190 / top, at = p => [CX + p[0] * K, CY - p[1] * K];
+    line(g, GRY, 2, 20, CY, 600, CY); line(g, GRY, 2, CX, 46, CX, 462); g.strokeStyle = GRY; g.lineWidth = 2; g.setLineDash([8, 10]); for (const q of [0.5, 1]) { g.beginPath(); g.arc(CX, CY, 190 * q, 0, TAU); g.stroke(); } g.setLineDash([]); text(g, dist(top), CX + 8, CY - 200, 19, CYN); text(g, 'AHEAD', 594, CY - 14, 18, W, 'right'); text(g, 'BEHIND', 26, CY - 14, 18, W); text(g, 'ABOVE', CX - 8, 60, 18, W, 'right'); text(g, 'BELOW', CX - 8, 450, 18, W, 'right');
+    g.strokeStyle = GRN; g.lineWidth = 3; g.setLineDash([10, 7]); g.beginPath(); plot.path.forEach((p, i) => i ? g.lineTo(...at(p)) : g.moveTo(...at(p))); g.stroke(); g.setLineDash([]); const n = at(plot.near); g.strokeStyle = CYN; g.beginPath(); g.arc(...n, 9, 0, TAU); g.stroke();
+    g.strokeStyle = MAG; g.lineWidth = 4; g.strokeRect(CX - 9, CY - 9, 18, 18); const m = at(me); line(g, YEL, 5, m[0] - 13, m[1], m[0] + 13, m[1]); line(g, YEL, 5, m[0], m[1] - 13, m[0], m[1] + 13); g.restore();
+    const left = Math.max(0, plot.c.t - f.t); text(g, 'CLOSEST', 24, 486, 21, CYN); text(g, `${dist(plot.c.d)} IN ${left < 60 ? Math.round(left) + ' S' : left < 5400 ? Math.round(left / 60) + ' MIN' : (left / 3600).toFixed(1) + ' H'}`, 118, 486, 23, plot.c.d < 5e3 ? GRN : AMB);
+    row('RANGE', dist(r.d), GRN, 110); row('SPEED', `${r.v.toFixed(1)} m/s`, GRN, 310); row('CLOSING', a.shut.toFixed(1), a.shut > 0 ? GRN : AMB, 510); return;
+  }
+  // close in: the port ahead with a cross standing out in front of it. Lined up, the two sit on top of each other in the middle.
+  const z = Math.max(0.5, a.z), K = 250 * clamp(r.d / 8, 1, 10), eye = p => [CX + p[0] / Math.max(0.5, p[2]) * K, CY - p[1] / Math.max(0.5, p[2]) * K], L = v => [dot(v, f.right), dot(v, f.roof), dot(v, f.nose)], d = L(r.dir), good = r.off < 0.35 && a.side < Math.max(0.4, r.d * 0.08), c = good ? GRN : W;
+  for (const q of [90, 180]) { g.strokeStyle = GRY; g.lineWidth = 2; g.beginPath(); g.arc(CX, CY, q, 0, TAU); g.stroke(); } for (let i = 0; i < 4; i++) { const t = i * P / 2, u = Math.cos(t), v = Math.sin(t); line(g, YEL, 4, CX + u * 26, CY + v * 26, CX + u * 90, CY + v * 90); line(g, GRY, 2, CX + u * 90, CY + v * 90, CX + u * 205, CY + v * 205); }
+  if (a.z > 0.05 || r.d < 1.5) {
+    const m = eye([a.x, a.y, z]), R = clamp(K / z, 18, 170), l = Math.min(2.4, r.d * 0.35), t = eye([a.x + d[0] * l, a.y + d[1] * l, z + d[2] * l]), sq = Math.max(0.25, Math.abs(d[2])), turn = Math.atan2(-d[1], d[0]);
+    if (Math.hypot(m[0] - CX, m[1] - CY) < 200) { g.save(); g.translate(...m); g.rotate(turn); g.scale(sq, 1); g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R * 0.72, 0, TAU); g.stroke(); g.restore(); for (let i = 0; i < 3; i++) { const q = i / 3 * TAU + P / 2; line(g, c, 4, m[0] + Math.cos(q) * R * 0.72, m[1] - Math.sin(q) * R * 0.72, m[0] + Math.cos(q) * R, m[1] - Math.sin(q) * R); } line(g, GRY, 3, ...m, ...t); line(g, MAG, 5, t[0] - 17, t[1], t[0] + 17, t[1]); line(g, MAG, 5, t[0], t[1] - 17, t[0], t[1] + 17); const V = [clamp(a.w[0] * 90, -110, 110), clamp(-a.w[1] * 90, -110, 110)]; if (Math.hypot(...V) > 6) { line(g, GRN, 4, ...m, m[0] + V[0], m[1] + V[1]); g.fillStyle = GRN; g.beginPath(); g.arc(m[0] + V[0], m[1] + V[1], 6, 0, TAU); g.fill(); } }
+    else { const q = Math.atan2(m[1] - CY, m[0] - CX), u = Math.cos(q), v = Math.sin(q); shape(g, MAG, CX + u * 200, CY + v * 200, CX + u * 172 - v * 15, CY + v * 172 + u * 15, CX + u * 172 + v * 15, CY + v * 172 - u * 15); }
+  } else fitC(g, 'PORT IS BEHIND YOU', CX, CY + 120, 26);
+  // closing speed on the left against the limit, range on the right
+  const Y = v => 440 - clamp(v / (a.cap * 2), 0, 1) * 350; g.fillStyle = TAPE; g.fillRect(34, 90, 16, 350); g.fillStyle = '#7d5a17'; g.fillRect(34, 90, 16, 175); g.fillStyle = fast ? AMB : GRN; const y = Y(Math.max(0, a.shut)); g.fillRect(34, y, 16, 440 - y); line(g, AMB, 3, 30, Y(a.cap), 58, Y(a.cap)); text(g, a.cap.toFixed(1), 62, Y(a.cap), 19, AMB); g.fillStyle = TAPE; g.fillRect(570, 90, 16, 350); const h = clamp(Math.log10(1 + r.d) / Math.log10(1 + NEAR), 0, 1) * 350; g.fillStyle = CYN; g.fillRect(570, 440 - h, 16, h); text(g, 'SPD', 42, 74, 18, W, 'center'); text(g, 'RNG', 578, 74, 18, W, 'center'); g.restore();
+  fitC(g, '', 0, 0, 10); text(g, a.say, CX, 484, 24, a.ok ? GRN : AMB, 'center', 700);
+  row('RANGE', r.d < 100 ? r.d.toFixed(1) + ' m' : dist(r.d), GRN, 84); row('CLOSING', a.shut.toFixed(2), fast ? AMB : GRN, 208); row('OFF', a.side.toFixed(1) + ' m', a.side < Math.max(0.4, r.d * 0.08) ? GRN : AMB, 322); row('TILT', `${(r.off / D).toFixed(0)}°`, r.off < 0.35 ? GRN : AMB, 424); row('GAS', `${f.gasCap ? Math.round(f.gas / f.gasCap * 100) : 0}%`, f.gas > f.gasCap * 0.15 ? GRN : AMB, 530);
+}
+window.Cockpit = { dock, advise, pfd, ewd, nd, alerts, memos, modes, dist };
 })();

@@ -9,7 +9,7 @@ const TECH = [
   { id: 'upper', name: 'Upper stages', cost: 6, parts: ['finch', 'cargo', 'flask', 'midge', 'plover', 'trunk', 'thimble', 'clam', 'hold'], d: 'Workshop: vacuum engines.' },
   { id: 'solid', name: 'Side boosters', cost: 14, parts: ['kettle', 'samovar'], d: 'Cheap push for liftoff.', need: 'lift' },
   { id: 'lander', name: 'Landers', cost: 22, parts: ['wren', 'legs', 'packs', 'perch', 'flaps'], d: 'Workshop: lander engines.', need: 'upper' },
-  { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'hose', 'puffer', 'hub', 'churn'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
+  { id: 'dock', name: 'Docking', cost: 30, parts: ['port', 'hose', 'puffer', 'hub', 'annex', 'churn'], d: 'Join ships in orbit and share fuel.', need: 'upper' },
   { id: 'giant', name: 'Giant rockets', cost: 45, parts: ['osprey', 'gannet', 'tankW', 'tankX', 'auk', 'tankV', 'tankU', 'skua', 'albatross', 'urn', 'keg', 'ringW', 'cowl', 'griddle', 'holdW', 'churnW'], d: 'Workshop: every size and thrust.', need: 'lift' },
   { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab', 'dorm', 'truss'], d: 'The lab doubles every reading.', need: 'dock' },
   { id: 'plane', name: 'Wings', cost: 8, parts: ['cockpit', 'kite', 'wings', 'tail', 'gear', 'delta', 'gull'], d: 'Planes that take off from the runway.' },

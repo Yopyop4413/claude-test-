@@ -46,10 +46,11 @@
   <div id="modes"></div>
   <label id="thr"><input id="throttle" type="range" min="0" max="100" value="100" aria-label="Throttle"><i id="thrg" hidden title="Recommended throttle"></i><span id="thrv">100%</span></label>
   <div id="pfd"><canvas id="gauge" width="640" height="620" aria-label="Flight display"></canvas><button id="spd" title="Switch between ground, orbit and target speed"></button><button id="altk" title="Switch between height above sea level and above ground"></button></div>
-  <div id="du"><canvas id="sys" width="620" height="586" aria-label="Engine and navigation display"></canvas><div><button data-du="ewd">Engine</button><button data-du="nd">Nav</button></div></div>
+  <div id="du"><canvas id="sys" width="620" height="586" aria-label="Engine, navigation and docking display"></canvas><div><button data-du="ewd">Engine</button><button data-du="nd">Nav</button><button data-du="dk">Dock</button></div></div>
   <div id="gee"><div><i></i></div><span id="geev"></span></div>
 </section>
 <section id="burn" class="only-fly card" hidden></section>
+<section id="port" class="only-fly card" hidden><canvas id="portv" width="620" height="586" aria-label="Docking display"></canvas></section>
 <section id="crew" class="only-fly card" hidden><img alt="Your courier"><button data-a="out">Go outside</button></section>
 <div id="touch" class="only-fly"><div><button data-hold="a" aria-label="Nose left">←</button><button data-hold="d" aria-label="Nose right">→</button></div><div><button data-hold="s" aria-label="Nose up">↑</button><button data-hold="w" aria-label="Nose down">↓</button></div></div>
 <div id="tminus" class="only-fly" aria-hidden="true" hidden><b></b><small></small></div>

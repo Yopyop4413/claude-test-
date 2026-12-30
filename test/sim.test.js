@@ -43,6 +43,7 @@ if (what === 'moon') {
   f.setAuto('land'); let g = 0, T = 0; run(f, f => { g = Math.max(g, f.gf); T = Math.max(T, f.temp); return f.landed; }); console.log('   entry g', g.toFixed(1), 'peak °C', (T - 273).toFixed(0)); say('home', f); A(f.landed && f.got.includes('pipback'));
 }
 if (what === 'mars') {
+  delete Flight.prototype.eager;       // the way there is picked by hand below; the landing runs with and without fast forward
   const f = toOrbit('Long haul'); let best = null; const ph = () => -S.wrap((B[3].th0 + B[3].n * f.t) - (B[1].th0 + B[1].n * f.t));
   run(f, f => (f.setWarp(8), ph() < 0.79 && ph() > 0.6)); f.setWarp(0);
   for (let d = 3560; d < 3760; d += 20) for (let i = 1; i < 120; i++) { f.planNode(f.t + 900 + f.orb.T * i / 120, d, 0); const L = f.nodePath(3), q = L.find(l => l.body === 3), c = L.find(l => l.body === 0); const e = q ? q.k.pe : c && c.close ? 1e9 + c.close.d : 1e15; if (!best || e < best.e) best = { e, t: f.node.t, d }; }
@@ -50,7 +51,8 @@ if (what === 'mars') {
   // steer for an encounter first, then refine it
   { const at = f.t + 125 * 86400; climb(f, at, (p, r, w) => { f.planNode(at, p, r, w); const L = f.nodePath(3), q = L.find(l => l.body === 3), c = L[0].close; return q ? Math.abs(q.k.pe - B[3].R) : c ? 1e10 + c.d : 1e16; }, 512); }
   goTo(f, 3); trim(f, 3600, 3, B[3].R + 34e3); say('at Mars', f); A(f.got.includes('saffly'));
-  f.setAuto('land'); f.autoStep = 1; let g = 0, T = 0; run(f, f => { g = Math.max(g, f.gf); T = Math.max(T, f.temp); return f.landed; }); console.log('   entry g', g.toFixed(1), 'peak °C', (T - 273).toFixed(0)); say('Mars landing', f); A(f.landed && f.got.includes('safland'));
+  const g = new Flight(null, f.save()); g.eager = true;
+  for (const q of [f, g]) { q.setAuto('land'); q.autoStep = 1; let g = 0, T = 0; run(q, q => { g = Math.max(g, q.gf); T = Math.max(T, q.temp); return q.landed; }); console.log('   entry g', g.toFixed(1), 'peak °C', (T - 273).toFixed(0)); say('Mars landing', q); A(q.landed && q.got.includes('safland')); }
 }
 if (what === 'dock') {
   const base = toOrbit('Depot'); base.goal; const rec = { id: 'a', name: 'Depot', s: base.save() };
@@ -119,6 +121,21 @@ if (what === 'fuel') {         // docked, by hose, on the ground, at home, and w
     const at = (d, a) => { const f = new Flight(D(...d), null, 1000), u = [Math.cos(a), Math.sin(a), 0]; Object.assign(f, { launched: true, body: 2, spot: u, rest: [u, [0, 0, 1]], prone: false, thr: 0 }); f.settle(); return f; }; const f = drain(at(['pod', ['tankS', { legs: 4 }], 'wren'], 1)), k = rec(at(['probe', ['tankM', { hose: 1, legs: 4 }], 'wren'], 1 + 60 / B[2].R), 'k'); f.others = [k]; A.equal(f.links.length, 1); const y = S.where(k, f.t); A.equal(f.startFlow('k', null), null); go(f, 60, f => !f.flow); A(Math.abs(all(f).fuel - 5) < 1e-6 && f.landed); const z = S.where(k, f.t); A(Math.abs(Math.hypot(z.x, z.y, z.z) - S.comOf(k.s.secs) + S.bottomOf?.(k.s.secs) || 0) >= 0); f.setAuto('ascend'); go(f, 5); A(!f.landed, 'and it flies again'); }
   { const f = new Flight(D(['tankM', {}].slice(0, 1) && 'pod', 'tankM', 'swift')); A.equal(f.refill(), 0, 'not before launch'); f.launched = true; f.thr = 0; f.secs[0].fuel = 3; A(f.atBase); const n = f.refill(); A(Math.abs(n - 27) < 1e-6 && f.secs[0].fuel === 30); }
   { const s = S.assemble(D('port', 'coach', 'tankS', 'ring', ['tankM', { hose: 1 }], 'finch')); A.equal(S.tanksOf(s).length, 2); const H = require('../js/plan.js').haul; A(H(D('probe', 'churn', 'finch', 'ring', 'tankG', 'heron')) > 10); A.equal(H(D('pod', 'tankS', 'swift')), null); A.equal(H(D('probe', 'churn', 'finch', 'ring', 'tankX', 'osprey')), null, 'too heavy to lift off'); }
+}
+if (what === 'build') {        // stations: launch at the right moment, get there, dock, leave the engine behind, and docking by hand
+  const D = (...a) => a.map(q => typeof q === 'string' ? { id: q } : q), T0 = 1e6, up = (design, h, tilt, t) => { const f = new Flight(design, null, t), r = B[1].R + h, v = Math.sqrt(B[1].mu / r), i = tilt * Math.PI / 180; Object.assign(f, { launched: true, landed: false, count: null, thr: 0 }); f.pos = [r, 0, 0]; f.vel = [0, -v * Math.cos(i), v * Math.sin(i)]; f.nose = [0, 0, 1]; f.roof = [1, 0, 0]; f.holdDir = [0, 0, 1]; return f; };
+  const PIECE = D('port', 'dorm', 'port', 'ring', { id: 'probe', side: { sails: 2 } }, 'tankM', 'finch', 'ring', 'tankG', 'tankG', 'heron');
+  for (const [tilt, h] of [[0, 4e5], [51, 35e4]]) {
+    const rec = { id: 'st', name: 'Office', s: up(D('port', 'annex', 'port'), h, tilt, T0).save() }; A(S.isStation(rec) && S.portsOf(rec.s.secs).length === 6); const L = S.liftTo(rec, T0); A(!L.no && L.t >= T0 && L.t - T0 < 90000);
+    const f = new Flight(PIECE, null, L.t), said = []; f.others = [rec]; f.az = L.az; f.eager = true; f.bring = 'st'; f.setAuto('ascend'); for (let i = 0; i < 60 * 900 && !f.dead && !f.mated && (f.auto || f.bring); i++) { f.advance(1 / 60); said.push(...f.events.splice(0)); }
+    A(f.mated && !f.dead, 'delivered at tilt ' + tilt); A(said.find(e => e.type === 'dock').brought); A(!f.auto && !f.bring && f.tail); const at = f.pos.slice(), n = S.portsOf(f.secs).length; A(f.dropTail() && !f.tail && !f.dropTail()); A.equal(S.portsOf(f.secs).length, n + 1); A.equal(S.own(f.secs).length, 1); A(Math.hypot(...f.pos.map((v, i) => v - at[i])) < 40); A.equal(S.stationName({ id: 'x', name: 'Mail', s: f.save() }), 'Office'); for (let i = 0; i < 600; i++) f.advance(1 / 60); A(!f.dead && f.mated && Math.abs(f.orb.pe - B[1].R - h) < 2e4); console.log('  tilt', tilt, 'met h', (f.met / 3600).toFixed(1));
+  }
+  { const f = new Flight(PIECE, null, T0), rec = { id: 'st', name: 'Office', s: up(D('port', 'annex', 'port'), 4e5, 0, T0).save() }; f.others = [rec]; f.bring = 'st'; f.setAuto('ascend'); f.setAuto(null); A.equal(f.bring, null, 'turning the autopilot off calls the trip off'); A(S.liftTo({ id: 'q', name: 'q', s: { ...rec.s, vx: 0, vy: -4000, vz: 0 } }, T0).no); }
+  for (const push of [0.3, 3]) {      // by hand, 3 m out, a little to the side and a little crooked: slow docks, fast does not
+    const a = up(D('port', 'annex', 'port'), 4e5, 0, T0), rec = { id: 'st', name: 'Office', s: a.save() }, f = up(D('port', { id: 'pod' }, 'puffer'), 4e5, 0, T0); f.others = [rec]; f.tgt = 'st'; f.tport = null; let r = f.relative(); const g = S.unit(r.dir); f.nose = S.unit(S.add(S.mul(g, -1), f.right, 0.1)); f.holdDir = f.nose.slice(); f.sas = 'hold'; r = f.relative(); f.pos = S.add(S.add(S.add(f.pos, r.p), g, 4), f.right, 0.4); r = f.relative(); f.vel = S.add(S.add(f.vel, r.w), S.unit(r.p), push); f.rail = null;
+    for (let i = 0; i < 60 * 40 && !f.mated && !f.dead; i++) f.advance(1 / 60); A.equal(!!f.mated, push < 1, 'by hand at ' + push);
+  }
+  console.log('build ok');
 }
 if (what === 'hurry') {        // the autopilot fast forwards by itself, and lands in the same place either way
   const fly = (f, eager, end) => { f.eager = eager; let real = 0, top = 0; while (!f.dead && !end(f) && real < 5000) { f.advance(1 / 60); real += 1 / 60; top = Math.max(top, f.thrusting ? f.warp : 0); f.events.length = 0; } A(!f.dead, f.dead); return { real, top, f }; };
