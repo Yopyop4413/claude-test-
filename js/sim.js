@@ -1242,7 +1242,8 @@ class Flight {
       if (this.autoStep === 0) {                     // climb: tip over gently and follow the airflow
         const rel = this.landed ? 0 : this.agl, thick = b.atm && (alt < 62e3 || alt < 130e3 && this.secs.length === this.autoN || b.rho0 > 5 && this.q > 0.8); this.thr = 1;
         if (!thick && (b.atm || rel > 120)) { this.autoStep = 1; return; }
-        const a = 1.3 * Math.pow(clamp((rel - 250 - (b.rho0 > 5 ? b.H * Math.log(b.rho0 / 0.6) : 0)) / 62e3, 0, 1), 0.54); let d = add(mul(u, Math.cos(a)), H, Math.sin(a));
+        const pull = Math.min(full, 3.8 * G0), hold = Math.acos(clamp((g - h2 / this.r + 0.2 * (pull - g)) / Math.max(pull, 0.1), 0, 1)) + clamp((pull / g - 2.2) / 0.4, 0, 1) * 2;      // never lean so far that the engine cannot hold the ship up
+        const a = Math.min(rel < 250 ? 9 : hold, 1.3 * Math.pow(clamp((rel - 250 - (b.rho0 > 5 ? b.H * Math.log(b.rho0 / 0.6) : 0)) / 62e3, 0, 1), 0.54 + (s.soft ? 0.6 * clamp((1.7 - pull / g) / 0.4, 0, 1) : 0))); let d = add(mul(u, Math.cos(a)), H, Math.sin(a));
         const tip = this.launched && this.air.v > 15 && this.q > 0.1 ? Math.min(-this.tipping(this.q), 1.2) : 0;      // never lean out of the wind further than the engines can pull back
         if (this.q > 2 || tip > 0.4) d = toward(unit(w), d, Math.min(this.q > 2 ? clamp(2.2 / this.q, Math.min(0.04, 4 / this.q), 0.3) : 3, tip > 0.4 ? Math.max(0.03, 0.6 * this.turnPower() / tip) : 3));
         this.sas = 'hold'; this.braking = false; this.holdDir = d;
