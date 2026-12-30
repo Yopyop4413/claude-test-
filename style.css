@@ -148,7 +148,7 @@ dialog h2{font-size:34px;margin-bottom:10px}dialog h3{font-size:22px;margin:14px
 @media(max-width:1400px){#alt{left:232px;transform:none;gap:5px}.win{grid-template-columns:20px 60px 20px}#keys button{min-width:42px;padding-inline:3px}}@media(min-width:1101px){.fly #res{display:none}}
 @media(max-width:1260px){#dial{grid-template-columns:76px 36px 270px 236px;padding:6px 10px}}
 @media(max-width:1100px){#dial{grid-template-columns:92px 44px 290px 44px}#du{display:none}#gee{display:grid}#nums,#clock,#res,#acts,#stages{width:196px}#alt{left:212px;top:60px}.win button{display:none}.win{grid-template-columns:72px}.win small{grid-column:1}#res{top:122px}}
-@media(max-width:1260px){.fly #coach{left:232px;top:104px;width:252px}}
+.fly #coach{top:76px}@media(max-width:1260px){.fly #coach{left:232px;top:104px;width:252px}}@media(max-width:1100px){.fly #coach{top:128px}}
 @media(max-width:900px){
  .yard #coach{left:8px;right:auto;top:118px;width:200px}.fly #coach{left:212px}
  #craft{left:8px;right:8px;transform:none;width:auto;top:56px}#parts{width:auto;right:8px;top:auto;height:158px;flex-direction:column}#tabs{width:auto;grid-auto-flow:column;grid-auto-columns:40px;justify-content:start;padding:4px;overflow-x:auto}#tabs button{height:34px}
