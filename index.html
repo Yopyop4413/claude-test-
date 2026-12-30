@@ -32,16 +32,21 @@
 
 <section id="clock" class="only-fly card"><div><span id="met"></span><b id="warp">1×</b></div><div id="warps"></div></section>
 <section id="nums" class="only-fly card"></section>
-<section id="alt" class="only-fly card"><button id="altk" title="Switch between height above sea level and above ground"></button><div id="drum"></div><div id="climb"><i></i></div><div id="air"></div></section>
+<section id="alt" class="only-fly card" aria-label="Autopilot panel">
+  <div class="win" data-k="spd"><small>SPD</small><button data-d="-1" aria-label="Less speed">−</button><b></b><button data-d="1" aria-label="More speed">+</button></div>
+  <div class="win" data-k="hdg"><small>HDG</small><button data-d="-1" aria-label="Heading left">−</button><b></b><button data-d="1" aria-label="Heading right">+</button></div>
+  <div class="win" data-k="alt"><small>ALT</small><button data-d="-1" aria-label="Lower height">−</button><b></b><button data-d="1" aria-label="Higher">+</button></div>
+  <div class="win" data-k="vs"><small>V/S</small><button data-d="-1" aria-label="Sink faster">−</button><b></b><button data-d="1" aria-label="Climb faster">+</button></div>
+  <div id="keys"><button id="ap1" title="Autopilot on or off">AP1</button><button id="fd" title="Flight director: steer until the green cross is in the middle">FD</button><button id="athr" title="Autothrust holds the speed you dialled in">A/THR</button><button id="appr" title="Fly back and land on the runway">APPR</button></div>
+</section>
 <section id="res" class="only-fly card"></section>
 <section id="acts" class="only-fly"></section>
 <section id="stages" class="only-fly"><div id="list" class="card"></div><button id="fire" class="main" data-a="stage"></button></section>
 <section id="dial" class="only-fly card">
-  <button id="spd" title="Switch between ground, orbit and target speed"></button>
-  <button id="fd" title="Guide bars: steer until the green cross is in the middle"></button>
   <div id="modes"></div>
   <label id="thr"><input id="throttle" type="range" min="0" max="100" value="100" aria-label="Throttle"><i id="thrg" hidden title="Recommended throttle"></i><span id="thrv">100%</span></label>
-  <canvas id="gauge" width="400" height="400" aria-label="Attitude ball"></canvas>
+  <div id="pfd"><canvas id="gauge" width="640" height="620" aria-label="Flight display"></canvas><button id="spd" title="Switch between ground, orbit and target speed"></button><button id="altk" title="Switch between height above sea level and above ground"></button></div>
+  <div id="du"><canvas id="sys" width="620" height="586" aria-label="Engine and navigation display"></canvas><div><button data-du="ewd">Engine</button><button data-du="nd">Nav</button></div></div>
   <div id="gee"><div><i></i></div><span id="geev"></span></div>
 </section>
 <section id="burn" class="only-fly card" hidden></section>
@@ -68,6 +73,7 @@
 <script src="js/ship.js"></script>
 <script src="js/base.js"></script>
 <script src="js/view.js"></script>
+<script src="js/cockpit.js"></script>
 <script src="js/stars.js"></script>
 <script src="js/map.js"></script>
 <script src="js/music.js"></script>

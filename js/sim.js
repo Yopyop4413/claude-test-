@@ -862,7 +862,7 @@ class Flight {
     return angle(this.nose, unit(n.b)) < 0.12 ? clamp(Math.min(left / 1.5, 70) / Math.max(full, 0.01), 0.02, 1) : 0;
   }
   lead(only) {
-    if (this.auto === 'takeoff' || this.auto === 'runway') return { th: this.th || 0, bank: this.bank || 0, k: this.auto, thr: this.thr };
+    if (['takeoff', 'runway', 'cruise'].includes(this.auto)) return { th: this.th || 0, bank: this.bank || 0, k: this.auto, thr: this.thr };
     if (this.auto) return { d: this.heading(), k: this.auto, thr: this.thr };
     if (this.sas === 'node' || this.node && !this.low) return this.node ? { d: unit(this.node.b), k: 'node', thr: this.burnThr() } : null;
     const mode = !['hold', 'off'].includes(this.sas); if (only) return mode ? { d: this.heading(), k: this.sas } : null;
@@ -1088,7 +1088,7 @@ class Flight {
     if (this.dead) return; const began = this.t, I = this.input;
     if (this.trip) { this.auto = null; this.sail(dt * WARPS[this.warp]); this.pow = this.kit.cap; this.net = 0; this.flat = false; return; }
     if (this.asleep) { if (this.auto) this.setAuto(null); I.turn = I.pitch = I.roll = I.tx = I.ty = I.tz = 0; this.thr = 0; this.sas = 'off'; }
-    if (this.auto) { I.turn = I.pitch = I.roll = 0; this.pilot(dt); }      // it holds the controls until it is switched off
+    if (this.auto) { I.turn = I.pitch = I.roll = 0; this.pilot(dt); } else if (this.athr) { if (this.cruises && this.sel?.spd) { this.floor = this.air.v < this.slowest * 1.08; this.autoThrust(Math.max(this.sel.spd, this.slowest * 1.15), Math.asin(clamp(this.vert / Math.max(20, this.air.v), -1, 1))); if (this.floor) this.thr = 1; } else this.athr = false; }      // it holds the controls until it is switched off
     const rolls = this.landed && this.launched && !this.prone && this.kit.wheels > 0, moving = rolls && (I.turn || I.pitch || this.roll); if (moving) this.warp = 0;
     if (this.warp > this.maxWarp()) this.warp = this.maxWarp();
     let left = dt * WARPS[this.warp], guard = 0;
@@ -1132,7 +1132,7 @@ class Flight {
   burnTime(dv) { const s = this.secs[0]; if (!s.F) return Infinity; const ve = s.F / s.mdot, m = this.mass; return m * (1 - Math.exp(-dv / ve)) / s.mdot; }
 
   // ----- autopilot: 'ascend', 'node', 'land', 'meet', and 'takeoff', 'runway' for planes -----
-  setAuto(mode) { if (this.trip) mode = null; if (this.plane && !this.chute && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone)) mode = { ascend: 'takeoff', land: 'runway' }[mode] || mode; this.auto = mode; this.autoStep = 0; if (mode !== 'node') this.then = null; this.input.tx = this.input.ty = this.input.tz = 0; this.autoN = this.secs.length; this.track = null; this.brakes = false; this.wheel = this.side = 0; if (mode === null) this.events.push({ type: 'autooff' }); else this.rail = null; }
+  setAuto(mode) { if (this.trip) mode = null; if (this.plane && !this.chute && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone)) mode = { ascend: 'takeoff', land: 'runway' }[mode] || mode; this.auto = mode; this.autoStep = 0; this.floor = false; if (mode !== 'node') this.then = null; this.input.tx = this.input.ty = this.input.tz = 0; this.autoN = this.secs.length; this.track = null; this.brakes = false; this.wheel = this.side = 0; if (mode === null) this.events.push({ type: 'autooff' }); else this.rail = null; }
   autoStage() {
     const s = this.secs[0];
     if (!s.lit && !(s.hold && s.klit) && (s.F || s.kn)) return this.stage();
@@ -1144,11 +1144,12 @@ class Flight {
     const b = this.b, u = this.up, m = this.mass, g = b.mu / this.r ** 2, full = this.engineForce(1) / m, s = this.secs[0], vs = this.vert, vh = add(this.vel, u, -vs), h2 = dot(vh, vh);
     if (this.shell && this.launched && (!this.inAir || this.alt > 95e3)) this.openShell();
     if (this.auto === 'takeoff' || this.auto === 'runway') return this.pilotPlane(dt, u, m, g, vs);
+    if (this.auto === 'cruise') return this.pilotCruise();
     if (this.auto === 'ascend') {
       if (!this.launched) { if (this.count === null) this.stage(); return; }
       this.autoStage(); this.setWarp(Math.min(this.warp, 2));
       if (!this.track) { const e = east(u), a = (this.az ?? 90) * Math.PI / 180; this.track = cross3(u, unit(add(mul(e, Math.sin(a)), cross3(u, e), Math.cos(a)))); }   // the orbit's axis, fixed at launch
-      const goal = b.R + b.park, w = xyz(this.air), alt = this.alt, H = unit(cross3(this.track, u));
+      const goal = b.R + (this.sel?.on === this.body ? this.sel.alt : b.park), w = xyz(this.air), alt = this.alt, H = unit(cross3(this.track, u));
       if (this.autoStep === 0) {                     // climb: tip over gently and follow the airflow
         const rel = this.landed ? 0 : this.agl, thick = b.atm && (alt < 62e3 || alt < 130e3 && this.secs.length === this.autoN); this.thr = 1;
         if (!thick && (b.atm || rel > 120)) { this.autoStep = 1; return; }
@@ -1183,11 +1184,24 @@ class Flight {
   aim(vs, dir, speed) {
     const u = this.up, w = xyz(this.air), v = Math.max(20, len(w)), ga = Math.asin(clamp(dot(w, u) / v, -1, 1)), gd = Math.asin(clamp(vs / v, -0.22, 0.3)), al = Math.atan2(-dot(w, this.roof), dot(w, this.nose)), t = square(w, u), e = Math.atan2(dot(cross3(t, dir), u), dot(t, dir));
     this.th = clamp(al + gd + 0.7 * (gd - ga), -0.3, 0.4); this.bank = clamp(-e * 2.4, -0.6, 0.6); this.sas = 'hold';
-    const s = this.secs[0], full = Math.max(1, s.jet * this.breath + s.F), hold = (this.drag + this.mass * G0 * Math.sin(gd)) / full; this.thr = clamp(hold + (speed - v) * 0.06, 0, 1); if (this.thr < 0.03) this.thr = 0.01; this.brakes = v > speed + 18;
+    this.autoThrust(speed, gd); this.brakes = v > speed + 18;
+  }
+  autoThrust(speed, climb) {
+    const s = this.secs[0], v = Math.max(20, this.air.v), full = Math.max(1, s.jet * this.breath + s.F), hold = (this.drag + this.mass * G0 * Math.sin(climb)) / full; this.thr = clamp(hold + (speed - v) * 0.06, 0, 1); if (this.thr < 0.03) this.thr = 0.01;
+  }
+  get cruises() { return this.plane && !this.chute && this.inAir && !this.landed && !this.rolling && this.alt < 30e3; }
+  // fly the numbers dialled in on the panel: sel is { spd, hdg, alt, vs }. Never slower than it can fly, never into the ground.
+  pilotCruise() {
+    const q = this.sel; if (!this.cruises || !q?.spd) return this.setAuto(null); this.setWarp(Math.min(this.warp, 2));
+    const u = this.up, e = east(u), h = q.hdg * Math.PI / 180, slow = this.slowest, s = this.secs[0], dry = s.fuel <= 0, gap = q.alt - this.alt, v = this.air.v; this.floor = q.spd < slow * 1.15 || v < slow * 1.08;
+    if (q.vs != null && (Math.abs(gap) < Math.max(40, Math.abs(this.vert) * 6) || gap * q.vs < 0 && q.vs)) q.vs = null;
+    let vs = q.vs ?? clamp(gap * 0.08, -25, 25); if (v < slow * 1.25) vs = Math.min(vs, (v - slow * 1.05) * 0.6); if (dry) vs = -v * 0.1; if (this.agl < 150 && !dry) vs = Math.max(vs, (150 - this.agl) * 0.1);
+    this.aim(vs, add(mul(e, Math.sin(h)), cross3(u, e), Math.cos(h)), Math.max(q.spd, slow * 1.15)); if (this.floor) this.thr = 1;
   }
   pilotPlane(dt, u, m, g, vs) {
     const v = this.air.v, slow = this.slowest, agl = this.agl; this.setWarp(Math.min(this.warp, 2));
     if (this.auto === 'takeoff') {
+      if (this.sel?.spd && this.cruises && agl > 250) { this.auto = 'cruise'; return; }
       if (!this.launched) return this.stage(); if (!this.secs[0].lit) this.stage(); if (this.landed || this.rolling) { this.track = square(this.nose, u); this.thr = 1; this.brakes = false; this.th = v > slow * 1.08 ? 0.17 : 0; return; }
       const dir = square(this.track || this.nose, u); if (agl < 2900) { this.aim(clamp((v - slow * 1.15) * 0.5, 2, Math.min(28, 3 + (3000 - agl) * 0.06)), dir, Math.max(150, slow * 1.7)); this.thr = 1; } else { this.aim((3000 - agl) * 0.06, dir, Math.max(190, slow * 2)); if (!this.said.cruise) { this.said.cruise = 1; this.events.push({ type: 'say', text: 'Level at 3 km. Steer any time to take over.' }); } }
       return;

@@ -36,7 +36,8 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Map:** 3D worlds and orbits. Click your path to plan a burn or warp there, pull the six handles to change it, drag the middle to move it. Markers for high and low points, encounters, orbit crossings and closest approach. Double-click or Tab to look at another world.
 - **Weather:** clouds, rain and thunderstorms at the base change every few hours. It is only for looks and sound, and Settings can turn it off.
 - **Boosters that land themselves:** tick “Land back on the pad” on a liftoff engine or on side boosters. After they drop they flip, burn back, steer with grid fins, unfold their legs and land where they took off. Press Watch to ride along. In a career, the parts are worth money again.
-- **Guide bars:** like the flight director in an airliner. Steer until the green cross on the ball is in the middle, and the nose is where it should be: up to orbit, on a burn, down to a landing, or back to the runway. A green mark on the throttle shows how much power to use. The Guide button turns them off.
+- **Cockpit:** laid out like an A320's. The flight display has a speed tape, height tape, climb needle, heading strip, horizon and a top line that says what the autopilot is doing. Beside it, an engine and warning screen or a navigation display. The panel at the top holds the speed, heading, height and climb rate you dial in: AP1 flies them in a plane, A/THR holds just the speed, APPR lands. In a rocket it sets the launch direction and orbit height. Chimes and a voice call out trouble and height.
+- **Flight director:** steer until the green cross is in the middle, and the nose is where it should be: up to orbit, on a burn, down to a landing, or back to the runway. A green mark on the throttle shows how much power to use. The FD button turns both off.
 - **Revert:** undo a whole flight, back to the pad or to assembly.
 - **Worlds:** Sun, Mercury, Venus, Earth, Moon, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan, Callisto, Enceladus, Ceres, Uranus, Neptune, Triton, Pluto.
 
@@ -60,7 +61,8 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - `js/route.js`: trip routes: finds and plans each burn on the way to another world
 - `js/stars.js`: star map, its panel and the crossing card
 - `js/map.js`: orbit map: paths, markers, burn handles (the worlds behind it are `chart` in `js/view.js`)
-- `js/main.js`: space center, assembly (drag and drop), cockpit with the attitude ball, controls, sound, voice, saving
+- `js/cockpit.js`: the cockpit screens and what they warn about
+- `js/main.js`: space center, assembly (drag and drop), cockpit logic, controls, sound, voice, saving
 - `desktop/`: the Mac and Windows apps, an Electron window around the same files
 - `test/rockets.js`: rockets used only by the tests
 
