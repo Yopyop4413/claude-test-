@@ -27,6 +27,20 @@ const PAL = {   // colour by height, as a share of each world's relief
   pluto: [['#4a2a1c', -1], ['#8a5c42', -0.25], ['#c4a083', 0.1], ['#efe2d0', 1]],
   uranus: [['#9ed3da', 0], ['#addfe4', 0.5], ['#c0e9ec', 1]],
   neptune: [['#3f68bb', 0], ['#5585d2', 0.45], ['#79a5e6', 0.85], ['#b9d3f5', 1]],
+  proxima: [['#ffb981', -1], ['#ff9a5c', 1]], barnard: [['#ffc493', -1], ['#ffa66c', 1]], trappist: [['#ff9d6a', -1], ['#ff7d45', 1]],
+  proxd: [['#3a2c26', -1], ['#6b5246', -0.2], ['#8f7462', 0.2], ['#c4aa95', 1]],
+  proxb: [['#4a2620', -1], ['#6f4a40', -0.3], ['#98705c', 0], ['#b4957e', 0.35], ['#ead3c0', 0.9]],
+  barnd: [['#8c2f14', -1], ['#4a3029', -0.35], ['#6b4a3d', 0.1], ['#a17e6a', 1]],
+  barnb: [['#4c3a2e', -1], ['#7a5f4a', -0.2], ['#a58668', 0.25], ['#d2b797', 1]],
+  barnc: [['#57483c', -1], ['#86705d', -0.2], ['#b09880', 0.25], ['#ddcbb4', 1]],
+  barne: [['#6b6058', -1], ['#98897c', -0.2], ['#c1b3a4', 0.25], ['#ece4d8', 1]],
+  trapb: [['#c2451b', -1], ['#5c2a1f', -0.45], ['#46322d', -0.1], ['#6d5046', 0.3], ['#937468', 1]],
+  trapc: [['#5a2c1a', -1], ['#8c4a2b', -0.25], ['#b36b41', 0.15], ['#dba274', 1]],
+  trapd: [['#5b4a3c', -1], ['#8e7760', -0.2], ['#b79d80', 0.2], ['#e2cfb4', 1]],
+  trape: [['#0c2430', -1], ['#12384a', -0.12], ['#23606c', -0.003], ['#a78f7c', 0], ['#5f5648', 0.002], ['#4d4a3a', 0.05], ['#6f6250', 0.2], ['#978471', 0.45], ['#eef1f4', 0.72]],
+  trapf: [['#5f8299', -1], ['#8fb0c2', -0.25], ['#bfd3dc', 0.1], ['#eef5f7', 1]],
+  trapg: [['#7e99a8', -1], ['#b2c6cf', -0.25], ['#d9e4e8', 0.15], ['#ffffff', 1]],
+  traph: [['#8d8f98', -1], ['#c0c6cc', -0.25], ['#e3e8ea', 0.15], ['#ffffff', 1]],
   jupiter: [['#8f5a3c', 0], ['#c9966c', 0.25], ['#efe0c6', 0.5], ['#d9b48c', 0.75], ['#f6eee0', 1]],
   saturn: [['#b9995f', 0], ['#d8bd84', 0.4], ['#efdcae', 0.75], ['#f7ecca', 1]]
 };
@@ -66,9 +80,9 @@ const airU = () => ({ uC: { value: new V3() }, uSky: { value: new V3() }, uS: { 
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGF = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';
 function landMat() {
   return new T.ShaderMaterial({
-    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uAmb: { value: 0 }, uCl: { value: 0 }, uT: { value: 0 }, uLp: { value: new V3() }, uLd: { value: new V3(0, 1, 0) }, uLk: { value: new T.Vector3() }, uFp: { value: new V3() }, uFk: { value: 0 } }, vertexColors: true,
+    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uAmb: { value: 0 }, uTint: { value: new V3(1, 1, 1) }, uCl: { value: 0 }, uT: { value: 0 }, uLp: { value: new V3() }, uLd: { value: new V3(0, 1, 0) }, uLk: { value: new T.Vector3() }, uFp: { value: new V3() }, uFk: { value: 0 } }, vertexColors: true,
     vertexShader: LOGV + `varying vec3 vP,vN,vC; void main(){ vC=color; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz-cameraPosition; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n#include <logdepthbuf_vertex>\n}`,
-    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uAmb,uCl,uT,uFk; uniform vec3 uLp,uLd,uLk,uFp; varying vec3 vP,vN,vC;
+    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uAmb,uCl,uT,uFk; uniform vec3 uLp,uLd,uLk,uFp,uTint; varying vec3 vP,vN,vC;
       float hs(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
       float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float fb(vec3 p){ float a=.5,s=0.; for(int i=0;i<7;i++){ s+=a*ns(p); p=p*2.07+11.3; a*=.52; } return s; }
@@ -79,9 +93,12 @@ function landMat() {
       if(uFk>0.){ vec3 q=uFp-vP; float r=length(q); c+=vC*vec3(1.,.62,.32)*uFk*max(dot(n,q/r),0.)/max(r*r,60.); }
       float sea=step(vC.r*1.9,vC.b)*step(.001,uK)*step(vC.r,.2); c+=sea*pow(max(dot(reflect(d,n),uS),0.),40.)*vec3(1.,.9,.75)*.5;
       if(uCl>0.){ vec3 q=normalize(uC+d*D/uR)+40.; vec3 w=q*vec3(5.,5.,9.); w+=2.2*fb(w*.6+uT); float k=smoothstep(.46,.63,fb(w*1.7)); c=mix(c,vec3(.97,.98,1.)*(.06+.98*pow(l,.8)),k*uCl*.94); }
-      vec4 a=air(d,D/uR); c=mix(c,a.rgb,a.a); gl_FragColor=vec4(mix(c,vC,uGlow),1.); }`
+      vec4 a=air(d,D/uR); c=mix(c*uTint,a.rgb*mix(vec3(1.),uTint,.6),a.a); gl_FragColor=vec4(mix(c,vC,uGlow),1.); }`
   });
 }
+
+// The light of each star. Red dwarfs shine like a warm lamp.
+const glowOf = b => { const s = BODIES[b.star]; return s.i ? mix3([1, 1, 1], hex(s.col), 0.5) : [1, 1, 1]; };
 
 // ---------- Nested terrain grids around the ship ----------
 const N = 40;
@@ -205,6 +222,11 @@ class View {
     const s = document.createElement('canvas'); s.width = s.height = 256; const x = s.getContext('2d'), gr = x.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, 'rgba(255,255,250,1)'], [0.09, 'rgba(255,250,232,1)'], [0.13, 'rgba(255,226,170,.5)'], [0.4, 'rgba(255,200,130,.12)'], [1, 'rgba(255,190,120,0)']].forEach(q => gr.addColorStop(...q)); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
     this.disc = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(s), blending: T.AdditiveBlending, depthWrite: false })); this.disc.renderOrder = 1; this.disc.frustumCulled = false; this.scene.add(this.disc);
   }
+  // the stars you can fly to, each in its real direction. From out there the Sun is one of them.
+  farStars(f, b, rot, cam) {
+    const S = Sim.STARS; if (!this.beacon) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(S.length * 3), 3)); const c = new Float32Array(S.length * 3); S.forEach((s, i) => c.set(mix3([1, 1, 1], hex(s.col), 0.6), i * 3)); g.setAttribute('color', new T.BufferAttribute(c, 3)); this.beacon = new T.Points(g, new T.PointsMaterial({ size: 4.5, sizeAttenuation: false, vertexColors: true, depthTest: false, depthWrite: false })); this.beacon.frustumCulled = false; this.beacon.renderOrder = -9; this.scene.add(this.beacon); }
+    const P = this.beacon.geometry.attributes.position, here = add(BODIES[b.star].gal, f.trip ? f.trip.x > f.trip.D / 2 ? mul(f.trip.dir, f.trip.x - f.trip.D) : mul(f.trip.dir, f.trip.x) : [0, 0, 0]); S.forEach((s, i) => { const d = add(s.gal, here, -1), l = len(d); P.setXYZ(i, ...(l < 1e13 || !f.trip && s.i === b.star ? [0, 0, 0] : rot(mul(d, 1e3 / l)))); }); P.needsUpdate = true; this.beacon.position.copy(cam.position);
+  }
   sky() {
     this.dome = new T.Mesh(new T.SphereGeometry(100, 24, 16), new T.ShaderMaterial({ side: T.BackSide, blending: T.CustomBlending, depthTest: false, depthWrite: false, uniforms: { ...airU(), uCov: { value: 0 }, uHi: { value: 1 }, uAt: { value: new T.Vector2() }, uE: { value: new V3() }, uN: { value: new V3() }, uLit: { value: 1 }, uThru: { value: 1 }, uFl: { value: 0 } },   // not flagged transparent, so it paints before the ship and land
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -236,10 +258,10 @@ class View {
   }
   globes() {
     this.globe = BODIES.map(b => {
-      const g = new T.SphereGeometry(1, b.i === HOME ? 200 : b.gas ? 160 : b.i > 3 ? 100 : 128, b.i === HOME ? 128 : b.gas ? 110 : b.i > 3 ? 66 : 84), p = g.attributes.position, c = new Float32Array(p.count * 3);
+      const g = new T.SphereGeometry(1, b.i === HOME ? 200 : b.gas ? 160 : b.star ? 84 : b.i > 3 ? 100 : 128, b.i === HOME ? 128 : b.gas ? 110 : b.star ? 56 : b.i > 3 ? 66 : 84), p = g.attributes.position, c = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = rawHeight(b, x, y, z), k = 1 + Math.max(b.sea ? 0 : -9e9, h) / b.R; c.set(ground(b, h, x, y, z), i * 3); p.setXYZ(i, x * k, y * k, z * k); }
       g.setAttribute('color', new T.BufferAttribute(c, 3)); if (b.amp) g.computeVertexNormals();
-      const m = new T.Mesh(g, landMat()); m.material.uniforms.uGlow.value = b.i === 0 ? 1 : 0; m.scale.setScalar(b.R); m.frustumCulled = false; this.scene.add(m);
+      const m = new T.Mesh(g, landMat()); m.material.uniforms.uGlow.value = b.parent < 0 ? 1 : 0; m.material.uniforms.uTint.value.set(...glowOf(b)); m.scale.setScalar(b.R); m.frustumCulled = false; this.scene.add(m);
       if (b.rings) { const a = b.rings[0] / b.R, e = b.rings[1] / b.R, n = 90, q = new T.RingGeometry(a, e, 180, n), k = q.attributes.position, d = new Float32Array(k.count * 4); for (let i = 0; i < k.count; i++) { const u = (Math.hypot(k.getX(i), k.getY(i)) - a) / (e - a), w = 0.75 + 0.25 * noise(u * 40, 1, 2, 9), gap = u > 0.68 && u < 0.76 ? 0.04 : 1; d.set([0.88 * w, 0.78 * w, 0.6 * w, gap * (u < 0.25 ? 0.25 + u : 0.85) * (0.7 + 0.3 * noise(u * 90, 3, 1, 4))], i * 4); } q.setAttribute('color', new T.BufferAttribute(d, 4)); const o = new T.Mesh(q, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false })); o.frustumCulled = false; m.add(o); }
       return m;
     });
@@ -325,7 +347,7 @@ class View {
     this.body = shipMesh(f.secs, { ghost: yard }); this.ship.add(this.body);
     const s = f.secs[0], K = Sim.KB(s); const fl = (x, z, y, r, solid, vac) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.95, r * 0.5, 1, 28, 1, true), flameMat()); m.geometry.translate(0, -0.5, 0); m.position.set(x, y, z); if (vac) m.material.uniforms.k.value.set('#8fb0ff'); else m.material.uniforms.k.value.set('#ff8a3c'); this.body.add(m); this.flames.push({ m, r, solid, vac }); };
     if (s.back && PARTS[s.items[0].id].kind === 'side') fl(0, 0, s.y0 + 0.2, s.r * 0.95, false);
-    for (const i of s.items) { const p = PARTS[i.id]; if (p.kind === 'engine') { const y = i.y - i.h / 2 + 0.05, vac = p.sl < 200; if (p.J) { fl(0, 0, y, i.r * 0.42, false, false); fl(0, 0, y, i.r * 0.25, false, true); this.flames.slice(-2).forEach(q => q.jet = true); continue; } fl(0, 0, y, i.r * (vac ? 0.75 : 0.95) * (p.id === 'petrel' ? 0.75 : 1), false, vac); fl(0, 0, y, i.r * 0.5, false, vac); }
+    for (const i of s.items) { const p = PARTS[i.id]; if (p.kind === 'engine') { const y = i.y - i.h / 2 + 0.05, vac = p.sl < 200; if (p.J) { fl(0, 0, y, i.r * 0.42, false, false); fl(0, 0, y, i.r * 0.25, false, true); this.flames.slice(-2).forEach(q => q.jet = true); continue; } if (p.star) { fl(0, 0, i.y - i.h * 0.08, i.r * 0.42, false, true); fl(0, 0, i.y, i.r * 0.2, false, true); this.flames.slice(-2).forEach(q => q.m.material.uniforms.k.value.set('#a88cff')); continue; } fl(0, 0, y, i.r * (vac ? 0.75 : 0.95) * (p.id === 'petrel' ? 0.75 : 1), false, vac); fl(0, 0, y, i.r * 0.5, false, vac); }
       if (i.side.kettles && !s.kgone && K.F) for (let q = 0; q < i.side.kettles; q++) { const a = q / i.side.kettles * 6.2832 + (i.t?.a?.kettles || 0) * Math.PI / 180, d = i.r + K.r + 0.3; fl(Math.cos(a) * d, -Math.sin(a) * d, s.ky - K.h / 2 + 0.2, K.r * 0.95, !K.liquid); if (K.liquid) this.flames[this.flames.length - 1].sip = true; } }
     this.wide = Math.max(...s.items.map(i => i.r)); if (this.tower) { const h = Sim.crown(f.secs) - bottomOf(f.secs), w = f.prone ? 4 : Math.max(...f.secs.map(z => z.r)) + Math.max(0, ...f.secs.map(z => z.kn ? Sim.KB(z).r * 2 + 0.6 : 0)); this.tower.scale.y = Math.max(0.35, h * 1.08 / 80); this.tower.position.x = -(w + 8.5); this.arms.forEach((a, i) => { a.scale.x = 1; a.position.y = 80 * [0.36, 0.66, 0.9][i]; }); }
     this.H = Sim.crown(f.secs) - bottomOf(f.secs);
@@ -386,15 +408,15 @@ class View {
   chart(map, t) {
     let s = this.sky2; if (!s) {
       s = this.sky2 = { scene: new T.Scene(), cam: new T.PerspectiveCamera(OrbitMap.FOV, 1, 10, 6e13) }; s.star = new T.Points(this.star.geometry, this.star.material); s.star.renderOrder = -10; s.dome = new T.Mesh(this.dome.geometry, this.dome.material.clone()); s.dome.renderOrder = -5; s.sun = new T.Sprite(this.disc.material.clone()); s.sun.material.transparent = false; s.sun.material.depthTest = false; s.sun.renderOrder = -4;   // the glow goes under the worlds
-      s.globe = this.globe.map(m => { const g = new T.Mesh(m.geometry, landMat()); g.material.uniforms.uAmb.value = 0.13; g.material.uniforms.uGlow.value = m.material.uniforms.uGlow.value; for (const c of m.children) { const k = new T.Mesh(c.geometry, c.material); k.frustumCulled = false; g.add(k); } return g; }); for (const m of [s.star, s.dome, s.sun, ...s.globe]) { m.frustumCulled = false; s.scene.add(m); }
+      s.globe = this.globe.map(m => { const g = new T.Mesh(m.geometry, landMat()); g.material.uniforms.uAmb.value = 0.13; g.material.uniforms.uGlow.value = m.material.uniforms.uGlow.value; g.material.uniforms.uTint.value.copy(m.material.uniforms.uTint.value); for (const c of m.children) { const k = new T.Mesh(c.geometry, c.material); k.frustumCulled = false; g.add(k); } return g; }); for (const m of [s.star, s.dome, s.sun, ...s.globe]) { m.frustumCulled = false; s.scene.add(m); }
     }
     const { cam } = s, { up, out } = map.axes(), C = mul(out, map.D); cam.aspect = this.w / this.h; cam.position.set(...C); cam.up.set(...up); cam.lookAt(0, 0, 0); cam.setViewOffset(this.w, this.h, -map.px, -map.py, this.w, this.h); cam.updateMatrixWorld(); s.star.position.copy(cam.position); s.dome.position.copy(cam.position);
     let best = null; BODIES.forEach((b, i) => {
-      const at = xyz(absPos(b, t)), p = add(at, map.o, -1), g = s.globe[i], u = g.material.uniforms, d = add(C, p, -1), px = map.F * b.R / len(d); g.visible = px > 1.5; g.position.set(...p); g.scale.setScalar(b.R); const w = (b.w || 0) * t % 6.283185307; if (b.rings) g.quaternion.setFromAxisAngle(Xax, 0.466).multiply(Qb.setFromAxisAngle(Zax, w)); else g.rotation.z = w;
-      const set = u => { u.uC.value.set(...mul(d, 1 / b.R)); u.uS.value.set(...(b.i ? unit(mul(at, -1)) : [0, 0, 1])); if (u.uR) u.uR.value = b.R; u.uK.value = b.atm && px > 40 ? b.rho0 > 1 ? 0.2 : 0.16 : 0; if (b.atm) { u.uH.value = b.H / b.R; u.uTop.value = 1 + b.haze / b.R; } u.uSky.value.fromArray(b.sky || [0, 0, 0]); };
-      set(u); u.uCl.value = i === HOME ? 1 : 0; if (b.atm && px > 40 && (!best || px > best.px)) best = { px, set }; if (!i) { const l = len(d); s.sun.position.set(...add(C, d, -1e3 / l)); s.sun.scale.setScalar(Math.max(b.R * 9 / l, 90 / map.F) * 1e3); }
+      const at = xyz(absPos(b, t)), p = add(at, map.o, -1), g = s.globe[i], u = g.material.uniforms, d = add(C, p, -1), px = map.F * b.R / len(d); g.visible = !map.stars && b.star === map.sys && px > 1.5; if (map.stars || b.star !== map.sys) return; g.position.set(...p); g.scale.setScalar(b.R); const w = (b.w || 0) * t % 6.283185307; if (b.rings) g.quaternion.setFromAxisAngle(Xax, 0.466).multiply(Qb.setFromAxisAngle(Zax, w)); else g.rotation.z = w;
+      const set = u => { u.uC.value.set(...mul(d, 1 / b.R)); u.uS.value.set(...(b.parent >= 0 ? unit(mul(at, -1)) : [0, 0, 1])); if (u.uR) u.uR.value = b.R; u.uK.value = b.atm && px > 40 ? b.rho0 > 1 ? 0.2 : 0.16 : 0; if (b.atm) { u.uH.value = b.H / b.R; u.uTop.value = 1 + b.haze / b.R; } u.uSky.value.fromArray(b.sky || [0, 0, 0]); };
+      set(u); u.uCl.value = i === HOME ? 1 : 0; if (b.atm && px > 40 && (!best || px > best.px)) best = { px, set }; if (b.parent < 0) { const l = len(d); s.sun.material.color.setRGB(...glowOf(b)); s.sun.position.set(...add(C, d, -1e3 / l)); s.sun.scale.setScalar(Math.max(b.R * 9 / l, 90 / map.F) * 1e3); }
     });
-    s.dome.visible = !!best; if (best) { best.set(s.dome.material.uniforms); s.dome.material.uniforms.uK.value *= 5; }
+    s.sun.visible = !map.stars; s.dome.visible = !!best; if (best) { best.set(s.dome.material.uniforms); s.dome.material.uniforms.uK.value *= 5; }
     this.r.render(s.scene, cam);
   }
   render(f, dt, o = {}) {
@@ -424,15 +446,17 @@ class View {
     // air belongs to this world, or to its parent if this world has none
     const setAir = (u, c) => { const p = c.i === b.i ? f.pos : rot(add(me, xyz(absPos(c, t)), -1)); u.uC.value.set((p[0] + px) / c.R, (p[1] + py) / c.R, (p[2] + pz) / c.R); u.uS.value.copy(S); if (u.uR) u.uR.value = c.R; if (c.atm) { u.uH.value = c.H / c.R; u.uTop.value = 1 + c.haze / c.R; u.uSky.value.fromArray(c.sky); u.uK.value = c.rho0 > 1 ? 0.2 : 0.16; } else { u.uK.value = 0; u.uSky.value.set(0, 0, 0); } };
     const A = b.atm ? b : BODIES[b.parent] && BODIES[b.parent].atm ? BODIES[b.parent] : null; this.dome.visible = !!A; if (A) { setAir(this.dome.material.uniforms, A); this.dome.material.uniforms.uK.value *= 5; }
-    const near = b.amp > 0 && f.alt < b.R * 0.5; this.land.update(f, near); if (near) { setAir(this.land.mat.uniforms, b); this.land.mat.uniforms.uCl.value = b.i === HOME ? clamp((f.alt - 6e3) / 14e3, 0, 1) : 0; }
-    BODIES.forEach((c, i) => { const g = this.globe[i], p = i === b.i ? null : absPos(c, t); g.position.set(...(p ? rot(add(xyz(p), me, -1)) : mul(f.pos, -1))); if (c.rings) g.quaternion.setFromAxisAngle(Zax, f.turn).multiply(Qa.setFromAxisAngle(Xax, 0.466)).multiply(Qb.setFromAxisAngle(Zax, (c.w || 0) * t % 6.283185307)); else g.rotation.z = p ? (c.w || 0) * t + f.turn : 0; g.material.uniforms.uCl.value = c.i === HOME && (p || !near) ? 1 : 0; g.scale.setScalar(i === b.i && near ? c.R * 0.99 : c.R); g.visible = i !== 0 || b.i === 0 && f.r < 1e9; setAir(g.material.uniforms, c); });
+    this.farStars(f, b, rot, cam); const near = b.amp > 0 && f.alt < b.R * 0.5; if (near) this.land.mat.uniforms.uTint.value.set(...glowOf(b)); this.land.update(f, near); if (near) { setAir(this.land.mat.uniforms, b); this.land.mat.uniforms.uCl.value = b.i === HOME ? clamp((f.alt - 6e3) / 14e3, 0, 1) : 0; }
+    BODIES.forEach((c, i) => { const g = this.globe[i], p = i === b.i ? null : absPos(c, t); g.position.set(...(p ? rot(add(xyz(p), me, -1)) : mul(f.pos, -1))); if (c.rings) g.quaternion.setFromAxisAngle(Zax, f.turn).multiply(Qa.setFromAxisAngle(Xax, 0.466)).multiply(Qb.setFromAxisAngle(Zax, (c.w || 0) * t % 6.283185307)); else g.rotation.z = p ? (c.w || 0) * t + f.turn : 0; g.material.uniforms.uCl.value = c.i === HOME && (p || !near) ? 1 : 0; g.scale.setScalar(i === b.i && near ? c.R * 0.99 : c.R); g.visible = c.star === b.star && !f.trip && (c.parent >= 0 || i === b.i && f.r < c.R * 1.5); if (g.visible) setAir(g.material.uniforms, c); });
     this.propsAt(f); this.neighbours(f, rot, o); this.dt = dt; this.flock(f, rot, o); if (f.secs[0].back) this.poseBack(f, this.body);
     if (this.pad.visible && f.alt < 5e3) this.base.update(this.time, dt);
     // light: dim at night, tinted by air
     let day = clamp(dot(sun, U) * 4 + 0.6, 0, 1); if (f.alt > 60e3) { const d = -dot(f.pos, sun); day = d > 0 && f.r * f.r - d * d < b.R * b.R ? 0 : 1; }
     const dry = this.weather(f, dt, U, day); this.disc.visible = dry > 0.6;
+    if (b.parent < 0) day = 1; const sol = len(me), tint = glowOf(b), dusk = f.trip ? clamp(1 - Math.log10(Math.max(1, sol / 1e13)) / 2.5, 0.1, 1) : 1; day *= dusk;   // starlight fades out on the long way between stars
+    { const s = BODIES[b.star], k = clamp(Math.sqrt(s.R / sol / 4.65e-3), f.trip ? 0.03 : 0.25, 2.2); this.disc.scale.multiplyScalar(k); this.disc.material.color.setRGB(...(s.i ? hex(s.col).map((v, i) => v * v * [1, 0.95, 0.8][i]) : tint)); this.sun.color.setRGB(tint[0], 0.945 * tint[1], 0.863 * tint[2]); }
     const airy = b.atm ? Math.exp(-Math.max(0, f.alt) / b.H / 1.6) : 0; this.sun.intensity = 3.1 * day * dry; this.sun.position.copy(S).multiplyScalar(o.home ? 700 : 320).add(this.sun.target.position.set(...C)); this.sun.target.updateMatrixWorld(); this.hemi.position.set(...U); this.hemi.intensity = (0.55 + 1.5 * airy * day) * (0.45 + 0.55 * dry) + this.zap * 2.5; if (b.sky) this.hemi.color.setRGB(...mix3([0.75, 0.78, 1], mix3(b.sky, [1, 1, 1], 0.45), airy)); this.hemi.groundColor.set(b.sea ? '#6d7658' : b.col).multiplyScalar(near ? 0.8 : 0.35);
-    Ship.light(airy > 0.12 ? this.skies.air : this.skies.space, airy > 0.12 ? (0.25 + 0.75 * airy) * (0.12 + 0.88 * day) : 0.25 + 0.6 * day);
+    Ship.light(airy > 0.12 ? this.skies.air : b.star || f.trip ? this.skies.deep : this.skies.space, airy > 0.12 ? (0.25 + 0.75 * airy) * (0.12 + 0.88 * day) : 0.25 + 0.6 * day);
     const sc = this.sun.shadow.camera, sw = o.home ? 330 : clamp(Math.max(this.H * 0.62 + 6, this.sd * 0.42), 12, 85); if (Math.abs(sw / sc.right - 1) > 0.08) { sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.far = o.home ? 1500 : 700; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.02 + sw * 0.0012; }   // tight shadows on small ships
     this.r.shadowMap.autoUpdate = true; this.sun.castShadow = f.agl < 400 || this.sd < 260;
     // ship

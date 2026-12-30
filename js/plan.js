@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const S = root.Sim || require('./sim.js'), { PARTS, BODIES, HOME, G0, clamp } = S, esc = Math.sqrt;
-const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'stamps', 'flaps'], TURNS = [...MOVES, 'legs', 'wheels'];
+const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'stamps', 'flaps'], TURNS = [...MOVES, 'legs', 'wheels'];
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), num = (v, lo, hi) => Number.isFinite(+v) ? clamp(+v, lo, hi) : null;
 
 // ---------- Trips ----------
@@ -11,8 +11,14 @@ const LEO = 200e3, circ = (b, h) => esc(b.mu / (b.R + h)), low = b => b.gas ? b.
 const hop = (b, h, inf) => esc(inf * inf + 2 * b.mu / (b.R + h)) - circ(b, h);       // between a low orbit and leaving with speed to spare
 const ellipse = (mu, a, r) => esc(mu * (2 / r - 1 / a));
 const ascent = b => b.id === 'earth' ? 9400 : 1.1 * circ(b, low(b)) + ({ venus: 19000, titan: 1500, mars: 400 }[b.id] || 0);   // the last part is a rough allowance for drag
+const CROSS = 6e6;                      // 1% of light speed, there and stopped again
 function trip(id, o = {}) {                 // o: land, back
   const E = BODIES[HOME], b = BODIES.find(q => q.id === id) || E, legs = [{ k: 'up', name: 'Climb to orbit', dv: 9400, body: HOME }]; if (b === E) return legs;
+  if (b.star) {                          // another star: any speed gets you there, more gets you there sooner
+    const l = o.land; legs.push({ k: 'cross', name: `Cross to ${b.name}`, dv: CROSS, body: b.i });
+    if (l) { legs.push({ k: 'land', name: 'Land', dv: b.atm ? 200 : 1.13 * circ(b, low(b)), body: b.i, air: !!b.atm }); if (o.back) legs.push({ k: 'off', name: 'Take off again', dv: ascent(b), body: b.i }); }
+    if (o.back) legs.push({ k: 'cross', name: 'Cross back home', dv: CROSS, body: b.i }); return legs;
+  }
   const the = (b.id === 'moon' ? 'the ' : '') + b.name, sun = BODIES[0]; let out, arrive;
   if (b.parent === HOME) { const r = E.R + LEO, a = (r + b.a) / 2; out = ellipse(E.mu, a, r) - circ(E, LEO); arrive = Math.abs(esc(E.mu / b.a) - ellipse(E.mu, a, b.a)); }
   else { const P = b.parent ? BODIES[b.parent] : b, a = (E.a + P.a) / 2; out = hop(E, LEO, Math.abs(ellipse(sun.mu, a, E.a) - esc(sun.mu / E.a))); arrive = Math.abs(ellipse(sun.mu, a, P.a) - esc(sun.mu / P.a)); if (P !== b) arrive = Math.abs(esc(arrive ** 2 + 2 * P.mu / b.a) - esc(P.mu / b.a)); }
@@ -67,8 +73,8 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
     if (sh < 0 && st.dv > 9000) say('No Cinder plate. Coming back from orbit will burn the cabin up.', cabin); else if (sh >= 0 && sh < cabin) say('The Cinder plate is above the cabin. It has to be under it.', sh);
     if (sh >= 0 && !design.slice(cabin).some(d => kind(d) === 'ring')) say('No Split ring under the cabin, so you cannot drop the rocket to come home.', cabin);
   }
-  if (st.dv > 13000 && !kit.dish && !plane && !design.some(d => d.side?.whip || d.side?.dish)) say('No antenna. The radio only reaches near Earth.');
-  if (st.dv > 9000 && kit.crewed && !kit.sun && !kit.flat && !kit.rtg) say('No solar panels. Batteries run flat on a long trip.', cabin);
+  if (st.dv > 13000 && !kit.dish && !plane && !design.some(d => d.side?.whip || d.side?.dish || d.side?.lamp)) say('No antenna. The radio only reaches near Earth.');
+  if (st.dv > 9000 && kit.crewed && !kit.sun && !kit.flat && !kit.rtg && !kit.star) say('No solar panels. Batteries run flat on a long trip.', cabin);
   return out;
 }
 

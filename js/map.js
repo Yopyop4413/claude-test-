@@ -11,15 +11,16 @@ class OrbitMap {
   constructor(cv) { this.cv = cv; this.g = cv.getContext('2d'); this.focus = 1; this.z = this.k = 0; this.px = this.py = 0; this.pts = []; this.az = -0.5; this.tilt = 0.85; this.pin = new Set(['Ap0', 'Pe0', 'Ap0*', 'Pe0*', 'near', 'near*']); this.aim = null; this.tags = []; this.grips = []; }
   resize(w, h) { this.w = w; this.h = h; this.F = h / 2 / Math.tan(FOV * Math.PI / 360); const d = Math.min(devicePixelRatio || 1, 2); this.cv.width = w * d; this.cv.height = h * d; this.g.setTransform(d, 0, 0, d, 0, 0); }
   // ---------- Camera ----------
-  fit(f) { this.f = f; this.focus = f.body; const o = f.orb, b = f.b, r = isFinite(o.ap) && o.ap < b.soi ? Math.max(o.ap, b.R * 1.4) : Math.min(b.soi, Math.max(f.r * 1.6, b.R * 3)); this.z = this.k = Math.min(this.w, this.h) * 0.27 / r; this.px = 0; this.py = -this.h * 0.08; this.ease = null; }
+  get sys() { return this.focus === 'ship' ? this.f ? this.f.b.star : 0 : BODIES[this.focus].star; }     // the star system on show
+  fit(f) { this.f = f; this.stars = !!f.trip; if (this.stars) return StarMap.fit(this, f.trip.from, BODIES[f.trip.to].star); this.focus = f.body; const o = f.orb, b = f.b, r = isFinite(o.ap) && o.ap < b.soi ? Math.max(o.ap, b.R * 1.4) : Math.min(b.soi, Math.max(f.r * 1.6, b.R * 3)); this.z = this.k = Math.min(this.w, this.h) * 0.27 / r; this.px = 0; this.py = -this.h * 0.08; this.ease = null; }
   most() { return this.focus === 'ship' ? this.F / 3e5 : this.F / (BODIES[this.focus].R * 1.25); }
-  zoom(q) { this.z = clamp(this.z * q, 2e-11, this.most()); }
+  zoom(q) { if (this.stars) return StarMap.zoom(q); this.z = clamp(this.z * q, 2e-11, this.most()); }
   look(i) {
     if (this.o && !calm.matches) this.ease = { o: this.o, k: this.k, at: performance.now() }; this.focus = i; this.px = 0; this.py = -this.h * 0.08;
     if (i === 'ship') this.z = this.F / Math.max(3e6, (this.f ? this.f.alt : 0) * 3); else { const b = BODIES[i], far = b.kids.length ? (i ? Math.max(...b.kids.map(k => k.a)) : BODIES[10].a) * 1.15 : b.R * 3.4; this.z = Math.min(this.w, this.h) * 0.42 / far; }
     this.z = Math.min(this.z, this.most());
   }
-  cycle(d) { const l = ['ship', ...Sim.ORDER.map(b => b.i)]; this.look(l[(l.indexOf(this.focus) + d + l.length) % l.length]); }
+  cycle(d) { const l = ['ship', ...Sim.ORDER.filter(b => b.star === this.sys).map(b => b.i)]; this.look(l[(l.indexOf(this.focus) + d + l.length) % l.length]); }
   spin(dx, dy) { this.az += dx * 0.006; this.tilt = clamp(this.tilt + dy * 0.006, 0, Math.PI); }
   // turned coordinates: right, up and toward you. North is up when seen edge-on.
   turned([x, y, z]) { const c = Math.cos(this.az), s = Math.sin(this.az), e = Math.cos(this.tilt), k = Math.sin(this.tilt), X = x * c + y * s, Y = x * s - y * c; return [X, Y * e - z * k, -Y * k - z * e]; }
@@ -39,7 +40,7 @@ class OrbitMap {
     }
     if (this.focus === 'ship' && !this.ease) { const c = xyz(absPos(f.b, f.t)), out = this.axes().out; for (let i = 0; i < 60 && len(add(add(this.o, out, this.F / this.k), c, -1)) < f.b.R * 1.03; i++) this.k /= 1.12; }   // never inside the ground
     this.D = this.F / this.k; this.big = [];
-    for (const b of BODIES) { const c = this.turned(add(xyz(absPos(b, f.t)), this.o, -1)), q = this.flat(c); if (q && b.R * q[2] > 2) this.big.push({ c, R: b.R, i: b.i }); }
+    for (const b of BODIES) { if (b.star !== this.sys) continue; const c = this.turned(add(xyz(absPos(b, f.t)), this.o, -1)), q = this.flat(c); if (q && b.R * q[2] > 2) this.big.push({ c, R: b.R, i: b.i }); }
   }
   // ---------- Paths ----------
   // Each path is drawn around where its world will be when you get there.
@@ -120,8 +121,10 @@ class OrbitMap {
   // ---------- One frame ----------
   draw(f, plan) {
     this.f = f; if (!this.z) this.fit(f); this.aimCamera(f); const { g, w, h } = this, t = f.t, last = { tags: this.tags, pts: this.pts, worlds: this.worlds }; g.clearRect(0, 0, w, h); this.pts = []; this.tags = []; if (!((this.tick = (this.tick || 0) + 1) % 20) || !this.walls) this.walls = [...document.querySelectorAll('#dial,#alt,#burn,#nums,#res,#stages,#clock')].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.top, r.right, r.bottom]); this.boxes = [...this.walls]; this.worlds = []; this.tip = null; this.over = this.hover && !this.grab ? this.pick(this.hover[0], this.hover[1], last) : null;
-    const hot = this.over && this.over.kind === 'body' ? this.over.i : null;
+    if (this.stars) { this.tags = []; this.pts = []; this.worlds = []; this.pins = []; this.grips = []; this.sxy = this.nxy = null; if (this.hover) this.over = StarMap.pick(...this.hover); StarMap.draw(this, f); return; }
+    const hot = this.over && this.over.kind === 'body' ? this.over.i : null, mine = f.b.star === this.sys;
     for (const b of BODIES) {
+      if (b.star !== this.sys) continue;
       const p = xyz(absPos(b, t)), s = this.xy(p);
       if (b.parent >= 0) {
         const q = xyz(absPos(BODIES[b.parent], t)), c = this.spot(q), R = b.a * (c[2] || this.k); if (R < 16 && hot !== b.i) continue;
@@ -129,16 +132,16 @@ class OrbitMap {
       }
       if (s) this.worlds.push({ b, x: s[0], y: s[1], r: b.R * s[2], S: b.soi * s[2], far: this.hid(p, b.i) });
     }
-    if (!f.landed && plan.legs) {
+    if (!f.landed && plan.legs && mine) {
       this.path(plan.legs, PATH); if (plan.next) this.path(plan.next, PLAN, true);
       for (const x of this.study(f, plan)) { const o = this.origin(x.L, t).p; if (Math.min(isFinite(x.L.k.ap) ? x.L.k.ap : 1e99, BODIES[x.L.body].soi) * this.spot(o)[2] < 24) continue; if (x.k === 'near') this.miss(add(o, x.p), add(o, x.q), x.name, x, x.c, 'close'); else { const P = add(o, xyz(kepler(x.L.s, x.t - x.L.t0, BODIES[x.L.body].mu))), a = !this.hid(P) && this.xy(P); if (a && x.t > t) this.tags.push({ id: x.k, name: x.k, title: x.k === 'AN' ? `You cross ${x.name}’s orbit going north` : `You cross ${x.name}’s orbit going south`, x: a[0], y: a[1], c: x.c, t: x.t, main: `${x.off.toFixed(1)}° off` }); } }
     }
-    this.gizmo(f); this.ships(f, plan); this.me(f); this.signs(); this.names(hot); if (this.tip) this.tag(...this.tip);
+    if (mine) this.gizmo(f); else { this.grips = []; this.nxy = this.sxy = null; } this.ships(f, plan); if (mine) this.me(f); this.signs(); this.names(hot); if (this.tip) this.tag(...this.tip);
     if (this.over && this.over.kind === 'path') { const [x, y, at] = this.over.p; g.strokeStyle = GRAB; g.fillStyle = DARK; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill(); g.stroke(); this.tag(`in ${UI.dur(at - t)}`, x, y + 24, GRAB); }
   }
   names(hot) {
     const g = this.g; for (const q of this.worlds.sort((a, b) => (b.b.i === this.focus) - (a.b.i === this.focus) || b.b.R - a.b.R)) {
-      const { b, x, y, r } = q, on = b.i === hot || b.i === this.aim; q.dot = r < 4; if (q.far) continue; if (q.dot) { g.fillStyle = b.col; g.strokeStyle = DARK; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, b.i ? 4 : 6, 0, TAU); g.fill(); g.stroke(); }
+      const { b, x, y, r } = q, on = b.i === hot || b.i === this.aim; q.dot = r < 4; if (q.far) continue; if (q.dot) { g.fillStyle = b.col; g.strokeStyle = DARK; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, b.parent >= 0 ? 4 : 6, 0, TAU); g.fill(); g.stroke(); }
       if (on) { g.strokeStyle = b.i === this.aim ? '#ff7ab8' : INK; g.lineWidth = 2; g.beginPath(); g.arc(x, y, Math.max(r * 1.03, 5) + 5, 0, TAU); g.stroke(); if (q.S > 14 && q.S < 3e3 && b.i !== 1) { g.globalAlpha = 0.35; g.lineWidth = 1; g.setLineDash([4, 5]); g.beginPath(); g.arc(x, y, q.S, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; } }
       if (r < 240) this.tag(b.name, x, y + Math.max(r * 1.04, 5) + 17, on ? '#fff' : '#c9ccd0', !on);
     }
@@ -147,13 +150,14 @@ class OrbitMap {
   // other ships: orbit line, marker and name
   ships(f) {
     const g = this.g; this.pins = []; for (const rec of f.others || []) {
-      const q = Sim.where(rec, f.t); if (!q) continue; const o = xyz(absPos(BODIES[q.body], f.t)), P = add(o, xyz(q)), s = this.xy(P), on = rec.id === f.tgt, hot = this.over && this.over.kind === 'ship' && this.over.id === rec.id, c = on ? '#7ff0c0' : hot ? '#fff' : '#9aa0b4';
+      const q = Sim.where(rec, f.t); if (!q || q.trip || BODIES[q.body].star !== this.sys) continue; const o = xyz(absPos(BODIES[q.body], f.t)), P = add(o, xyz(q)), s = this.xy(P), on = rec.id === f.tgt, hot = this.over && this.over.kind === 'ship' && this.over.id === rec.id, c = on ? '#7ff0c0' : hot ? '#fff' : '#9aa0b4';
       if (!q.landed && q.leg && isFinite(q.leg.k.T)) { const R = q.leg.k.ap * this.spot(o)[2]; if (R < 9) continue; if (R < 3e5) { const list = []; for (let i = 0; i <= 140; i++) { const p = add(o, xyz(kepler(q.leg.s, q.leg.k.T * i / 140, BODIES[q.body].mu))); list.push(this.hid(p) ? null : this.xy(p)); } this.line(list, c, { wide: on || hot ? 2 : 1.3, from: on || hot ? 0.9 : 0.45, to: on || hot ? 0.9 : 0.45 }); } }
       if (!s) continue; const [x, y] = s; g.globalAlpha = this.hid(P) ? 0.4 : 1; g.fillStyle = c; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 7, y); g.lineTo(x, y + 7); g.lineTo(x - 7, y); g.closePath(); g.stroke(); g.fill(); g.globalAlpha = 1; if (on || hot) this.tag(rec.name, x, y + 22, c); this.pins.push([x, y, rec.id]);
     }
   }
   // ---------- What is under the pointer? ----------
   pick(x, y, last = {}, r = 14) {
+    if (this.stars) return StarMap.pick(x, y, r + 10);
     const near = (p, d) => p && Math.hypot(p[0] - x, p[1] - y) < d; let b = null, d = r + 3;
     if (near(this.nxy, r)) return { kind: 'node' }; for (const h of this.grips) { const q = Math.hypot(h.x - x, h.y - y); if (q < d) { d = q; b = { kind: 'grip', k: h.k, s: h.s, dir: h.dir }; } } if (b) return b;
     for (const m of last.tags || this.tags) if (m.box && x > m.box[0] && x < m.box[2] && y > m.box[1] && y < m.box[3] && y !== m.y) return { kind: 'sign', id: m.id };

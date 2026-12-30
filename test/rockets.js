@@ -7,4 +7,5 @@ const R = {
 };
 R.Ferry = [P('port'), P('pod', { packs: 2 }), P('shield'), P('ring'), P('tankL'), P('finch'), P('ring'), P('tankG'), P('tankG'), P('heron')];
 R.Depot = [P('port'), P('probe', { sails: 2 }), P('tankL'), P('finch'), P('ring'), P('tankG'), P('tankG'), P('heron')];
+R['Star mail'] = [P('visor'), P('pod', { lamp: 1 }), P('cocoon'), P('jar'), P('jar'), P('jar'), P('tern'), P('ringW'), P('tankX'), P('osprey'), P('ringW'), P('tankX'), P('tankX'), P('gannet')];
 if (typeof module !== 'undefined') module.exports = R;

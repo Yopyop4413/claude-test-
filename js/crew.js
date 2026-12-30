@@ -8,7 +8,7 @@ class Walker {
     this.e = f.landed ? r + 3 : r + 2; this.z = this.float ? 1.5 : 2.5; this.h = 0; this.ve = this.vz = this.vh = 0; this.face = 0; this.pace = 0; this.air = false; if (f.prone) { this.e = 0; this.z = r + 5; }   // e: east, z: toward you, h: up
   }
   static can(f) {
-    if (f.dead) return 'Not now.'; if (!f.secs.some(s => s.items.some(i => S.PARTS[i.id].seats))) return 'Nobody is on board. Fly a cabin to go outside.'; if (!f.launched) return 'Launch first.';
+    if (f.dead) return 'Not now.'; if (f.trip) return 'Not between the stars. The crew is asleep.'; if (!f.secs.some(s => s.items.some(i => S.PARTS[i.id].seats))) return 'Nobody is on board. Fly a cabin to go outside.'; if (!f.launched) return 'Launch first.';
     if (f.landed) return f.b.sea && f.ground() <= 0 ? 'It is open water out there.' : ''; if (f.inAir) return 'Not while flying through air.'; return f.thrusting || f.auto ? 'Stop the engine and autopilot first.' : '';
   }
   at() {                                // body-fixed place: unit direction and height

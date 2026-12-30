@@ -5,7 +5,7 @@ const N = 120, EARLY = 900, r1 = v => Math.round(v * 10) / 10, STAGE = { 'Start 
 const start = f => f.log = { from: f.met, a: [], w: [], z: [], dt: 1, e: [], top: { alt: 0, v: 0, g: 0, heat: 0 }, trip: 0 }, of = f => f.log || start(f);
 const Log = {
   tick(f, dt) {
-    if (!f.launched || f.dead) return; const L = of(f), m = f.met, w = f.air, v = w.v, g = f.gf || 0, p = [r1(m), Math.round(f.alt), r1(v), r1(g), f.body], due = (l, d) => !l.length || m - l[l.length - 1][0] >= d, T = L.top;
+    if (!f.launched || f.dead) return; if (f.trip) { const L = of(f); L.seen = f.met; L.top.v = Math.max(L.top.v, f.trip.now); return; } const L = of(f), m = f.met, w = f.air, v = w.v, g = f.gf || 0, p = [r1(m), Math.round(f.alt), r1(v), r1(g), f.body], due = (l, d) => !l.length || m - l[l.length - 1][0] >= d, T = L.top;
     if (m < (L.seen || 0)) return; L.trip += v * Math.max(0, m - (L.seen ?? m)); L.seen = m;
     if (f.body === (L.home ??= f.body)) T.alt = Math.max(T.alt, f.alt); T.v = Math.max(T.v, v); T.g = Math.max(T.g, g); T.heat = Math.max(T.heat, f.temp || 0);
     if (m < EARLY && due(L.a, EARLY / N)) L.a.push(p);
@@ -14,7 +14,7 @@ const Log = {
   },
   note(f, e) {
     const name = i => (Sim.BODIES[i].name === 'Moon' ? 'the Moon' : Sim.BODIES[i].name);
-    const s = { call: /^Crossing one/.test(e.text) ? 'Reached space, 100 km up' : e.text, stage: STAGE[e.a], abort: 'Launch aborted', dry: f.secs.length > 1 ? 'Stage empty' : 'Fuel ran out', kdry: 'Side boosters empty', chute: 'Canopy armed', open: 'Canopy open', soi: `Entered the pull of ${name(e.body ?? 0)}`, floor: f.b.atm ? 'Entered the atmosphere' : '', nodedone: 'Planned burn done', touch: `Wheels down at ${(+e.v || 0).toFixed(1)} m/s`, land: `Landed on ${name(e.body ?? 1)} at ${(+e.v || 0).toFixed(1)} m/s`, dock: `Docked with ${e.name}`, undock: 'Undocked', release: 'Satellite let go', crate: 'Crate unloaded', boom: f.dead }[e.type]; if (!s) return;
+    const s = { depart: `Left for ${name(e.to ?? 0)}`, leg: { coast: 'Star drive off, coasting', brake: 'Turned around, braking' }[e.leg], arrive: `Arrived at ${name(e.to ?? 0)}`, call: /^Crossing one/.test(e.text) ? 'Reached space, 100 km up' : e.text, stage: STAGE[e.a], abort: 'Launch aborted', dry: f.secs.length > 1 ? 'Stage empty' : 'Fuel ran out', kdry: 'Side boosters empty', chute: 'Canopy armed', open: 'Canopy open', soi: `Entered the pull of ${name(e.body ?? 0)}`, floor: f.b.atm ? 'Entered the atmosphere' : '', nodedone: 'Planned burn done', touch: `Wheels down at ${(+e.v || 0).toFixed(1)} m/s`, land: `Landed on ${name(e.body ?? 1)} at ${(+e.v || 0).toFixed(1)} m/s`, dock: `Docked with ${e.name}`, undock: 'Undocked', release: 'Satellite let go', crate: 'Crate unloaded', boom: f.dead }[e.type]; if (!s) return;
     const L = of(f), l = L.e[L.e.length - 1]; if (l && l[1] === s && f.met - l[0] < 60) return; L.e.push([r1(f.met), s]); if (L.e.length > 90) L.e.splice(12, 1);
     if (e.type === 'boom' || e.type === 'land') { const p = [r1(f.met), Math.round(f.alt), 0, r1(f.gf || 0), f.body]; for (const k of ['w', 'z']) L[k].push(p); }
   },
