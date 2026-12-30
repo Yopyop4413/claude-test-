@@ -23,6 +23,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Photo mode:** press 0 to stop the clock and take a picture or a postcard. **Music:** quiet and made up as it plays.
 - **Saves:** a main menu with as many separate games as you like, in free play or career. Esc pauses.
 - **Ships:** everything you leave in space stays there on one shared clock. Meet, dock, undock.
+- **Autopilot fast forward:** the autopilot speeds up time by itself through climbs, long burns and coasts, and slows down when it matters. Press , and . to set a limit, or turn it off in Settings.
 - **Refueling:** pump fuel and thruster gas between docked ships, or through a Garden hose with no port at all, in orbit or landed side by side. Press Refuel next to a tanker and the autopilot flies there and fills up. Milk churn and Milk float tanks are made for tankers, and the engineer’s desk says how much a rocket can deliver.
 - **Stations:** dock ships to the four sides of a Sorting hub, or to a port on the nose or tail. Fly any ship in the stack, undock them in any order, and move crew between them.
 - **Cargo:** a Clamshell base wraps a fairing around what is above it, which splits open in space. Pack holds with mail crates, fuel drums, small satellites and a rover, then open the doors and unload them.
@@ -69,6 +70,6 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back fuel route 'route far near' 'route far hot' 'route far big' 'route far small'; do node test/sim.test.js $m & done; wait; node test/plan.test.js
+    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back fuel hurry route 'route far near' 'route far hot' 'route far big' 'route far small'; do node test/sim.test.js $m & done; wait; node test/plan.test.js
     for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky bars backs L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
     node test/monkey.js 1 60 orbit <picture folder>   # random buttons; also yard, moon, career, plane
