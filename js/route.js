@@ -140,12 +140,17 @@ function next(f) {
   const q = sib ? eject(f, sib, over > 0 ? P : c) : back(f); f.past = over > 0 ? P.i : null; if (!q) { f.node = null; return { k: 'lost' }; } return { k: 'go' };
 }
 const key = f => [f.body, f.dest, f.landed, f.orb.pe.toPrecision(3), f.orb.e.toPrecision(3), f.orb.pe < f.b.floor].join();
-function set(f, i) { f.dest = i; f.way = null; f.wkey = ''; f.held = false; f.fly = f.had = f.owe = f.fixes = 0; f.at = f.left = f.via = f.past = null; f.node = null; if (i !== null) { f.tgt = null; } }
+function set(f, i) { f.dest = i; f.way = null; f.wkey = ''; f.held = f.godown = false; f.fly = f.had = f.owe = f.fixes = 0; f.at = f.left = f.via = f.past = null; f.node = null; if (i !== null) { f.tgt = null; } }
 const clear = f => set(f, null);
+// The whole way in one go: off the ground, there, and down if you want to land. f.fly: 1 flying the trip, 2 on a burn, 3 climbing to orbit first
+function whole(f, i, touch) { if (f.auto) f.setAuto(null); set(f, i); f.godown = !!touch && !BODIES[i].gas; f.warp = 0; f.fly = 1; }
+const high = f => f.launched && !f.landed && !(f.orb.pe < f.b.floor && f.orb.e < 1 && f.orb.ap < f.b.R * 3);
 const redo = f => { f.held = false; f.wkey = ''; f.fixes = 0; };
 // call this now and then while flying. It plans when there is something new to plan, and flies the lot if f.fly is on.
 function tick(f) {
   if (f.dest == null) return null; if (f.trip || f.dead || BODIES[f.dest].star !== f.b.star) { clear(f); return null; }
+  if (f.fly === 3 && !f.auto) { f.fly = high(f) ? 1 : 0; f.wkey = ''; }
+  if (f.fly === 1 && !f.auto && !high(f)) { f.node = null; f.way = 'up'; f.setAuto('orbit'); f.fly = 3; return 'up'; } if (f.fly === 3) return null;
   if (f.fly && f.node && !f.node.used) { if (f.fly === 1) { f.setAuto('node'); f.fly = 2; } else if (!f.auto) f.fly = 0; }
   if (f.landed && f.body === f.dest) { clear(f); return null; } if (f.node) f.had = 1;
   if (f.node || f.held || f.auto || f.lvl > 0.01 || f.way === 'home') return null; if (f.fly === 2) f.fly = 1; if (f.had) { f.had = 0; f.wkey = ''; }
@@ -153,14 +158,14 @@ function tick(f) {
     if (f.at !== f.body) { f.at = f.body; f.fixes = 0; f.left = null; }
     let w = next(f); if (w.k === 'fix' && ++f.fixes > 5) { f.node = null; w = { k: 'coast' }; }
     f.way = w.k; f.wkey = key(f); if (w.k === 'go') f.left = f.body; if (f.node) f.warp = 0;
-    if (w.k === 'there') { const d = f.dest; clear(f); f.warp = 0; f.events.push({ type: 'there', body: d }); return 'there'; }
-    if (w.k === 'home') { f.fly = 0; }
+    if (w.k === 'there') { const d = f.dest, down = f.godown && f.fly; clear(f); f.warp = 0; f.events.push({ type: 'there', body: d, down }); if (down) f.setAuto('land'); return 'there'; }
+    if (w.k === 'home') { const down = f.godown && f.fly; f.fly = 0; if (down) { clear(f); f.warp = 0; f.setAuto('land'); return 'home'; } }
     f.events.push({ type: 'way', k: w.k }); return w.k;
   }
   if (f.fly && !f.node && ['coast', 'leave'].includes(f.way)) { const l = f.path(1)[0], left = l.tEnd - f.t; let i = S.FAST; while (i && left < WARPS[i] * 0.6) i--; f.setWarp(i); }
   return null;
 }
 const dv = f => f.secs.reduce((a, s, i) => { const m = S.massOf(f.secs.slice(i)); return a + (s.F && s.fuel > 0 || s.kn && !s.kgone ? S.burns(s, m).reduce((q, x) => q + x.dv, 0) : 0); }, 0);
-const api = { set, clear, redo, tick, next, can, dv, lambert, leave };
+const api = { whole, set, clear, redo, tick, next, can, dv, lambert, leave };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Route = api;
 })(typeof self !== 'undefined' ? self : this);

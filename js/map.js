@@ -88,12 +88,12 @@ class OrbitMap {
     if (best && !(aim && !rec && L.close && L.close.body === aim.i) && L.type !== 'enter') X.push({ k: 'near', L, ...best, p: P(best.t), q: at(best.t), name, c }); return X;
   }
   // ---------- Words and signs ----------
-  tag(s, x, y, c = INK, soft) { const g = this.g; g.font = '600 13px Barlow, system-ui, sans-serif'; const w = g.measureText(s).width / 2 + 3, box = [x - w, y - 13, x + w, y + 5]; if (soft && this.hits(box)) return false; this.boxes.push(box); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(7,7,15,.85)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); return true; }
+  tag(s, x, y, c = INK, soft) { const g = this.g; g.font = '600 13px Inter, system-ui, sans-serif'; const w = g.measureText(s).width / 2 + 3, box = [x - w, y - 13, x + w, y + 5]; if (soft && this.hits(box)) return false; this.boxes.push(box); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(7,7,15,.85)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); return true; }
   hits(b) { return this.boxes.some(q => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]); }
   signs() {                            // little flags on the path. Point at one to read it, click to keep it open.
     const g = this.g, t = this.f.t, hot = this.over && this.over.kind === 'sign' ? this.over.id : null;
     for (const m of this.tags) {
-      g.font = '700 13px Barlow, system-ui, sans-serif'; const w = g.measureText(m.name).width / 2 + 7, open = m.id === hot || this.pin.has(m.id), tall = open ? 36 : 0; let y = m.y - 9, d = -1;
+      g.font = '700 13px Inter, system-ui, sans-serif'; const w = g.measureText(m.name).width / 2 + 7, open = m.id === hot || this.pin.has(m.id), tall = open ? 36 : 0; let y = m.y - 9, d = -1;
       const X = m.x; for (const [D, o, s = 0] of [[-1, 9], [1, 9], [-1, 34], [1, 34], [-1, 20, -80], [1, 20, 80], [-1, 20, 80], [1, 20, -80], [-1, 62], [1, 62], [1, 60, 95], [-1, 60, -95], [-1, 95]]) { const Y = m.y + D * o, W = open ? 36 : w, x = X + s; if (!this.hits(D < 0 ? [x - W, Y - 20 - tall, x + W, Y] : [x - W, Y, x + W, Y + 20 + tall])) { y = Y; d = D; m.x = x; break; } } const top = d < 0 ? y - 19 : y;
       if (Math.abs(y - m.y) > 12 || m.x !== X) { g.strokeStyle = m.c; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X, m.y); g.lineTo(m.x, y); g.stroke(); }
       g.fillStyle = m.c; g.strokeStyle = m.id === hot ? '#fff' : DARK; g.lineWidth = 2; g.beginPath(); g.roundRect(m.x - w, top, w * 2, 19, 4); g.stroke(); g.fill(); g.beginPath(); g.moveTo(m.x - 5, y); g.lineTo(m.x, y - d * (m.x === X ? 7 : 0)); g.lineTo(m.x + 5, y); g.fill(); g.fillStyle = DARK; g.textAlign = 'center'; g.fillText(m.name, m.x, top + 14.5); g.fillStyle = m.c; g.beginPath(); g.arc(X, m.y, 3, 0, TAU); g.fill();

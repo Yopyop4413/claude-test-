@@ -67,7 +67,7 @@ const cols = (n, w, h, z) => Array.from({ length: n }, (_, i) => tube(0.7, 0.8, 
 function face(x, y, z) { const g = new T.Group(), d = tube(3.4, 3.4, 0.4, M.wall, 0, -0.2, 0, 32); d.rotation.x = PI / 2; g.add(d, box(0.35, 2.4, 0.2, M.dark, 0, 0, 0.3)); const q = box(0.35, 1.8, 0.2, M.dark, 0, 0, 0.3); q.rotation.z = -PI / 2; q.position.set(0.9, 0, 0.3); g.add(q); return at(g, x, y, z); }
 const NAMES = { yard: 'Assembly', hangar: 'Hangar', pad: 'Launch pad', mission: 'Mission control', lab: 'Research lab', ships: 'Tracking', crew: 'Crew house', office: 'Post office', land: 'Landing pad' };
 const PLACE = { hangar: [...Sim.HANGAR, 0], yard: [-392, -158, 1.18], mission: [-150, 48, 0], crew: [-262, 46, 0], office: [-372, 42, 0], lab: [-222, -262, 0], ships: [-66, -292, 0], pad: [0, 0, 0] };
-const TOP = { hangar: [16, 30, 33], yard: [46, 74, 104], mission: [16, 26, 40], crew: [12, 14, 20], office: [18, 24, 54], lab: [14, 20, 28], ships: [14, 28, 34], pad: [40, 60, 60] };
+const TOP = { hangar: [16, 30, 33], yard: [46, 74, 104], mission: [16, 26, 40], crew: [12, 14, 20], office: [18, 24, 54], lab: [14, 20, 28], ships: [14, 28, 34], pad: [26, 26, 26] };
 const RING = [[-460, 92], [-68, 92], [-68, -218], [-460, -218]];   // the street that goes round
 
 function build(lv) {
