@@ -183,3 +183,14 @@ dialog:has(.tree){max-width:min(900px,96vw);width:900px}
 .spin{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.spin button{padding:0;min-height:30px;font-size:14px;white-space:nowrap}
 .docks{display:grid;gap:5px;background:var(--q);border-radius:5px;padding:7px 8px;font-size:14px}.docks p{margin:0;line-height:1.3}.docks button{min-height:30px;font-size:14px;padding:0 8px;flex:1}.berth{display:flex;gap:5px;align-items:center}.berth>span{flex:1}.berth>span+button{flex:none}.berth.on b,.berth small{display:block}.berth small{color:var(--soft);line-height:1.25}
 #acts .duo{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px}#acts .duo>span{grid-column:1/-1;padding-left:4px}#acts .duo button{width:auto;padding:0 4px}
+
+.lid :is(#bar,#craft,#parts,#ship,#clock,#nums,#alt,#res,#coach,#toast,#port,#purse){margin-top:36px}.lid{--lid:36px}.lid #bar #purse{margin-top:0}
+@media(min-width:1101px) and (max-width:1640px){.fly:has(#athr:not([hidden])) #alt{top:56px}.fly:has(#athr:not([hidden])) #coach{top:112px}}   /* planes have a wider panel, which needs its own row */
+a.btn{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:700;border-radius:5px;padding:10px 16px}a.btn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* Everyone who plays should know: this game was made by AI. It says so on every screen that is not the flight itself. */
+#load .ai,#title .ai{font:700 22px/1.3 Barlow,sans-serif;color:#fff;margin:0}#title .ai{background:rgba(6,8,12,.62);border-radius:5px;padding:8px 14px}#load .ai{margin-top:18px}
+dialog.card::after{content:"This game was made by AI";display:block;margin-top:16px;padding-top:10px;border-top:1px solid var(--e);color:var(--soft);font:600 14px/1.3 Barlow,sans-serif}
+.home #bar::before{content:"This game was made by AI";margin-left:auto;background:rgba(22,24,26,.82);color:#fff;border-radius:5px;padding:5px 10px;font:700 14px/1.2 Barlow,sans-serif;white-space:nowrap;order:1}.home #menu{margin-left:0;order:2}
+.yard #ship::after{content:"This game was made by AI";color:var(--soft);font:600 13px/1.2 Barlow,sans-serif;text-align:center;flex:none;margin-top:auto}
+.fly #clock::after{content:"Made by AI";position:absolute;right:52px;top:15px;font:600 12px/1.2 Barlow,sans-serif;color:var(--soft)}
+@media(max-width:700px){.home #bar::before{content:"Made by AI";font-size:12px;padding:4px 7px}.fly #clock::after{top:3px;right:8px;font-size:10px}}

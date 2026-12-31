@@ -3,7 +3,7 @@
 'use strict';
 const { BODIES, HOME, PARTS, noise, height, rawHeight, absPos, comOf, bottomOf, topOf, clamp, RUNWAY, dot, cross3, len, mul, add, unit, turnZ, spinAbout, square, toward, east, xyz, vxyz } = Sim;
 const { partMesh, shipMesh } = Ship, T = THREE, V3 = T.Vector3;
-const Xax = new V3(1, 0, 0), Yax = new V3(0, 1, 0), Zax = new V3(0, 0, 1), Qa = new T.Quaternion(), Qb = new T.Quaternion(), M4 = new T.Matrix4(), vec = a => new V3(...a);
+const Xax = new V3(1, 0, 0), Yax = new V3(0, 1, 0), Zax = new V3(0, 0, 1), Qa = new T.Quaternion(), Qb = new T.Quaternion(), Qv = new T.Quaternion(), Qw = new T.Quaternion(), M4 = new T.Matrix4(), vec = a => new V3(...a);
 const pose = (q, nose, roof) => q.setFromRotationMatrix(M4.makeBasis(vec(cross3(nose, roof)), vec(nose), vec(roof)));   // ships point along y, roof along z
 const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -385,6 +385,12 @@ class View {
     if (host !== undefined) return { idx: host, docked: true }; if (!o || !(o.userData.idx >= 0)) return null; const p = this.body.worldToLocal(h.point.clone());
     return { idx: o.userData.idx, slot, y: p.y - o.position.y, a: Math.atan2(-p.z, p.x), px: this.h / 2 / Math.tan(this.cam.fov * Math.PI / 360) / h.distance };      // px: pixels to a metre here
   }
+  // Which way the ship is drawn. In fast-forward it keeps still on the screen instead of whirling round with the horizon, and it never jumps from one direction to another.
+  attitude(f, o, E, U, Z, dt) {
+    const q = this.ship.quaternion; pose(Qw, f.nose, f.roof); if (o.yard || o.title || f.landed || f.dead || this.poser !== f) { this.poser = f; this.still = null; q.copy(Qw); return; }
+    if (f.warp > 4 && !f.trip) { Qv.setFromRotationMatrix(M4.makeBasis(vec(E), vec(U), vec(Z))); if (!this.still) this.still = Qv.clone().invert().multiply(q); q.copy(Qv).multiply(this.still); return; }
+    this.still = null; q.rotateTowards(Qw, Math.max(0, dt) * 2.4);
+  }
   pick(x, y) { const w = this.r.domElement.getBoundingClientRect(), r = new T.Raycaster(); r.setFromCamera(new T.Vector2((x - w.left) / w.width * 2 - 1, 1 - (y - w.top) / w.height * 2), this.cam); const h = this.solid(r); if (!h) return -1; let o = h.object; while (o && o.userData.idx === undefined && o.userData.host === undefined) o = o.parent; if (!o) return -1; if (o.userData.idx === -1) while (o && o.userData.host === undefined) o = o.parent; return o ? o.userData.host ?? o.userData.idx : -1; }
   spot(k) { const [x, y, z] = this.spots[k], v = new V3(x, y, z).add(this.pad.position).project(this.cam); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h }; }
   // where a dragged part would go: the joint nearest the pointer, and how far off the ship it is
@@ -488,7 +494,7 @@ class View {
     const sc = this.sun.shadow.camera, sw = o.home ? 330 : clamp(Math.max(this.H * 0.62 + 6, this.sd * 0.42), 12, 85); if (Math.abs(sw / sc.right - 1) > 0.08) { sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.far = o.home ? 1500 : 700; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.02 + sw * 0.0012; }   // tight shadows on small ships
     this.r.shadowMap.autoUpdate = true; this.sun.castShadow = f.agl < 400 || this.sd < 260;
     // ship
-    const com = comOf(f.secs); pose(this.ship.quaternion, f.nose, f.roof); this.body.position.y = -com; const N = f.nose, Rt = f.right, Rf = f.roof, puff = (p, v, ...a) => this.smoke.add(...p, ...v, ...a);
+    const com = comOf(f.secs); this.attitude(f, o, E, U, Z, dt); this.body.position.y = -com; const N = f.nose, Rt = f.right, Rf = f.roof, puff = (p, v, ...a) => this.smoke.add(...p, ...v, ...a);
     {                                    // panels slide out once there is no wind to tear them off; wheels turn with the ground
       if (this.gear !== this.body) { this.gear = this.body; this.wings = []; this.wheels = []; this.struts = []; this.flaps = []; this.cones = []; this.doors = []; this.body.traverse(m => { if (m.userData.door) this.doors.push(m); if (m.userData.flap) this.flaps.push(m); if (m.userData.cone) this.cones.push(m); if (m.userData.strut) this.struts.push(m); if (m.userData.wing) this.wings.push(m); if (m.userData.wheel) this.wheels.push(m); }); }
       const s0 = f.secs[0], out = !o.yard && f.launched && !f.shell && (!f.inAir || f.landed) && !f.dead; this.open = clamp((this.open || 0) + (out ? dt : -dt * 2) * 0.4, 0, 1); for (const w of this.wings) w.scale.x = 0.05 + 0.95 * this.open; this.flare = clamp((this.flare || 0) + (f.flapping && !o.yard && !f.dead ? dt : -dt) * 1.5, 0, 1); for (const w of this.flaps) w.rotation.z = -1.15 * this.flare; this.gulp = clamp((this.gulp ?? 1) + (o.yard || !f.launched || s0.air ? dt : -dt) * 0.8, 0, 1); for (const w of this.cones) w.position.y = w.userData.cone * (1 - this.gulp) - 0.1; this.ajar = clamp((this.ajar || 0) + (o.yard ? (o.ajar ? dt : -dt) * 1.4 : f.doors ? dt * 0.7 : -dt * 0.7), 0, 1); for (const w of this.doors) w.rotation.y = w.userData.door * 2.1 * this.ajar * this.ajar * (3 - 2 * this.ajar); for (const w of this.wheels) w.rotation.z = -(f.odo || 0) / 0.66; { const up = f.launched && !f.landed && !f.rolling && f.agl > 60 && !(f.agl < 600 && f.vert < 0 && f.air.v < 160) ? 1 : 0; this.tuck = clamp((this.tuck || 0) + clamp(up - (this.tuck || 0), -1, 1) * Math.min(1, dt * 1.6), 0, 1); for (const w of this.struts) { w.rotation.x = -this.tuck * 1.5; w.visible = this.tuck < 0.97; } }

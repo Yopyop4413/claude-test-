@@ -409,3 +409,11 @@ if (what === 'kingfisher') {  // the jet that turns into a rocket: it changes ov
   { const f = new Flight(plane('tankM', 'wings'), null, 1e6, { bay: 'hangar' }); A(!S.fatal?.(plane('tankM', 'wings'), 'hangar')); f.setAuto('ascend'); run(f, 240, f => f.agl > 2700); A(!f.dead && f.secs[0].air); f.setAuto('orbit'); f.eager = true; const c = run(f, 1500, f => !f.auto); A(!f.dead && f.orb.pe > f.b.floor, 'the plane reaches orbit ' + f.dead); A(/Rocket mode/.test(c)); f.setAuto('land'); const l = run(f, 2500, f => !f.auto || f.landed); run(f, 90, f => f.landed); A(!f.dead && f.landed && f.onRunway, 'and lands on the runway ' + f.dead); A(/runway/.test(l) && /Jet mode/.test(l)); console.log('   runway to orbit and back,', f.punch.toFixed(0), 'm/s left'); }
   console.log('kingfisher ok');
 }
+if (what === 'steady') {  // the autopilot does not flick things on and off, and lands on the pad whatever the ship carries
+  const orb = (d, km) => { const f = new Flight(D(...d.split(' ')), null, 1e6), b = f.b, r = b.R + km * 1e3, v = Math.sqrt(b.mu / r); Object.assign(f, { launched: true, landed: false, count: null, thr: 0, met: 500, eager: true }); f.pos = [r, 0, 0]; f.vel = [0, v, 0]; f.nose = [0, 1, 0]; f.roof = [0, 0, 1]; f.holdDir = [0, 1, 0]; f.secs[0].lit = true; return f; };
+  for (const [d, km] of [['pod tankM condor', 270], ['pod shield tankM condor', 270], ['pod tankM condor', 1500], ['chute pod tankU condor', 270]]) {
+    const f = orb(d, km); f.setAuto('land'); let on = false, w = f.warp, flips = 0, speeds = 0; for (let i = 0; i < 60 * 700 && !f.landed && !f.dead; i++) { f.advance(1 / 60); f.events.length = 0; if (f.thr > 0 !== on) { on = !on; flips++; } if (f.warp !== w) { w = f.warp; speeds++; } }
+    A(f.landed && !f.dead, d + ' ' + f.dead); A(f.padOff < 60, `${d} from ${km} km lands on the pad: ${f.padOff}`); A(flips < 30, `${d} engine switched ${flips} times`); A(speeds < 60, `${d} time speed changed ${speeds} times`);
+  }
+  console.log('steady ok');
+}

@@ -14,7 +14,7 @@ else {
       const { response } = await dialog.showMessageBox({ message: 'Move Farpost to your Applications folder?', detail: 'It can only update itself from there.', buttons: ['Move', 'Not now'], cancelId: 1 });
       if (response === 0) try { if (app.moveToApplicationsFolder()) return; } catch (e) { console.log('Could not move:', e.message); }
     }
-    win = new BrowserWindow({ width: 1280, height: 800, minWidth: 480, minHeight: 560, show: false, backgroundColor: '#1b1d1f', title: 'Farpost', webPreferences: { spellcheck: false, preload: path.join(__dirname, 'preload.js') } });
+    win = new BrowserWindow({ width: 1280, height: 800, minWidth: 480, minHeight: 560, show: false, backgroundColor: '#1b1d1f', title: 'Farpost (made by AI)', webPreferences: { spellcheck: false, preload: path.join(__dirname, 'preload.js') } });
     win.once('ready-to-show', () => { win.maximize(); win.show(); });
     win.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && k.key === 'F11' && !k.isAutoRepeat) { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); } });
     win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });

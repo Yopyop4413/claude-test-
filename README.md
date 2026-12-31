@@ -1,5 +1,7 @@
 # Farpost
 
+**This game was made by AI.** The code, art, sounds and writing were all made with AI.
+
 An original, realistic 3D rocket launch and spaceflight game. You run a post office with a launch pad: design your own rockets and parts, launch from a real-scale Earth, fly jet planes off a runway, dock ships in orbit, walk on other worlds, and run a career.
 
 **Play:** double-click `index.html` (Safari or Chrome). There is nothing to install and it works offline.
@@ -19,6 +21,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Flight report:** charts and a log of every flight (H). **Controllers:** Xbox and PlayStation pads work. **Your flag:** design it, then see it on tanks, at the base and on other worlds.
 - **Space rocks:** find one at Tracking, dock with it, mine it for fuel or push it somewhere else.
 - **Lost letters:** three on every world you can stand on. Land, follow the red light, and read them.
+- **Bug reports:** the main menu and the pause menu open a short form, with the state of the game written out to go with it.
 - **Ship lights:** press R. The beam points at your docking target, at the ground when low, or straight ahead.
 - **Photo mode:** press 0 to stop the clock and take a picture or a postcard. **Music:** quiet and made up as it plays.
 - **Saves:** a main menu with as many separate games as you like, in free play or career. Esc pauses.
