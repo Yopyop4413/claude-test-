@@ -355,16 +355,24 @@ class View {
     const s = f.secs[0], K = Sim.KB(s); const fl = (x, z, y, r, solid, vac) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.95, r * 0.5, 1, 28, 1, true), flameMat()); m.geometry.translate(0, -0.5, 0); m.position.set(x, y, z); if (vac) m.material.uniforms.k.value.set('#8fb0ff'); else m.material.uniforms.k.value.set('#ff8a3c'); this.body.add(m); this.flames.push({ m, r, solid, vac }); };
     if (s.back && PARTS[s.items[0].id].kind === 'side') fl(0, 0, s.y0 + 0.2, s.r * 0.95, false);
     for (const i of s.items) { const p = PARTS[i.id]; if (p.kind === 'engine') { const y = i.y - i.h / 2 + 0.05, vac = p.sl < 200; if (p.J) { fl(0, 0, y, i.r * 0.42, false, false); fl(0, 0, y, i.r * 0.25, false, true); this.flames.slice(-2).forEach(q => q.jet = true); continue; } if (p.soft) { fl(0, 0, y, i.r * 0.8, false, true); fl(0, 0, y, i.r * 0.4, false, true); this.flames.slice(-2).forEach((q, n) => q.m.material.uniforms.k.value.set(n ? '#9be8ff' : '#b48cff')); continue; } if (p.star) { fl(0, 0, i.y - i.h * 0.08, i.r * 0.42, false, true); fl(0, 0, i.y, i.r * 0.2, false, true); this.flames.slice(-2).forEach(q => q.m.material.uniforms.k.value.set('#a88cff')); continue; } fl(0, 0, y, i.r * (vac ? 0.75 : 0.95) * (p.id === 'petrel' ? 0.75 : 1), false, vac); fl(0, 0, y, i.r * 0.5, false, vac); }
-      if (i.side.kettles && !s.kgone && K.F) for (let q = 0; q < i.side.kettles; q++) { const a = q / i.side.kettles * 6.2832 + (i.t?.a?.kettles || 0) * Math.PI / 180, d = i.r + K.r + 0.3; fl(Math.cos(a) * d, -Math.sin(a) * d, s.ky - K.h / 2 + 0.2, K.r * 0.95, !K.liquid); if (K.liquid) this.flames[this.flames.length - 1].sip = true; } }
-    this.wide = Math.max(...s.items.map(i => i.r)); if (this.tower) { const h = Sim.crown(f.secs) - bottomOf(f.secs), w = f.prone ? 4 : Math.max(...f.secs.map(z => z.r)) + Math.max(0, ...f.secs.map(z => z.kn ? Sim.KB(z).r * 2 + 0.6 : 0)); this.tower.scale.y = Math.max(0.35, h * 1.08 / 80); this.tower.position.x = -(w + 8.5); this.arms.forEach((a, i) => { a.scale.x = 1; a.position.y = 80 * [0.36, 0.66, 0.9][i]; }); }
-    this.H = Sim.crown(f.secs) - bottomOf(f.secs);
+      if (i.side.kettles && !s.kgone && K.F) for (let q = 0; q < i.side.kettles; q++) { const a = q / i.side.kettles * 6.2832 + Sim.turnOf(i, 'kettles'), d = i.r + K.r + 0.3; fl(Math.cos(a) * d, -Math.sin(a) * d, s.ky - K.h / 2 + 0.2, K.r * 0.95, !K.liquid); if (K.liquid) this.flames[this.flames.length - 1].sip = true; } }
+    this.reach = Math.max(0, ...f.secs.filter(z => z.mate && Sim.across(z) > 0.3).map(z => { const a = Sim.atOf(z), t = Sim.topOf(z.mate.s.secs); return Math.max(Math.hypot(a.o[0], a.o[2]), Math.hypot(a.o[0] + a.n[0] * t, a.o[2] + a.n[2] * t)) + 1; }));      // how far docked ships stick out
+    this.wide = Math.max(...s.items.map(i => i.r)); if (this.tower) { const h = Sim.crown(f.secs) - bottomOf(f.secs), w = f.prone ? 4 : Math.max(this.reach - 4, ...f.secs.map(z => z.r)) + Math.max(0, ...f.secs.map(z => z.kn ? Sim.KB(z).r * 2 + 0.6 : 0)); this.tower.scale.y = Math.max(0.35, h * 1.08 / 80); this.tower.position.x = -(w + 8.5); this.arms.forEach((a, i) => { a.scale.x = 1; a.position.y = 80 * [0.36, 0.66, 0.9][i]; }); }
+    this.H = Sim.crown(f.secs) - bottomOf(f.secs); this.span = Math.max(this.H, this.reach * 1.5);
   }
   select(idx) {
     if (this.halo) { this.halo.removeFromParent(); this.halo = null; }
     const g = this.body && this.body.children.find(c => c.userData.idx === idx), it = this.items && this.items[idx]; if (!g || !it) return; const p = PARTS[it.id];
     this.halo = new T.Mesh(new T.CylinderGeometry(p.r * 1.07, p.r * 1.07, p.h, 28, 1, true), new T.MeshBasicMaterial({ color: 0x2a56c6, transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false })); g.add(this.halo);
   }
-  pick(x, y) { const w = this.r.domElement.getBoundingClientRect(), r = new T.Raycaster(); r.setFromCamera(new T.Vector2((x - w.left) / w.width * 2 - 1, 1 - (y - w.top) / w.height * 2), this.cam); const h = r.intersectObject(this.body, true)[0]; if (!h) return -1; let o = h.object; while (o && o.userData.idx === undefined) o = o.parent; return o ? o.userData.idx : -1; }
+  // what is under the pointer: which part, which side part on it, and where that is on the hull
+  hit(x, y) {
+    const w = this.r.domElement.getBoundingClientRect(), r = new T.Raycaster(); r.setFromCamera(new T.Vector2((x - w.left) / w.width * 2 - 1, 1 - (y - w.top) / w.height * 2), this.cam); const h = r.intersectObject(this.body, true)[0]; if (!h) return null;
+    let o = h.object, slot = null, host; while (o && o !== this.body) { slot ||= o.userData.slot; if (o.userData.host !== undefined) { host = o.userData.host; break; } if (o.userData.idx >= 0) break; o = o.parent; }
+    if (host !== undefined) return { idx: host, docked: true }; if (!o || !(o.userData.idx >= 0)) return null; const p = this.body.worldToLocal(h.point.clone());
+    return { idx: o.userData.idx, slot, y: p.y - o.position.y, a: Math.atan2(-p.z, p.x), px: this.h / 2 / Math.tan(this.cam.fov * Math.PI / 360) / h.distance };      // px: pixels to a metre here
+  }
+  pick(x, y) { const w = this.r.domElement.getBoundingClientRect(), r = new T.Raycaster(); r.setFromCamera(new T.Vector2((x - w.left) / w.width * 2 - 1, 1 - (y - w.top) / w.height * 2), this.cam); const h = r.intersectObject(this.body, true)[0]; if (!h) return -1; let o = h.object; while (o && o.userData.idx === undefined && o.userData.host === undefined) o = o.parent; if (!o) return -1; if (o.userData.idx === -1) while (o && o.userData.host === undefined) o = o.parent; return o ? o.userData.host ?? o.userData.idx : -1; }
   spot(k) { const [x, y, z] = this.spots[k], v = new V3(x, y, z).add(this.pad.position).project(this.cam); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h }; }
   // where a dragged part would go: the joint nearest the pointer, and how far off the ship it is
   slot(x, y) {
@@ -390,7 +398,7 @@ class View {
     const g = new T.Group(); let n = [];
     if (e.shell) { this.halves(e, f); return; }
     if (e.sec) n.push([shipMesh([e.sec]), 0, 0, e.com, 0]);
-    else { const it = f.design; const K = PARTS[e.kb] || PARTS.kettle; let r = 1, t = 0; for (const i of f.secs[0].items) if (i.side.kettles) { r = i.r; t = (i.t?.a?.kettles || 0) * Math.PI / 180; } for (let q = 0; q < e.kettles; q++) { const a = q / e.kettles * 6.2832 + t, k = partMesh(K.id), w = new T.Group(); k.position.y = e.y; w.add(k); const d = r + K.r + 0.3; n.push([w, Math.cos(a) * d, -Math.sin(a) * d, e.com, 1]); } }
+    else { const it = f.design; const K = PARTS[e.kb] || PARTS.kettle; let r = 1, t = 0; for (const i of f.secs[0].items) if (i.side.kettles) { r = i.r; t = Sim.turnOf(i, 'kettles'); } for (let q = 0; q < e.kettles; q++) { const a = q / e.kettles * 6.2832 + t, k = partMesh(K.id), w = new T.Group(); k.position.y = e.y; w.add(k); const d = r + K.r + 0.3; n.push([w, Math.cos(a) * d, -Math.sin(a) * d, e.com, 1]); } }
     for (const [m, x, z, com, side] of n) {
       const h = new T.Group(), y = side ? e.y : e.sec.my, N = f.nose, R = f.right, D = f.roof, at = add(add(mul(N, y - com), R, x), D, z), out = Math.hypot(x, z) || 1; m.position.y = -y; h.add(m); h.position.set(...at); pose(h.quaternion, N, D); this.scene.add(h);
       this.debris.push({ h, p: add(f.pos, at), v: add(add(add(f.vel, N, side ? -2 : -4), R, side ? x / out * 9 : 0), D, side ? z / out * 9 : 0), w: side ? (Math.random() - 0.5) * 1.2 : 0.12, life: 25 });

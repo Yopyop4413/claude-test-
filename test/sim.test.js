@@ -322,3 +322,31 @@ if (what === 'route') {               // pick a world, and the burns that get yo
   }
   console.log('route ok');
 }
+if (what === 'dockyard') {     // parts turned in assembly, and ships that launch already docked
+  const P = require('../js/plan.js'), D = a => a.split(' ').map(id => ({ id })), sat = [{ id: 'port' }, { id: 'probe' }, { id: 'tankS', side: { sails: 2 } }], near = (a, b, e = 1e-6) => A(S.len(S.add(a, b, -1)) < e, a + ' is not ' + b);
+  const hub = dock => ({ id: 'hub', t: { r: 30, dock } }), rig = (h, up = 'port probe cell') => [...D(up), h, ...D('ring tankM heron ring tankL condor')], sail = f => { f.setAuto('ascend'); for (let i = 0; i < 1e5 && !f.dead && (f.auto || !f.launched); i++) { f.advance(1 / 30); f.events.length = 0; } A(!f.dead, f.dead); A(f.got.includes('orbit')); };
+  // where docked ships sit: port to port, nose pointing in, and the joint can be turned
+  for (const a of [0, 45, -120]) for (const k of [0, 1, 2, 3]) {
+    const s = S.assemble(rig(hub({ ['b' + k]: { n: 'A', d: sat, a } }))), m = s.at(-1), at = S.atOf(m), w = (k * 90 + 30) * Math.PI / 180, out = [Math.cos(w), 0, -Math.sin(w)]; near(at.n, S.mul(out, -1)); A(Math.abs(at.f[1] - Math.cos(a * Math.PI / 180)) < 1e-6 && Math.abs(S.dot(at.n, at.f)) < 1e-9);
+    const p = S.portsOf(S.assemble(rig(hub({})))).filter(q => q.k[0] === 'h')[k], th = S.portsOf(m.mate.s.secs)[0]; near(S.add(S.add(at.o, at.n, th.p[1]), p.p, -1), [0, 0, 0]);
+  }
+  { const roll = a => S.atOf(S.assemble(rig(hub({ b0: { n: 'A', d: sat, a } }))).at(-1)).f, c = S.dot(roll(0), roll(45)); A(Math.abs(c - Math.SQRT1_2) < 1e-6, 'turned 45 degrees'); }
+  // mass, price and share codes count the docked ships
+  const des = rig(hub({ b0: { n: 'Left', d: sat }, b2: { n: 'Right', d: sat, a: 45 } })), bare = rig(hub({})), M = d => S.massOf(S.assemble(d));
+  A(Math.abs(M(des) - M(bare) - 2 * M(sat)) < 1e-9); A(Math.abs(S.priceOf(des) - S.priceOf(bare) - 2 * S.priceOf(sat)) < 1e-9); A(S.stats(des).dv < S.stats(bare).dv); A.deepEqual(S.problems(des, 'yard'), []); A.deepEqual(P.unpack(P.pack('x', des), () => 'u').design, P.clean(des));
+  { S.makePart({ id: 'uq', type: 'tank', name: 'Odd', r: 1.5, h: 3 }); const q = [...D('port probe'), { id: 'uq' }], got = P.pack('x', rig(hub({ b1: { n: 'Q', d: q } }))); S.PARTS.uq.custom.name = 'Other'; const u = P.unpack(got, () => 'un'); A.equal(u.design[3].t.dock.b1.d[2].id, 'un', 'workshop parts of docked ships travel too'); }
+  A.deepEqual(P.clean([{ id: 'hub', t: { r: 900, dock: { b9: { d: sat }, top: { d: sat }, b1: { d: [{ id: 'nope' }] }, b2: 5 } } }]), [{ id: 'hub', t: { r: 180 } }]);
+  { let deep = sat; for (let i = 0; i < 9; i++) deep = [{ id: 'port' }, hub({ b0: { n: 'x', d: deep } })]; A(S.every(P.clean(deep)).length < 12); }
+  // what cannot work says so
+  A(S.fatal([...D('pod tankM heron ring'), hub({ b0: { n: 'A', d: sat } }), ...D('tankL condor')], 'yard')); A(S.fatal([...D('port probe'), hub({ b0: { n: 'A', d: sat } }), ...D('clam ring tankL condor')], 'yard')); A(S.fatal([{ id: 'cone' }, { id: 'port', t: { dock: { top: { n: 'A', d: sat } } } }, ...D('probe tankL condor')], 'yard'));
+  // fly them up, undock, and both halves are real ships
+  const f = new Flight(des, null, 0, { bay: 'yard' }); A.equal(f.mates.length, 2); A.notEqual(f.mates[0].mate.id, f.mates[1].mate.id); A.equal(f.undock(f.mates[0].mate.id), null, 'not on the ground'); sail(f); A.equal(f.mates.length, 2); const m0 = f.mass, c = f.vel, id = f.mates[0].mate.id, n0 = S.atOf(f.mates[0]).n, rec = f.undock(id); A(rec && rec.id === id && rec.name === 'Left'); A(Math.abs(m0 - f.mass - S.massOf(rec.s.secs)) < 1e-9);
+  { const dv = S.add([rec.s.vx, rec.s.vy, rec.s.vz], f.vel, -1), w = S.add(S.add(S.mul(f.right, n0[0]), f.nose, n0[1]), f.roof, n0[2]); A(S.dot(S.unit(dv), w) < -0.999, 'pushed straight off its port'); }
+  const g = new Flight(null, rec.s); for (let i = 0; i < 900; i++) { f.advance(1 / 30); g.advance(1 / 30); } A(!g.dead && !f.dead && g.gasCap > 0 && g.kit.cap > 0); const back = new Flight(null, f.save()); A.equal(back.mates[0].mate.name, 'Right'); const sw = back.takeOver(back.mates[0].mate.id, { id: 'me', name: 'Hub' }), h = new Flight(null, sw.s); A.equal(h.mates[0].mate.name, 'Hub'); for (let i = 0; i < 90; i++) h.advance(1 / 30); A(h.undock('me'));
+  // two ports on top of each other: the ship above them is docked by its tail
+  const two = D('pod tankS port port probe cell ring tankM heron ring tankL condor'); two[2].t = { nm: 'Taxi' }; const q = new Flight(two, null, 0, { bay: 'yard' }); A.equal(q.mates[0].mate.name, 'Taxi'); near(S.atOf(q.mates[0]).n, [0, 1, 0]); A(Math.abs(q.mass - M(two)) < 1e-9 && Math.abs(M(two) - S.massOf(S.assemble(two, true))) < 1e-9, 'the same weight in one piece');
+  q.board(['ann', 'bo']); A.deepEqual(q.mates[0].mate.s.crew, ['ann', 'bo'].slice(0, S.kitOf([q.mates[0]]).seats)); sail(q); const taxi = q.undock(); A.equal(taxi.name, 'Taxi'); A(taxi.s.crew.includes('ann') && !q.crew.includes('ann')); A.equal(new Flight(null, taxi.s).kit.seats, 1 * S.PARTS.pod.seats);
+  // nose to nose on the very top
+  const top = new Flight([{ id: 'port', t: { dock: { top: { n: 'Cap', d: sat } } } }, ...D('probe cell ring tankM heron ring tankL condor')], null, 0, { bay: 'yard' }); near(S.atOf(top.mates[0]).n, [0, -1, 0]); sail(top); A(top.undock());
+  console.log('dockyard ok');
+}

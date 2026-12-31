@@ -59,8 +59,8 @@ function balance(design) {
   const f = S.comOf(full), e = S.comOf(dry); return { full: f, empty: e, air: a.y, wide: 2 * a.R, start: (f - a.y) / (2 * a.R), end: (e - a.y) / (2 * a.R), top: S.topOf(full), bottom: full[0].y0, push: full[0].F || full[0].jet || full[0].kn ? full[0].y0 : null };
 }
 function advice(design, bay) {              // { bad, text, i } : i is the part it is about
-  const out = [], secs = S.assemble(design), st = S.stats(design), say = (text, i = -1) => out.push({ text, i }); if (!secs.length) return out;
-  const kit = S.kitOf(secs), at = f => design.findIndex(f), plane = bay === 'hangar', kind = d => PARTS[d.id].kind, top = secs[secs.length - 1], n = k => secs.length - k;
+  const out = [], every = S.assemble(design), secs = S.own(every), st = S.stats(design), say = (text, i = -1) => out.push({ text, i }); if (!secs.length) return out;
+  const kit = S.kitOf(every), at = f => design.findIndex(f), plane = bay === 'hangar', kind = d => PARTS[d.id].kind, top = secs[secs.length - 1], n = k => secs.length - k;
   if (!plane) {
     const s0 = st.stages[0], bottom = secs[0]; bottom.items.forEach(i => { const p = PARTS[i.id]; if (p.F && p.sl < 200 && !bottom.hold) say(`${p.name} is made for space. At sea level it loses ${Math.round((1 - p.sl / p.isp) * 100)}% of its push.`, i.idx); });
     if (s0.sea >= 1.1 && s0.sea < 1.25) say(`It only pushes ${s0.sea.toFixed(2)}× its weight at liftoff, so it climbs slowly and wastes fuel. Aim for 1.3 to 1.8.`); if (s0.sea > 2.4) say(`It pushes ${s0.sea.toFixed(1)}× its weight at liftoff. That much speed low down is lost to drag. Add fuel or limit the thrust.`);
@@ -74,6 +74,8 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
     if (k && z.fuel > 1 && !z.F && !z.jet && !secs.slice(0, k + 1).some(q => q.F)) say(`Stage ${k + 1} carries fuel no engine uses.`);
   });
   for (const [k, z] of secs.entries()) if (z.fuel > 1 && !z.F && !z.jet && z !== top) say(`Stage ${k + 1} has fuel but no engine to burn it.`, z.items.find(i => PARTS[i.id].fuel)?.idx);
+  for (const s of every) if (s.mate) { if (!s.command) say(`${s.mate.name} has no cabin or core, so nothing can steer it once it undocks.`, s.mate.host); if (S.across(s) > 0.5 && !plane) say(`${s.mate.name} sticks out into the wind. Climb gently and keep fins at the bottom.`, s.mate.host); }
+  if (every.length > secs.length && !secs.some(s => s.command)) say('Once the docked ships leave, this one has no cabin or core left.');
   const cabin = at(d => PARTS[d.id].seats), chute = design.some(d => PARTS[d.id].chutes || d.side?.packs), sh = at(d => PARTS[d.id].heat);
   if (cabin >= 0 && !plane) {
     if (!chute && !design.some(d => d.side?.legs)) say('No canopy and no legs, so the crew has no way to land.', cabin);
@@ -87,7 +89,7 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
 
 // ---------- Cleaning and sharing ----------
 // Keep only what the game understands, so a pasted or old design can never break it.
-function clean(list) {
+function clean(list, deep = 0) {
   if (!Array.isArray(list)) return []; const out = [];
   for (const d of list.slice(0, 200)) {
     if (!d || typeof d.id !== 'string' || !own(PARTS, d.id) || PARTS[d.id].kind === 'side' || PARTS[d.id].rock) continue; const o = { id: d.id }, side = {}, t = {};
@@ -95,6 +97,8 @@ function clean(list) {
     if (Object.keys(side).length) o.side = side; const q = d.t && typeof d.t === 'object' ? d.t : {};
     for (const [k, lo] of [['fill', 0], ['lim', 0.4], ['kl', 0.4]]) if (q[k] !== undefined) { const v = num(q[k], lo, 1); if (v !== null && v < 1) t[k] = v; }
     if (PARTS[d.id].bay && q.load && typeof q.load === 'object') { const l = S.packed(d.id, q.load); if (Object.keys(l).length) t.load = l; }
+    { const r = num(q.r, -180, 180); if (r) t.r = r; } if (typeof q.nm === 'string' && q.nm.trim() && d.id === 'port') t.nm = q.nm.slice(0, 24);
+    if (q.dock && typeof q.dock === 'object' && deep < 3) for (const k of [...(d.id === 'port' ? ['top'] : []), ...Array.from({ length: PARTS[d.id].berths || 0 }, (_, i) => 'b' + i)]) { const z = own(q.dock, k) && q.dock[k], l = z && clean(z.d, deep + 1); if (l && l.length) (t.dock ||= {})[k] = { n: String(z.n || 'Docked ship').slice(0, 24), d: l, ...(num(z.a, -180, 180) ? { a: num(z.a, -180, 180) } : {}), ...(typeof z.j === 'string' && z.j.length < 16 ? { j: z.j } : {}) }; }
     if (q.hold) t.hold = 1; if (q.home) t.home = 1; if (q.khome) t.khome = 1; if (/^#[0-9a-f]{6}$/i.test(q.c)) t.c = q.c; if (typeof q.kb === 'string' && own(PARTS, q.kb) && PARTS[q.kb].slot === 'kettles' && q.kb !== 'kettle') t.kb = q.kb;
     for (const [f, ks, m] of [['y', MOVES, 40], ['a', TURNS, 180]]) for (const k of ks) if (q[f] && own(q[f], k)) { const v = num(q[f][k], -m, m); if (v) (t[f] ||= {})[k] = v; }
     if (Object.keys(t).length) o.t = t; out.push(o);
@@ -103,14 +107,15 @@ function clean(list) {
 }
 const b64 = s => { const b = new TextEncoder().encode(s); let t = ''; for (const c of b) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const un64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
-const pack = (name, design) => { const ids = [...new Set(design.map(d => d.id))].filter(id => PARTS[id].custom); return 'FARPOST1-' + b64(JSON.stringify({ n: name, d: clean(design), c: ids.map(id => { const { gone, ...q } = PARTS[id].custom; return q; }) })); };
+const pack = (name, design) => { const ids = [...new Set(S.every(design).map(d => d.id))].filter(id => PARTS[id].custom); return 'FARPOST1-' + b64(JSON.stringify({ n: name, d: clean(design), c: ids.map(id => { const { gone, ...q } = PARTS[id].custom; return q; }) })); };
 // Reads a code. Parts from the other player's workshop get new ids from `fresh`, unless you already have the same part.
 function unpack(text, fresh) {
   const m = /FARPOST1-([\w-]+)/.exec(String(text).replace(/\s+/g, '')); if (!m) return null; let o; try { o = JSON.parse(un64(m[1])); } catch { return null; } if (!o || !Array.isArray(o.d)) return null;
   const parts = [], ids = {}, same = (a, b) => ['type', 'name', 'r', 'h', 'F', 'n', 'fuel', 'colour'].every(k => String(a[k]) === String(b[k]));
   for (const q of (Array.isArray(o.c) ? o.c : []).slice(0, 60)) { if (!q || typeof q.id !== 'string' || !['tank', 'engine', 'nose', 'frame'].includes(q.type)) continue; const have = own(PARTS, q.id) && PARTS[q.id].custom; if (have && same(have, q)) { ids[q.id] = q.id; continue; }
     const c = { type: q.type, name: String(q.name || 'My part').slice(0, 24), r: num(q.r, 0.6, 5) ?? 1.85, h: num(q.h, 0.4, 40) ?? 3, F: num(q.F, 10, 90000) ?? 1000, n: num(q.n, 1, 30) ?? 1, fuel: own(S.ETYPE, String(q.fuel)) ? q.fuel : 'lift', colour: /^#[0-9a-f]{6}$/i.test(q.colour) ? q.colour : '#f6f4ee', id: fresh() }; ids[q.id] = c.id; S.makePart(c); parts.push(c); }
-  const design = clean(o.d.map(d => d && typeof d === 'object' ? { ...d, id: own(ids, d.id) ? ids[d.id] : typeof d.id === 'string' && own(PARTS, d.id) && !PARTS[d.id].custom ? d.id : null } : null));
+  const mine = (l, deep = 0) => !Array.isArray(l) ? [] : l.slice(0, 200).map(d => { if (!d || typeof d !== 'object') return null; const q = { ...d, id: own(ids, d.id) ? ids[d.id] : typeof d.id === 'string' && own(PARTS, d.id) && !PARTS[d.id].custom ? d.id : null }, k = d.t && d.t.dock; if (k && typeof k === 'object') q.t = { ...d.t, dock: deep > 2 ? null : Object.fromEntries(Object.entries(k).slice(0, 8).map(([n, z]) => [n, z && typeof z === 'object' ? { ...z, d: mine(z.d, deep + 1) } : null])) }; return q; });
+  const design = clean(mine(o.d));
   return design.length ? { name: String(o.n || '').slice(0, 24), design, parts } : null;
 }
 
