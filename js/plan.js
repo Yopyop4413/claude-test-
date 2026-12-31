@@ -71,7 +71,8 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
   else { const W = S.aero(secs), k = W.wing === null ? 0 : (S.comOf(secs) - W.wing) / (0.25 * W.L), i = at(d => d.side?.wings || d.side?.delta); if (k < -0.5) say('The wings sit far ahead of the weight, so the nose wants to swing round. Slide them back, or put the tail further aft.', i); if (k > 1.4) say('The wings sit far behind the weight, so it is slow to lift its nose. Slide them forward.', i); }
   st.stages.forEach((s, k) => {
     const z = secs[k], e = z.items.find(i => PARTS[i.id].F); if (k && s.dv > 0 && s.twr < 0.35) say(`Stage ${k + 1} pushes only ${s.twr.toFixed(2)}× its weight. Fine far from a world, too weak to finish reaching orbit.`, e?.idx);
-    if (s.peak > 6 && z.F && !plane) say(`Stage ${k + 1} reaches ${s.peak.toFixed(0)} g at full power. Throttle back near the end or limit its thrust.`, e?.idx);
+    if (s.peak * z.minT > 20 && z.F && !plane) say(`Stage ${k + 1} reaches ${(s.peak * z.minT).toFixed(0)} g even at its lowest throttle, which kills a crew. Use a smaller engine there.`, e?.idx);
+    else if (s.peak > 6 && z.F && !plane) say(`Stage ${k + 1} reaches ${s.peak.toFixed(0)} g at full power. Throttle back near the end or limit its thrust.`, e?.idx);
     if (k && z.fuel > 1 && !z.F && !z.jet && !secs.slice(0, k + 1).some(q => q.F)) say(`Stage ${k + 1} carries fuel no engine uses.`);
   });
   for (const [k, z] of secs.entries()) if (z.fuel > 1 && !z.F && !z.jet && z !== top) say(`Stage ${k + 1} has fuel but no engine to burn it.`, z.items.find(i => PARTS[i.id].fuel)?.idx);
@@ -80,6 +81,7 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
   const cabin = at(d => PARTS[d.id].seats), chute = design.some(d => PARTS[d.id].chutes || d.side?.packs), sh = at(d => PARTS[d.id].heat);
   if (cabin >= 0 && !plane) {
     if (!chute && !design.some(d => d.side?.legs)) say('No canopy and no legs, so the crew has no way to land.', cabin);
+    else if (!chute) { const l = secs.filter(z => z.F || z.command); if (!l.slice(-2).some(z => z.legs)) say('No canopy, and the legs are on a stage that gets dropped, so the crew has no way to land.', cabin); }
     if (sh < 0 && st.dv > 9000 && !design.some(d => PARTS[d.id].soft)) say('No Cinder plate. Coming back from orbit will burn the cabin up.', cabin); else if (sh >= 0 && sh < cabin) say('The Cinder plate is above the cabin. It has to be under it.', sh);
     if (sh >= 0 && !design.slice(cabin).some(d => kind(d) === 'ring')) say('No Split ring under the cabin, so you cannot drop the rocket to come home.', cabin);
   }

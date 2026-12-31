@@ -481,5 +481,20 @@ if (what === 'rescue') {               // out of fuel just short of orbit, calle
   if (!process.argv[3] || process.argv[3] === 'dry') { const f = new S.Flight([{ id: 'chute' }, { id: 'pod' }, { id: 'shield' }, { id: 'ring' }, { id: 'tankM' }, { id: 'finch' }, { id: 'ring' }, { id: 'tankL', side: { fins: 4 } }, { id: 'heron' }]); f.setAuto('ascend'); fly(f, 2e5, () => f.landed && f.met > 60); ok(f.landed && !f.dead, 'the capsule comes down safely: ' + f.dead); }
   if (!process.argv[3] || process.argv[3] === 'fall') for (const h of [50e3, 12e3]) { const f = new S.Flight(cond); f.setAuto('ascend'); fly(f, 2e4, () => f.launched && !f.auto); f.setAuto('land'); fly(f, 3e5, () => f.alt < h); f.setAuto('ascend'); fly(f, 1e5, () => !f.auto); ok(!f.dead && f.orb.pe > f.b.floor, `back up from ${h}: ${f.dead}`); }
   if (!process.argv[3] || process.argv[3] === 'home') { const f = new S.Flight([{ id: 'chute' }, { id: 'pod' }, { id: 'shield' }, { id: 'ring' }, { id: 'tankM', side: { legs: 4 } }, { id: 'condor' }, { id: 'ring' }, { id: 'tankG', side: { fins: 4 } }, { id: 'tankG' }, { id: 'condor' }]); f.eager = true; const step = i => i % 9 || Ro.tick(f), moon = S.BODIES.findIndex(b => b.id === 'moon'); Ro.whole(f, moon, true); fly(f, 1e6, () => f.landed && f.body === moon, step); ok(f.landed && f.body === moon, 'on the Moon: ' + f.dead); Ro.whole(f, S.HOME, true); fly(f, 1e6, () => f.landed && f.body === S.HOME, step); ok(f.landed && !f.dead && f.onPad, 'home on the pad: ' + f.dead); }
+  if (!process.argv[3] || process.argv[3] === 'weak') {      // boosters leave a core that cannot climb: drop it, use the good engine above it, and come home
+    const f = new S.Flight([{ id: 'chute' }, { id: 'pod' }, { id: 'shield' }, { id: 'ring' }, { id: 'tankT' }, { id: 'plover' }, { id: 'ring' }, { id: 'churn' }, { id: 'swift' }, { id: 'ring' }, { id: 'tankT', side: { kettles: 4 }, t: { kb: 'samovar' } }, { id: 'tankL' }, { id: 'wren' }]); f.setAuto('ascend');
+    for (let i = 0; i < 60 * 3000 && !f.dead && (f.auto || !S.inOrbit(f)); i++) { f.advance(1 / 60); f.events.length = 0; } A(!f.dead && S.inOrbit(f), 'weak core: ' + f.dead);
+    f.setAuto('land'); for (let i = 0; i < 60 * 9000 && !f.dead && !f.landed; i++) { f.advance(1 / 60); f.events.length = 0; } A(f.landed && !f.dead, 'weak core home: ' + f.dead);
+  }
+  if (!process.argv[3] || process.argv[3] === 'crush') {     // an engine far too strong for what it pushes is shut down before it kills anyone
+    const f = new S.Flight([{ id: 'chute' }, { id: 'pod' }, { id: 'cellS' }, { id: 'shield' }, { id: 'ring' }, { id: 'tankL', side: { legs: 4 } }, { id: 'albatross' }, { id: 'ring' }, { id: 'tankX' }, { id: 'tankU' }, { id: 'gannet' }]), said = []; f.setAuto('ascend');
+    for (let i = 0; i < 60 * 9000 && !f.dead && !(f.landed && f.met > 60); i++) { f.advance(1 / 60); said.push(...f.events.splice(0).map(e => e.text)); } A(f.landed && !f.dead, 'crush: ' + f.dead); A(said.some(t => /too strong/.test(t)));
+  }
   console.log('rescue ok');
+}
+if (what === 'heavy') {                // planes full of fuel, on an engine that pushes hard even when idling, still land on their wheels
+  for (const d of [[{ id: 'cockpit' }, { id: 'churn', t: { fill: 0.49 } }, { id: 'tankM', side: { delta: 2, gear: 3, tail: 3 } }, { id: 'kingfisher' }], [{ id: 'cockpit' }, { id: 'tankM' }, { id: 'churn', side: { delta: 2, gear: 3, tail: 3 }, t: { fill: 0.64 } }, { id: 'gull' }]]) {
+    const f = new S.Flight(d, null, 0, { bay: 'hangar' }); f.setAuto('ascend'); for (let i = 0; i < 60 * 250 && f.met < 200 && !f.dead; i++) f.advance(1 / 60); f.setAuto('land'); for (let i = 0; i < 60 * 3000 && !f.dead && !(f.landed && f.air.v < 1); i++) f.advance(1 / 60); A(!f.dead && f.landed, 'heavy plane: ' + f.dead);
+  }
+  console.log('heavy ok');
 }
