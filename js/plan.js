@@ -74,7 +74,7 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
     if (k && z.fuel > 1 && !z.F && !z.jet && !secs.slice(0, k + 1).some(q => q.F)) say(`Stage ${k + 1} carries fuel no engine uses.`);
   });
   for (const [k, z] of secs.entries()) if (z.fuel > 1 && !z.F && !z.jet && z !== top) say(`Stage ${k + 1} has fuel but no engine to burn it.`, z.items.find(i => PARTS[i.id].fuel)?.idx);
-  for (const s of every) if (s.mate) { if (!s.command) say(`${s.mate.name} has no cabin or core, so nothing can steer it once it undocks.`, s.mate.host); if (S.across(s) > 0.5 && !plane) say(`${s.mate.name} sticks out into the wind. Climb gently and keep fins at the bottom.`, s.mate.host); }
+  for (const s of every) if (s.mate) { if (!s.command) say(`${s.mate.name} has no cabin or core, so nothing can steer it once it undocks.`, s.mate.host); if (S.across(s) > 0.5 && !plane && !S.shellIn(every)) say(`${s.mate.name} sticks out into the wind. Climb gently and keep fins at the bottom.`, s.mate.host); }
   if (every.length > secs.length && !secs.some(s => s.command)) say('Once the docked ships leave, this one has no cabin or core left.');
   const cabin = at(d => PARTS[d.id].seats), chute = design.some(d => PARTS[d.id].chutes || d.side?.packs), sh = at(d => PARTS[d.id].heat);
   if (cabin >= 0 && !plane) {
@@ -97,7 +97,7 @@ function clean(list, deep = 0) {
     if (Object.keys(side).length) o.side = side; const q = d.t && typeof d.t === 'object' ? d.t : {};
     for (const [k, lo] of [['fill', 0], ['lim', 0.4], ['kl', 0.4]]) if (q[k] !== undefined) { const v = num(q[k], lo, 1); if (v !== null && v < 1) t[k] = v; }
     if (PARTS[d.id].bay && q.load && typeof q.load === 'object') { const l = S.packed(d.id, q.load); if (Object.keys(l).length) t.load = l; }
-    { const r = num(q.r, -180, 180); if (r) t.r = r; } if (typeof q.nm === 'string' && q.nm.trim() && d.id === 'port') t.nm = q.nm.slice(0, 24);
+    { const r = num(q.r, -180, 180); if (r) t.r = r; } if (q.auto && PARTS[d.id].clam) t.auto = 1; if (typeof q.nm === 'string' && q.nm.trim() && d.id === 'port') t.nm = q.nm.slice(0, 24);
     if (q.dock && typeof q.dock === 'object' && deep < 3) for (const k of [...(d.id === 'port' ? ['top'] : []), ...Array.from({ length: PARTS[d.id].berths || 0 }, (_, i) => 'b' + i)]) { const z = own(q.dock, k) && q.dock[k], l = z && clean(z.d, deep + 1); if (l && l.length) (t.dock ||= {})[k] = { n: String(z.n || 'Docked ship').slice(0, 24), d: l, ...(num(z.a, -180, 180) ? { a: num(z.a, -180, 180) } : {}), ...(typeof z.j === 'string' && z.j.length < 16 ? { j: z.j } : {}) }; }
     if (q.hold) t.hold = 1; if (q.home) t.home = 1; if (q.khome) t.khome = 1; if (/^#[0-9a-f]{6}$/i.test(q.c)) t.c = q.c; if (typeof q.kb === 'string' && own(PARTS, q.kb) && PARTS[q.kb].slot === 'kettles' && q.kb !== 'kettle') t.kb = q.kb;
     for (const [f, ks, m] of [['y', MOVES, 40], ['a', TURNS, 180]]) for (const k of ks) if (q[f] && own(q[f], k)) { const v = num(q[f][k], -m, m); if (v) (t[f] ||= {})[k] = v; }

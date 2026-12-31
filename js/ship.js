@@ -49,7 +49,7 @@ const P = {
   foil: mat('#d9a043', 0.3, 0.95, { normalMap: foilBump }), silver: mat('#c9ccd0', 0.28, 0.95, { normalMap: foilBump }),
   bell: mat('#ffffff', 0.38, 0.85, { map: bellMap, normalMap: tubeBump, normalScale: nv(0.7) }), vac: mat('#ffffff', 0.42, 0.8, { map: vacMap, normalMap: tubeBump, normalScale: nv(0.35) }),
   soot: mat('#262222', 0.8, 0.4, { emissive: '#ff7a2a', emissiveIntensity: 0 }), glass: mat('#0b1622', 0.06, 0.6), cell: mat('#ffffff', 0.22, 0.35, { map: cellMap }),
-  ghost: mat('#dfe8f2', 0.25, 0.1, { transparent: true, opacity: 0.16, depthWrite: false }), none: mat('#ffffff', 1, 0, { visible: false }),
+  ghost: mat('#dfe8f2', 0.25, 0.1, { transparent: true, opacity: 0.3, depthWrite: false }), none: mat('#ffffff', 1, 0, { visible: false }),
   stone: mat('#8b8177', 0.97, 0, { normalMap: foilBump, normalScale: nv(0.35) }), flag: mat('#ffffff', 0.6, 0, { map: Flag.tex }), air: mat('#ffffff', 0.55, 0, { map: airMap }), name: mat('#ffffff', 0.6, 0, { map: nameMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
 };
 const tints = {}, tint = c => { if (!tints[c]) { const m = tints[c] = mat(c, 0.6, 0.05, painted); if (lit) { m.envMap = lit[0]; m.envMapIntensity = lit[1]; } } return tints[c]; };
@@ -295,8 +295,8 @@ function holdMesh(g, it) {                  // doors on hinges, and everything p
 }
 // one half of the shell a Clamshell base carries, on the side k (1 right, -1 left)
 const shellMesh = (q, base, k, ghost, c) => {
-  const g = build(['shell', q.r, q.h, q.L, base, k].join(), add => {
-    const o = { from: k > 0 ? 0 : PI, arc: PI, seg: 32 }, t = 0.07, n = 14, a = [[base + 0.03, 0, 0.8]], y0 = Math.max(0.05, (q.r - base) * 1.15); a.push([q.r, y0]); a.push([q.r, q.L]); const H = q.h - q.L; for (let i = 1; i <= n; i++) { const u = i / n; a.push([Math.max(0.002, q.r * Math.sqrt(1 - u ** 1.85)), q.L + H * u]); }
+  const g = build(['shell', q.r, q.h, q.L, q.f, base, k].join(), add => {
+    const o = { from: k > 0 ? 0 : PI, arc: PI, seg: 32 }, t = 0.07, n = 14, a = [[base + 0.03, 0, 0.8]], y0 = q.f || Math.max(0.05, (q.r - base) * 1.15); a.push([q.r, y0]); a.push([q.r, q.L]); const H = q.h - q.L; for (let i = 1; i <= n; i++) { const u = i / n; a.push([Math.max(0.002, q.r * Math.sqrt(1 - u ** 1.85)), q.L + H * u]); }
     const cut = 2 + Math.round(n * 0.72); add(rev(a.slice(0, cut + 1), P.white, o), rev(a.slice(cut), P.red, o), rev(a.map(([x, y]) => [Math.max(0.001, x - t), Math.max(0.01, y - t * 0.5)]).reverse(), P.silver, o));
     const b = Math.min(1.1, q.r * 0.3); if (q.L > y0 + b * 2) add(rev([[q.r + 0.014, q.L - b * 1.6], [q.r + 0.014, q.L - b * 0.6]], P.air, { ...o, fit: [Math.round(q.r * 2), 1] })); for (let y = y0 + 1.6; y < q.L - b * 1.8; y += 3.2) add(rev([[q.r + 0.012, y - 0.04], [q.r + 0.012, y + 0.04]], P.steel, o));
     for (const s of [0.004, -0.004]) for (let y = y0 + 0.5; y < q.L; y += 1.4) add(box(0.07, 0.34, 0.1, P.steel, k * 0.05, y, (s > 0 ? 1 : -1) * (q.r + 0.01)));
@@ -384,7 +384,7 @@ function shipMesh(secs, o = {}) {          // o.ghost: see-through fairing, for 
   const jet = Sim.isPlane(secs), named = new Set();              // only the lowest tall tank of each stage carries the name and the black squares
   all.forEach((it, k) => {
     const p = PARTS[it.id], tall = p.kind === 'tank' && p.h > 8, g = partMesh(it.id, jet && (p.J || p.kind === 'tank' || it.id === 'cockpit') ? 'jet' : tall && named.has(it.s)), up = all[k + 1], dn = all[k - 1]; if (p.kind === 'ring' || p.clam) g.children.forEach(m => m.scale.set(it.r / p.r, 1, it.r / p.r)); if (tall) named.add(it.s); g.position.y = it.y; g.userData.idx = it.idx; g.rotation.y = Sim.turnOf(it); G.add(g); if (it.id === 'port' && up && (!dn || dn.id === 'port' && up.id !== 'port' || PARTS[dn.id].kind === 'ring' || PARTS[dn.id].clam)) g.rotation.z = PI; if (it.load) holdMesh(g, it); if (it.id === 'truss') for (const k of [0, PI]) { const m = sideMesh('awning', it.r); m.rotation.y = k + PI / 4; g.add(m); }
-    if (p.clam && it.s.shell) for (const k of [1, -1]) { const q = shellMesh(it.s.shell, it.r, k, o.ghost, it.t?.c); q.position.y = it.h / 2; g.add(q); } const T0 = it.t || {}, off = k => +T0.y?.[k] || 0, spin = k => Sim.turnOf(it, k) - g.rotation.y;
+    if (p.clam && it.s.shell) for (const k of [1, -1]) { const q = shellMesh(it.s.shell, it.r, k, o.ghost, it.t?.c); q.position.y = it.s.shell.y - it.y; g.add(q); } const T0 = it.t || {}, off = k => +T0.y?.[k] || 0, spin = k => Sim.turnOf(it, k) - g.rotation.y;
     if (up) { const a = it.r, b = ['pod', 'chute', 'chuteL', 'port', 'coach', 'mast', 'thimble', 'perch', 'hub', 'annex', 'truss', 'rockS', 'rockM', 'rockL'].includes(it.id) || p.look === 'nose' || p.look === 'frame' ? a : up.r; if (p.kind !== 'engine' && a - b > 0.3) { const t = (a - b) * 1.7; collar(g, a, b * 1.01, t, it.h / 2 + t / 2, P.rib); } if (b > a + 0.3 && b - a < 1.2) collar(g, a, b, it.h * 0.5, it.h * 0.25, P.rib); }
     if (p.kind === 'engine' && k > 0) { const top = up ? Math.min(up.r, Math.max(1.85, it.r)) : it.r; collar(g, Math.max(all[k - 1].r, it.r) + 0.03, Math.max(top, it.r) + 0.03, it.h * 1.02, 0, P.ribK); }   // interstage
     const lift = { fins: -it.h / 2 + 2.6, legs: 0, packs: it.h * 0.1, kettles: it.s.ky - it.y, sails: it.h * 0.12, rtg: -it.h * 0.05, whip: it.h * 0.2, dish: it.h * 0.22, lamp: it.h * 0.3, hose: -it.h * 0.12, wings: 0, delta: -it.h * 0.05, tail: -it.h / 2 + (dn && PARTS[dn.id].J ? -0.5 : 2.1), gear: 0, stamps: 0, flaps: Sim.BASEY.flaps(it.h) };

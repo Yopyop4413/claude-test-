@@ -452,7 +452,21 @@ function assemble(design, flat) {             // flat: keep the stack in one pie
     if (k === 'top') { if (i.id === 'port' && i.idx === 0) hang(0, 'top', { p: [0, i.y + i.h / 2, 0], d: [0, 1, 0] }, q.n, q.d, q.j, q.a || 0); continue; }
     const n = +k.slice(1), N = PARTS[i.id].berths || 0; if (n < N) { const d = sideways(n / N * TAU + turnOf(i)); hang(i.idx, `h${i.y.toFixed(1)}:${n}`, { p: add([0, i.y, 0], d, i.r + 0.45), d }, q.n, q.d, q.j, q.a || 0); }
   }
-  return out;
+  widen(out); return out;
+}
+// A fairing grows to clear the ships docked above its base: wide enough, tall enough, and low enough to tuck under them.
+function room(secs, put = v => v, turn = v => v) {      // every docked ship's parts as { out, lo, hi }: how far from our axis, and the heights they fill
+  return secs.filter(s => s.mate).flatMap(s => { const at = atOf(s), P = v => put(add(at.o, inFrame(at, v))), V = v => turn(inFrame(at, v)), n = V([0, 1, 0]), flat = Math.abs(n[1]) < 0.5, ms = s.mate.s.secs;
+    return [...own(ms).flatMap(q => q.items.map(i => { const r = i.r + Math.max(0.2, ...Object.keys(i.side).filter(k => i.side[k]).map(k => (k === 'kettles' ? KB(q).r * 2 + 0.3 : REACH[k] || 0) + 0.15)), e = [P([0, i.y - i.h / 2, 0]), P([0, i.y + i.h / 2, 0])], y = e.map(v => v[1]), far = Math.max(...e.map(v => Math.hypot(v[0], v[2]))); return { out: flat ? Math.hypot(far, r) : far + r, lo: Math.min(...y) - (flat ? r : 0), hi: Math.max(...y) + (flat ? r : 0) }; })), ...room(ms, P, V)]; });
+}
+function widen(secs) {
+  const s = secs.find(q => q.shell), q = s && s.shell, l = q ? room(secs).filter(o => o.hi > q.y) : []; if (!l.length) return; const R = Math.max(q.r, ...l.map(o => o.out + 0.25)), top = Math.max(q.y + q.L, ...l.map(o => o.hi + 0.3)); if (R <= q.r + 1e-9 && top <= q.y + q.L + 1e-9) return;
+  const base = s.items.find(i => PARTS[i.id].clam).r, f = Math.max(0.05, (R - base) * 0.5), y = Math.max(own(secs)[0].y0 + 0.5, Math.min(q.y, Math.min(...l.map(o => o.lo)) - 0.2 - f)), L = top - y, h = L + R * 1.2, m = +(TAU * R * (L + R * 0.9) * 0.009).toFixed(2), M = s.dry - q.m + m;
+  s.my = (s.my * s.dry - q.m * (q.y + q.h * 0.42) + m * (y + h * 0.42)) / M; s.dry = M; s.shell = { y, r: R, L, h, m, f };
+}
+// where a fairing base goes so that it covers whatever is docked to part i: under the split ring of its stage, or right under the part
+function cover(design, i) {
+  let k = i + 1; while (k < design.length && PARTS[design[k].id].kind !== 'ring' && !['kettles', ...FREE].some(q => design[k].side?.[q])) k++; return PARTS[design[k]?.id]?.kind === 'ring' && k + 1 < design.length ? k + 1 : i + 1;
 }
 // how a ship sits when its port `their` meets `port` of ours, turned a degrees round the joint
 function latch(port, their, a = 0) {
@@ -593,7 +607,6 @@ function problems(design, bay) {
   if (secs.some(s => s.items.some(i => PARTS[i.id].star && PARTS[i.id].F) && s.items.some(i => PARTS[i.id].fuel && !PARTS[i.id].star))) out.push('Needs fusion fuel only: a star drive cannot burn what is in the ordinary tanks of its stage. Use a Star jar or Star barrel.');
   const clam = design.findIndex(d => PARTS[d.id].clam); if (clam === 0) out.push('The fairing has nothing above it to cover.'); if (design.filter(d => PARTS[d.id].clam).length > 1) out.push('One Clamshell base is enough. Only the top one makes a fairing.');
   if (clam > 0 && design.slice(0, clam).some(d => ['kettles', 'wings', 'delta', 'tail', 'gear'].some(k => d.side?.[k]))) out.push('Boosters and wings do not fit inside a fairing.');
-  if (clam > 0 && design.slice(0, clam).some(d => d.t?.dock)) out.push('Needs the docked ships off what the fairing covers. They do not fit inside.');
   const K = kitOf(all); if (K.probe && !K.crewed && !K.sun && !K.flat && !K.rtg && !K.star) out.push(`No crew and no power source: its battery lasts ${Math.round(K.cap / K.use / 60)} minutes. Add Sunflower panels.`);
   const c = secs.findIndex(s => s.command); if (c > 0 && c < secs.length - 1 && !secs[secs.length - 1].command && !(secs[secs.length - 1].items[0].id === 'port' && !secs[secs.length - 1].F)) out.push('The top stage has no cabin or core to fly it.');
   return out;
@@ -840,7 +853,7 @@ class Flight {
   get mated() { const m = this.mates; return m[m.length - 1] || null; }
   get joined() { return joined(this.secs); }
   undock(id) {
-    const s = id ? this.mates.find(q => q.mate.id === id) : this.mated; if (!s || this.landed) return null; if (this.inAir) { this.events.push({ type: 'say', text: 'Undock once you are above the air.' }); return null; }
+    const s = id ? this.mates.find(q => q.mate.id === id) : this.mated; if (!s || this.landed) return null; if (this.shell) { this.events.push({ type: 'say', text: 'Open the fairing first.' }); return null; } if (this.inAir) { this.events.push({ type: 'say', text: 'Undock once you are above the air.' }); return null; }
     const c0 = comOf(this.secs), N = this.nose, F = { n: N, f: this.roof }, at = atOf(s), m = pourBack(s), rec = { id: m.id, name: m.name, s: m.s }, push = inFrame(F, portDir(m.k, this.secs)); this.secs.splice(this.secs.indexOf(s), 1);
     const n = inFrame(F, at.n), f = inFrame(F, at.f), p = add(add(add(this.pos, inFrame(F, at.o)), N, -c0), n, comOf(rec.s.secs)), d = comOf(this.secs) - c0; this.pow = Math.min(this.pow, this.kit.cap); this.crew = this.crew.filter(q => !rec.s.crew.includes(q));
     Object.assign(rec.s, { body: this.body, t: this.t, met: (rec.s.met || 0) + this.t - (m.t ?? this.t), ...state(p, add(this.vel, push, 0.25)), nose: n, roof: f, holdDir: [...n], landed: false, launched: true });
@@ -1459,6 +1472,6 @@ class Flight {
     if (this.thr > 0 && this.thr < s.minT * 0.6) this.thr = 0;
   }
 }
-const api = { every, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
+const api = { every, cover, room, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
