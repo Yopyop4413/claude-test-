@@ -705,7 +705,7 @@ class Flight {
     this.input = { turn: 0, pitch: 0, roll: 0 };   // +1: nose left, nose up, roll right
     this.rail = null; this.others = [];
     if (saved) {
-      Object.assign(this, JSON.parse(JSON.stringify(saved))); this.warp = 0; this.gas ??= 0.6; this.gasCap ??= 0.6; this.data ??= []; this.crew ??= []; this.skill ??= {}; this.odo ??= 0; this.made ??= 0; this.roll ??= 0;
+      Object.assign(this, JSON.parse(JSON.stringify(saved))); this.warp = 0; this.gas ??= 0.6; this.gasCap ??= 0.6; this.data ??= []; this.crew ??= []; this.skill ??= {}; this.odo ??= 0; this.made ??= 0; this.roll ??= 0; this.lamps ??= true;
       if (!this.nose) { this.nose = noseOf(saved); this.roof = [0, 0, 1]; this.z = this.vz = 0; this.om = [0, 0, 0]; this.holdDir = [...this.nose]; this.node = null; if (this.landed) { this.spot = oldSpot(saved); this.rest = oldRest(saved); } }   // flat saves
       if (this.pow === undefined) { this.free = true; this.pow = this.kit.cap; } return;   // ships from before power existed never run flat
     }
@@ -714,7 +714,7 @@ class Flight {
     for (const s of this.secs) if (s.mate) { const m = s.mate; if (!o.flat) { Object.assign(m.s, strip(new Flight(m.d, null, t0, { bay: 'yard' })), { launched: true, landed: false, count: null, thr: 0, label: m.name, said: { karman: 1, lift: 1, maxq: 1, mach: 1 } }); delete m.host; m.id = 'r' + Math.random().toString(36).slice(2, 10); m.t = t0; } delete m.d; }      // ships that start docked are whole ships already
     const gas = own(this.secs).reduce((a, s) => a + s.items.reduce((q, i) => q + (PARTS[i.id].gas || 0), 0), 0), up = dirAt(0, 0);
     Object.assign(this, { t: t0, gas, gasCap: gas, tgt: null, then: null, met: 0, body: HOME, x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, nose: up, roof: [0, 0, 1], om: [0, 0, 0], thr: 1, lvl: 0, sas: 'hold', holdDir: up, warp: 0, landed: true, launched: false, count: null, spot: up, rest: [up, [0, 0, 1]], az: 90, chute: 0, reef: 0, temp: 290, heat: 0, q: 0, gf: 1, maxQ: 0, said: {}, dead: null, node: null, auto: null, autoStep: 0, maxAlt: 0, been: {}, got: [], acc: 0 });
-    Object.assign(this, { pow: this.kit.cap, net: 0, flat: false, data: [], crew: [], skill: {}, odo: 0, roll: 0, made: 0, drilling: false });
+    Object.assign(this, { pow: this.kit.cap, net: 0, flat: false, data: [], crew: [], skill: {}, odo: 0, roll: 0, made: 0, drilling: false, lamps: true });
     if (o.bay ? o.bay === 'hangar' : this.plane) { this.spot = dirAt(o.show ? HANGAR[0] : RUNWAY.x0 + 130, RUNWAY.z); this.prone = true; this.rest = [east(this.spot), this.spot]; this.th = 0; this.bank = 0; this.thr = 0; }   // planes wait on the runway
     this.settle();
   }

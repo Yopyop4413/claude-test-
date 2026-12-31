@@ -211,7 +211,7 @@ class View {
     this.wx = Weather.NONE; this.zap = 0; this.rain = this.drops(); this.scene.add(this.rain);
     this.stars(); this.sky(); this.globes(); this.land = new Land(this.scene); this.padSite(); this.scatter();
     this.ship = new T.Group(); this.scene.add(this.ship); this.smoke = new Smoke(this.scene); this.debris = []; this.time = 0; this.S = new V3();
-    this.near = new Map(); this.man = courier(); this.man.visible = false; this.scene.add(this.man); this.flags = []; this.poles = []; this.flames = []; this.glow = new T.PointLight(0xffa050, 0, 260); this.scene.add(this.glow); this.beam = new T.SpotLight(0xfff3dc, 0, 900, 0.5, 0.6, 1); this.wash = new T.PointLight(0xdfe9ff, 0, 400, 1); this.beam.visible = this.wash.visible = false; this.scene.add(this.beam, this.beam.target, this.wash); this.nav = ['#ff3040', '#30ff70'].map(c => { const m = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), new T.MeshBasicMaterial({ color: c })); m.visible = false; this.scene.add(m); return m; });
+    this.near = new Map(); this.man = courier(); this.man.visible = false; this.scene.add(this.man); this.flags = []; this.poles = []; this.flames = []; this.glow = new T.PointLight(0xffa050, 0, 260); this.scene.add(this.glow); this.beam = new T.SpotLight(0xfff3dc, 0, 900, 0.5, 0.6, 1); this.wash = new T.PointLight(0xdfe9ff, 0, 400, 1); this.beam.visible = this.wash.visible = false; this.floods = [-1, 1].map(() => new T.PointLight(0xffdcae, 0, 120, 1)); this.scene.add(this.beam, this.beam.target, this.wash); this.nav = ['#ff3040', '#30ff70'].map(c => { const m = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), new T.MeshBasicMaterial({ color: c })); m.visible = false; this.scene.add(m); return m; });
     this.canopy = this.makeCanopy(); this.scene.add(this.canopy);
   }
   stars() {
@@ -316,8 +316,8 @@ class View {
     const seen = new Set(); this.mark = null; if (!o.yard) for (const rec of f.others) {
       const q = Sim.where(rec, f.t); if (!q || q.body !== f.body) continue; const D = add(rot(xyz(q)), f.pos, -1), d = len(D); if (d > 60e3 && rec.id !== f.tgt) continue;
       if (rec.id === f.tgt) { const v = vec(D).project(this.cam); this.mark = { x: (v.x + 1) / 2, y: (1 - v.y) / 2, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, d, name: rec.name }; } if (d > 60e3) continue;
-      seen.add(rec.id); let m = this.near.get(rec.id); if (!m || m.userData.s !== rec.s) { if (m) this.scrap(rec.id); m = new T.Group(); const k = shipMesh(rec.s.secs); k.position.y = -comOf(rec.s.secs); m.add(k); m.userData.s = rec.s; this.scene.add(m); this.near.set(rec.id, m); }
-      m.position.set(...D); pose(m.quaternion, rot(q.nose), rot(q.roof));
+      seen.add(rec.id); let m = this.near.get(rec.id); if (!m || m.userData.s !== rec.s) { if (m) this.scrap(rec.id); m = new T.Group(); const k = shipMesh(rec.s.secs); k.position.y = -comOf(rec.s.secs); m.add(k); k.add(m.userData.bulbs = Ship.bulbs(rec.s.secs)); m.userData.s = rec.s; this.scene.add(m); this.near.set(rec.id, m); }
+      m.position.set(...D); pose(m.quaternion, rot(q.nose), rot(q.roof)); Ship.blink(m.userData.bulbs, rec.s.lamps !== false && !rec.s.flat, this.time + 0.7);
     }
     this.hosepipe(f, o); this.bases(f, rot, o);
     for (const id of [...this.near.keys()]) if (!seen.has(id)) this.scrap(id);
@@ -341,7 +341,7 @@ class View {
     const a = new T.Vector3(), b = m.position.clone(), d = b.length() || 1, dir = b.clone().divideScalar(d); a.addScaledVector(dir, 2); b.addScaledVector(dir, -2); const up = f.landed ? vec(f.up) : vec(f.roof), mid = a.clone().add(b).multiplyScalar(0.5).addScaledVector(up, (f.landed ? -1 : 1) * Math.min(d * 0.14, f.landed ? 2 : 9) + Math.sin(this.time * 1.4) * 0.3);
     this.hose.geometry.dispose(); this.hose.geometry = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, b), 28, 0.14 + 0.025 * Math.sin(this.time * 9), 8); this.hose.visible = true;
   }
-  scrap(id) { const m = this.near.get(id); if (!m) return; m.traverse(k => k.isMesh && k.geometry.dispose()); this.scene.remove(m); this.near.delete(id); }
+  scrap(id) { const m = this.near.get(id); if (!m) return; m.traverse(k => (k.isMesh || k.isPoints) && k.geometry.dispose()); this.scene.remove(m); this.near.delete(id); }
   makeCanopy() {
     const g = new T.Group(), n = 14; for (let i = 0; i < n; i++) { const m = new T.Mesh(new T.SphereGeometry(5.5, 4, 8, i / n * 6.2832, 6.2832 / n, 0, 1.25), i % 2 ? M.canopy : M.canopy2); g.add(m); }
     const p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832; p.push(0, -11, 0, -Math.cos(a) * 5.2, 1.7, Math.sin(a) * 5.2); } const l = new T.BufferGeometry(); l.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.add(new T.LineSegments(l, new T.LineBasicMaterial({ color: 0xe8e4da })));
@@ -361,8 +361,8 @@ class View {
   poseBack(q, m) { const s = q.autoStep, a = q.landed ? 1 : clamp((420 - q.agl) / 300, 0, 1), b = s ? 1 : 0, k = q.fold ||= [0, 0], dt = Math.min(0.1, this.dt || 0); k[0] += clamp(b - k[0], -dt * 0.7, dt * 0.7); k[1] += clamp((s === 5 || q.landed ? a : 0) - k[1], -dt, dt); if (q.landed) k[1] = 1; Ship.unfold(m, ...k); }
   setShip(f, yard) {
     this.who = f;
-    this.ship.traverse(m => { if (m.isMesh && !m.userData.keep) m.geometry.dispose(); }); this.ship.clear(); this.flames = [];
-    this.body = shipMesh(f.secs, { ghost: yard }); this.ship.add(this.body);
+    this.ship.traverse(m => { if (m.isPoints || m.isMesh && !m.userData.keep) m.geometry.dispose(); }); this.ship.clear(); this.flames = [];
+    this.body = shipMesh(f.secs, { ghost: yard }); this.ship.add(this.body); this.body.add(this.bulbs = Ship.bulbs(f.secs)); this.floods.forEach(q => this.body.add(q));
     const s = f.secs[0], K = Sim.KB(s); const fl = (x, z, y, r, solid, vac) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.95, r * 0.5, 1, 28, 1, true), flameMat()); m.geometry.translate(0, -0.5, 0); m.position.set(x, y, z); if (vac) m.material.uniforms.k.value.set('#8fb0ff'); else m.material.uniforms.k.value.set('#ff8a3c'); this.body.add(m); this.flames.push({ m, r, solid, vac }); };
     if (s.back && PARTS[s.items[0].id].kind === 'side') fl(0, 0, s.y0 + 0.2, s.r * 0.95, false);
     for (const i of s.items) { const p = PARTS[i.id]; if (p.kind === 'engine') { const y = i.y - i.h / 2 + 0.05, vac = p.sl < 200; if (p.J) { fl(0, 0, y, i.r * 0.42, false, false); fl(0, 0, y, i.r * 0.25, false, true); this.flames.slice(-2).forEach(q => q.jet = true); continue; } if (p.duo) { fl(0, 0, y, i.r * 0.72, false, true); fl(0, 0, y, i.r * 0.36, false, true); fl(0, 0, y, i.r * 0.6, false, false); fl(0, 0, y, i.r * 0.3, false, true); this.flames.slice(-4).forEach((q, n) => { q.duo = n < 2 ? 'rocket' : 'jet'; q.m.material.uniforms.k.value.set(['#5fd8ff', '#e8fbff', '#ff9a4a', '#8fb0ff'][n]); }); continue; } if (p.soft) { fl(0, 0, y, i.r * 0.8, false, true); fl(0, 0, y, i.r * 0.4, false, true); this.flames.slice(-2).forEach((q, n) => q.m.material.uniforms.k.value.set(n ? '#9be8ff' : '#b48cff')); continue; } if (p.star) { fl(0, 0, i.y - i.h * 0.08, i.r * 0.42, false, true); fl(0, 0, i.y, i.r * 0.2, false, true); this.flames.slice(-2).forEach(q => q.m.material.uniforms.k.value.set('#a88cff')); continue; } fl(0, 0, y, i.r * (vac ? 0.75 : 0.95) * (p.id === 'petrel' ? 0.75 : 1), false, vac); fl(0, 0, y, i.r * 0.5, false, vac); }
@@ -499,7 +499,9 @@ class View {
     Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) : 0;
     const bl = s.y0 - com; this.glow.intensity = F * 9000; this.glow.position.set(...mul(N, bl - 10));
     // lamps: a beam that looks where it is needed (the port, the ground, or ahead), a soft wash on the hull, red and green at the sides
-    { const lit = f.lamps && on && !f.flat && !o.title, tg = lit && f.target && !f.landed && f.relative(), low = lit && !f.plane && !(tg && tg.d < 600) && f.alt - Math.max(0, height(b, ...U)) < 2500, wd = this.wide || 1.5; this.beam.visible = this.wash.visible = !!lit; this.beam.intensity = lit ? 90 : 0; this.wash.intensity = lit ? 0.5 * (this.H + 14) * (1 - 0.8 * day) : 0;
+    { const lit = f.lamps && !f.dead && !f.flat, dark = 1 - 0.85 * day, secs = Sim.own(f.secs), y0 = bottomOf(secs), y1 = topOf(secs), wd = this.wide || 1.5; Ship.blink(this.bulbs, !!lit, this.time); Ship.cabin(lit ? 0.12 + 1.1 * dark : 0, 0.2 + 0.8 * dark);
+      this.floods.forEach((q, i) => { q.intensity = lit ? (2 + 0.22 * (y1 - y0)) * dark : 0; q.position.set((i ? 1 : -1) * (wd + 2.5), y0 + (y1 - y0) * (i ? 0.72 : 0.28), (i ? 1 : -1) * (wd + 2.5)); }); }
+    { const lit = f.lamps && on && !f.flat && !o.title && (f.launched || day < 0.5), tg = lit && f.target && !f.landed && f.relative(), low = lit && !f.plane && !(tg && tg.d < 600) && f.alt - Math.max(0, height(b, ...U)) < 2500, wd = this.wide || 1.5; this.beam.visible = this.wash.visible = !!lit; this.beam.intensity = lit ? 90 : 0; this.wash.intensity = lit ? 0.5 * (this.H + 14) * (1 - 0.8 * day) : 0;
       if (lit) { const top = topOf(f.secs) - com, dir = tg && tg.d < 600 ? unit(tg.p) : low ? mul(U, -1) : N, side = add(mul(Rt, wd + 1.5), Rf, 1.2), at = low ? side : add(side, N, top); this.beam.angle = low ? 0.85 : 0.42; this.beam.position.set(...at); this.beam.target.position.set(...add(at, dir, 50)); this.beam.target.updateMatrixWorld(); const cp = this.cam.position; this.wash.position.set(cp.x, cp.y, cp.z).setLength(this.H * 0.8 + 8).add(new T.Vector3(...mul(U, this.H * 0.3))); }
       this.nav.forEach((m, i) => { m.visible = !!lit && (this.time + i * 0.5) % 1.4 < 0.9; if (m.visible) m.position.set(...mul(Rt, (i ? 1 : -1) * (wd + 0.12))); }); }
     { const u = this.land.mat.uniforms, cp = this.cam.position, bm = this.beam; u.uLk.value.set(bm.intensity * 0.35, Math.cos(bm.angle), Math.cos(bm.angle * 0.45)); u.uLp.value.copy(bm.position).sub(cp); u.uLd.value.copy(bm.target.position).sub(bm.position).normalize(); u.uFk.value = F * 900 * (1 - 0.85 * day); u.uFp.value.copy(this.glow.position).sub(cp); }
