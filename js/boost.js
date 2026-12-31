@@ -1,9 +1,9 @@
-// Boosters that fly themselves home: flip, burn back, brake, steer with the fins, and land on the pad they left from.
+// Boosters that fly themselves home: flip, burn back, brake, steer with the fins, and land on the landing pad next door.
 (function (root) {
 'use strict';
-const S = root.Sim || require('./sim.js'), { Flight, PARTS, BODIES, HOME, G0, clamp, dot, cross3, len, mul, add, unit, square, turnZ, xyz, airAt, dirAt, siteOf, height, comOf, bottomOf, KB, massOf } = S;
+const S = root.Sim || require('./sim.js'), { Flight, PARTS, BODIES, HOME, G0, clamp, dot, cross3, len, mul, add, unit, square, turnZ, xyz, airAt, dirAt, siteOf, LANDING, height, comOf, bottomOf, KB, massOf } = S;
 const spare = s => s.dry * clamp(0.95 * Math.sqrt(30 / s.dry), 0.4, 0.95);                    // fuel worth keeping for the way down, against the dry mass
-const SPOTS = [[0, 0], [30, 30], [30, -30], [-34, 34], [-34, -34], [44, 0], [0, 46], [0, -46], [-46, 8]];      // where they stand, metres east and south of the middle
+const SPOTS = [[0, 0], [30, 30], [30, -30], [-34, 34], [-34, -34], [44, 0], [0, 46], [0, -46], [-46, 8]];      // where they stand, metres east and south of the middle of the landing pad
 class Booster extends Flight {
   constructor(from, sec, spot, name) {
     super(null, { secs: [sec], t: from.t, met: 0, gas: 0, gasCap: 0, tgt: null, then: null, body: from.body, nose: from.nose, roof: from.roof, om: [0, 0, 0], thr: 0, lvl: 0, sas: 'hold', holdDir: from.nose, landed: false, launched: true, count: null, az: from.az, chute: 0, reef: 0, temp: from.temp, heat: 0, q: from.q, gf: 1, maxQ: 0, said: {}, dead: null, node: null, auto: 'home', autoStep: 0, maxAlt: from.alt, been: {}, got: [], acc: 0, pow: 0, net: 0, flat: false, data: [], crew: [], skill: {}, odo: 0, roll: 0, made: 0, drilling: false, free: true });
@@ -13,7 +13,7 @@ class Booster extends Flight {
   get wind() { return { R: this.secs[0].r, n: 0, y: 0, L: 10 }; }                    // the fins near the top keep it steady tail first
   turnPower() { return 0.2; }
   get flapping() { return false; }
-  get target0() { return dirAt(...this.spot0); }
+  get target0() { return dirAt(LANDING.x + this.spot0[0], LANDING.z + this.spot0[1]); }
   // fall from here with nothing but air and gravity: where, when, and how far from the pad (a vector along the ground)
   fall(p = this.pos, v = this.vel) {
     const b = this.b, w = b.w || 0, s = this.secs[0], m = s.dry + Math.min(s.fuel, spare(s)), R0 = b.R + 20, K = 0.0005 * (Math.PI * s.r ** 2 * 1.35 + this.finDrag) / m; let t = 0, r = len(p), hot = 0; p = [...p]; v = [...v];
@@ -53,7 +53,7 @@ class Booster extends Flight {
     const aim = add(mul(u, lift), A, al > cap ? cap / al : 1); const lean = Math.min(0.5, 4 / Math.max(1, this.q)), tip = S.angle(aim, down); this.steerHome(v > 15 && tip > lean ? S.toward(down, unit(aim), lean) : aim); this.thr = S.angle(this.nose, this.holdDir) < 0.5 || h < 60 ? clamp(len(aim) / full, 0, 1) : 0;
   }
   phys(dt) { super.phys(dt); if (this.dead || this.landed) return; const v = this.air.v; if (v > 5) this.vel = add(this.vel, xyz(this.air), -0.0005 * this.rho() * this.finDrag * v / this.mass * dt); if (this.glide) this.vel = add(this.vel, this.glide, dt); }
-  touch(v) { super.touch(v); const [x, z] = siteOf(this.here); this.off = Math.hypot(x - this.spot0[0], z - this.spot0[1]); this.home = !this.events.some(e => e.type === 'land' && e.wet) && Math.hypot(x, z) < 75; }
+  touch(v) { super.touch(v); const s = siteOf(this.here), x = s[0] - LANDING.x, z = s[1] - LANDING.z; this.off = Math.hypot(x - this.spot0[0], z - this.spot0[1]); this.home = !this.events.some(e => e.type === 'land' && e.wet) && Math.hypot(x, z) < 75; }
   get stageName() { return this.dead ? 'Lost' : this.landed ? this.home ? 'Landed' : 'Down, but not at the pad' : ['Letting go', 'Burning back', 'Coasting', 'Braking', 'Steering with its fins', 'Landing burn'][this.autoStep]; }
   // fly on until the main clock says t
   keep(t, most = 1500) { let n = 0; while (!this.dead && !this.landed && this.t < t - 1e-6 && n++ < most) this.advance(Math.min(0.04, t - this.t)); if (this.landed && this.t < t) { this.t = t; this.settle(); } return this.landed || !!this.dead; }

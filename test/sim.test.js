@@ -168,7 +168,7 @@ if (what === 'firm') {         // a company in free play: contracts, projects, u
   c.money = 5000; const n0 = F.price(c, 100); for (const q of F.BUY) for (let i = 0; i < 3; i++) A(F.buy(c, q.id) || c.money < q.cost[i]); c.money = 9999; for (const q of F.BUY) for (let i = 0; i < 3; i++) F.buy(c, q.id); A.equal(n0, 100); A.equal(F.price(c, 100), 70); A.equal(F.cover(c, 100), 90); A.equal(c.offers.length, 7); A(!F.buy(c, 'shop')); { const all = S.priceOf(f.design || D('chute pod shield ring tankM condor')); A(F.salvage(f, c) <= F.price(c, all) + 1e-6, 'coming home never earns more than the rocket cost'); }
   { // bring all of it home and only the fuel is spent: side parts, boosters, cargo and docked ships count
     const C = require('../js/career.js'), d = D('chute pod shield hold ring port tankM condor'); d[7].side = {}; d[6].side = { kettles: 2, fins: 4 }; d[3].t = { load: { crate: 2 } }; const g = new Flight(d, null, 1e6), all = S.priceOf(d), burn = S.burnOf(d), near = (a, b, t) => A(Math.abs(a - b) < 1e-6, `${t}: ${a} ${b}`);
-    A(burn > 1); near(C.salvage(g), all - burn, 'whole rocket'); const e = D('port probe hub wren'); e[2].t = { dock: { b0: { n: 'A', d: D('port pod tankS wren') } } }; near(C.salvage(new Flight(e, null, 1e6)), S.priceOf(e) - S.burnOf(e), 'docked ship');
+    A(burn > 1); near(C.salvage(g), all - burn, 'whole rocket'); g.paid = 0; A.equal(C.salvage(g), 0, 'a free ship pays nothing back'); g.paid = 1; near(C.salvage(g), all - burn, 'paid ship'); const e = D('port probe hub wren'); e[2].t = { dock: { b0: { n: 'A', d: D('port pod tankS wren') } } }; near(C.salvage(new Flight(e, null, 1e6)), S.priceOf(e) - S.burnOf(e), 'docked ship');
     for (const p of Object.values(S.PARTS)) if (p.fuel) A(S.fuelCost(p) >= 0 && S.fuelCost(p) < S.cost(p), p.id);
     const k = F.found('B', 'radio'); near(F.salvage(g, k), all - burn, 'company'); Object.assign(g, { launched: true, landed: false }); g.secs[0].lit = g.secs[0].klit = true; const w0 = F.salvage(g, k); g.events.length = 0; g.stage(); const x = g.events.find(q => q.type === 'debris'); A(x.kettles === 2); near(w0 - F.salvage(g, k), C.fallen(g, x), 'boosters gone');
     A.equal(F.fished(g, x, k), 0); k.buy.net = 3; near(F.fished(g, x, k), C.fallen(g, x) * 0.6, 'recovery team'); const c1 = C.fresh(); A.equal(C.fished(g, x, c1), 0); c1.pol = ['reuse']; near(C.fished(g, x, c1), C.fallen(g, x) * 0.4, 'mend and reuse');
@@ -283,14 +283,14 @@ if (what === 'guide') {               // the guide bars: following them by hand 
   { const D = [{ id: 'cockpit' }, { id: 'tankM', side: { wings: 2, gear: 1 } }, { id: 'tankS', side: { tail: 1 } }, { id: 'kite' }], f = new Flight(D); A.equal(still(f).k, 'takeoff'); f.stage(); f.thr = 1; for (let i = 0; i < 90 * 30 && !f.dead; i++) { const q = i % 60 ? f.guide() : still(f); A('th' in q); f.input.pitch = q.th > f.lean + 0.02 ? 1 : 0; f.th = f.rolling || f.landed ? f.th : q.th; f.thr = q.thr; f.advance(1 / 30); f.events.length = 0; } console.log('   plane agl', f.agl.toFixed(0), 'v', f.air.v.toFixed(0), f.guide().k); A(!f.dead && f.agl > 500); }
   console.log('guide ok');
 }
-if (what === 'back') {                // dropped boosters and first stages land on the pad again, whatever their size
+if (what === 'back') {                // dropped boosters and first stages land on the landing pad, whatever their size
   const { Booster, release } = require('../js/boost.js'), P = (id, side, t) => ({ id, ...(side ? { side } : {}), ...(t ? { t } : {}) }), top = [P('chute'), P('pod'), P('shield'), P('ring')], two = [P('tankL'), P('finch'), P('ring'), P('tankG')], go = { home: 1 }, K = { kb: 'samovar', khome: 1 };
   const D = { core: [...top, ...two, P('tankG'), P('heron', 0, go)], both: [...top, ...two, P('tankG', { kettles: 2 }, K), P('heron', 0, go)], four: [...top, ...two, P('tankG', { kettles: 4 }, K), P('heron', 0, go)], giant: [...top, P('tankM'), P('tankS'), P('finch'), P('ring'), P('tankX'), P('osprey'), P('ring'), P('tankX'), P('tankX'), P('gannet', 0, go)] };
   { const a = S.assemble(D.core), b = S.assemble(D.core.map(d => ({ ...d, t: undefined }))); A(S.massOf(a) > S.massOf(b) && S.massOf(a) < S.massOf(b) + 4, 'only the legs and fins weigh extra'); A(a[0].fuel < b[0].fuel * 0.95); A(!S.assemble([P('pod'), P('tankS'), P('swift', 0, go)])[0].home, 'not the ship itself'); }
   for (const [k, az] of [['core', 90], ['both', 0], ['four', 90], ['giant', 90]]) {
     const f = new Flight(D[k]), all = []; f.az = az; f.setAuto('ascend');
     while (!(f.met > 200 && all.every(q => q.dead || q.landed)) && !f.dead && f.met < 1000) { f.warp = 0; f.advance(1 / 30); for (const e of f.events) if (e.type === 'back') all.push(...release(f, e, all.length)); f.events.length = 0; for (const q of all) { q.keep(f.t); q.events.length = 0; } }
-    console.log('  ', k, all.map(q => q.dead || `${q.name} ${q.off.toFixed(1)} m off`).join(', ')); A(!f.dead); A.equal(all.length, { core: 1, both: 3, four: 5, giant: 1 }[k]); for (const q of all) A(q.landed && q.home && q.off < 20, q.dead || 'far off'); A(all.every(q => q instanceof Booster));
+    console.log('  ', k, all.map(q => q.dead || `${q.name} ${q.off.toFixed(1)} m off`).join(', ')); A(!f.dead); A.equal(all.length, { core: 1, both: 3, four: 5, giant: 1 }[k]); for (const q of all) A(q.landed && q.home && q.onPad && q.off < (k === 'giant' ? 40 : 10), q.dead || 'far off'); A(all.every(q => q instanceof Booster));
   }
   console.log('back ok');
 }
@@ -373,4 +373,17 @@ if (what === 'chase') {        // the autopilot catches up and docks from all so
   meet('no panels', at(D('port probe cell tankM finch'), 1, 3.5e5, 2), at(hub, 1, 2.9e5, 0), 30);
   { const f = at([...D('port probe cell'), { id: 'hub', t: { dock: { b0: { n: 'A', d: nose } } } }, ...D('ring tankM finch')], 1, 3e5, 0), r = f.undock(); f.tgt = r.id; meet('straight back after undocking', f, null, 0.5); }
   console.log('chase ok');
+}
+if (what === 'down') {        // the landing autopilot brings anything that can land to the landing pad
+  const D = a => a.split(' ').map(id => ({ id })), legs = (d, i) => (d[i].side = { legs: 4 }, d), L = S.LANDING, b = B[1];
+  A(S.rawHeight(b, ...S.dirAt(L.x, L.z)) > 0); { const [x, z] = S.siteOf(S.dirAt(L.x, L.z)); A(Math.hypot(x - L.x, z - L.z) < 0.01); }
+  const go = (n, f, most) => { f.eager = true; const t0 = f.t; f.setAuto('land'); let i = 0, say = ''; for (; i < 2e4 && !f.landed && !f.dead; i++) { f.advance(1 / 30); for (const e of f.events) if (e.type === 'say') say += e.text + ' '; f.events.length = 0; } console.log('  ', n, f.dead || `${f.padOff.toFixed(1)} m off at ${f.hit.toFixed(1)} m/s after ${((f.t - t0) / 3600).toFixed(1)} h`, say); A(f.landed && !f.dead, n + ' ' + f.dead); A(f.padOff < most, n + ' missed'); A.equal(f.onPad, f.padOff < L.r); return say; };
+  const ship = d => { const f = new Flight(d, null, 1e6, { bay: 'yard' }); Object.assign(f, { launched: true, landed: false, count: null, thr: 0, met: 500 }); if (f.secs[0].F) f.secs[0].lit = true; return f; };
+  const up = (d, h, ph, inc) => { const f = ship(d), r = b.R + h, v = Math.sqrt(b.mu / r), X = [1, 0, 0]; f.pos = S.spinAbout([r * Math.cos(ph), r * Math.sin(ph), 0], X, inc); f.vel = S.spinAbout([-v * Math.sin(ph), v * Math.cos(ph), 0], X, inc); f.nose = S.unit(f.vel); f.roof = f.up; f.holdDir = [...f.nose]; return f; };
+  const hop = (d, h, x, vx) => { const f = ship(d), u = S.turnZ(S.dirAt(x, 0), f.spin); f.pos = S.mul(u, b.R + h); f.vel = [0, 0, 0]; const w = f.air; f.vel = S.add([-w.x, -w.y, -w.z], S.east(u), vx); f.nose = u; f.roof = [0, 0, 1]; f.holdDir = [...u]; return f; };
+  const cap = D('chute pod shield ring tankS wren'), torch = () => legs(D('pod tankM condor'), 1), leg = () => legs(D('pod tankM finch'), 1);
+  go('capsule', up(cap, 3e5, 1, 0), 30); A(/Shifting the orbit/.test(go('capsule, tilted orbit', up(cap, 3e5, 2, 0.5), 30))); go('Condor', up(torch(), 2.2e5, 4, 0), 30); go('Condor, over the poles', up(torch(), 3e5, 0.3, 1.5), 30);
+  go('capsule falling', hop(D('chute pod shield'), 2e4, -3e3, 60), 30); for (const [h, x, v] of [[3e3, 0, 0], [6e4, -3e4, 300], [4e4, 2e4, -200]]) { go('engine and legs from ' + h, hop(leg(), h, x, v), 30); go('Condor from ' + h, hop(torch(), h, x, v), 30); } go('too far away', hop(leg(), 8e3, 9e3, 0), 1e5);
+  { const f = up(D('chute pod shield'), 3e5, 1, 0); let say = ''; f.setAuto('land'); for (let i = 0; i < 300 && f.auto; i++) { f.advance(1 / 30); for (const e of f.events) if (e.type === 'say') say += e.text; f.events.length = 0; } A(/No engine/.test(say), 'says why it cannot come down'); }
+  console.log('landing pad ok');
 }

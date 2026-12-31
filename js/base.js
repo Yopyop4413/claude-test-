@@ -14,6 +14,13 @@ const mats = () => M ||= {
   mail: mat('#ffffff', 0.7, 0, { map: sheet(128, 32, (g, w, h) => { g.fillStyle = '#f3f0e8'; g.fillRect(0, 0, w, h); [['#c23a42', 0], ['#2f59b8', 64]].forEach(([c, o]) => { g.fillStyle = c; g.beginPath(); g.moveTo(o, 32); g.lineTo(o + 30, 32); g.lineTo(o + 46, 0); g.lineTo(o + 16, 0); g.fill(); }); }) })
 };
 const number = n => { const c = document.createElement('canvas'); c.width = 192; c.height = 320; const g = c.getContext('2d'); g.fillStyle = '#e8e2c8'; g.font = '700 200px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.setTransform(1, 0, 0, 1.45, 96, 165); g.fillText(n, 0, 0, 180); const t = new T.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = T.SRGBColorSpace; return mat('#ffffff', 0.9, 0, { map: t, transparent: true, depthWrite: false }); };
+// the landing pad: an airmail border, rings to aim at and a letter in the middle, a little burnt
+const target = () => mat('#ffffff', 0.93, 0, { map: (() => { const t = sheet(1024, 1024, (g, w) => {
+  const c = w / 2, ring = (r, l, s) => { g.lineWidth = l; g.strokeStyle = s; g.beginPath(); g.arc(c, c, r, 0, PI * 2); g.stroke(); }; g.fillStyle = '#a5a39d'; g.fillRect(0, 0, w, w); g.fillStyle = '#9a9892'; for (let i = 0; i < 9; i++) { g.fillRect(i * w / 8 - 1, 0, 3, w); g.fillRect(0, i * w / 8 - 1, w, 3); }
+  ring(478, 44, '#f0ede4'); for (let i = 0; i < 32; i++) { g.lineWidth = 44; g.strokeStyle = i % 2 ? '#c23a42' : '#2f59b8'; g.beginPath(); g.arc(c, c, 478, i * PI / 16, (i + 0.55) * PI / 16); g.stroke(); }
+  ring(330, 12, '#f0ede4'); ring(200, 20, '#f0ede4'); g.fillStyle = '#f0ede4'; for (let i = 0; i < 4; i++) { g.save(); g.translate(c, c); g.rotate(i * PI / 2); g.fillRect(-8, -420, 16, 190); g.restore(); }
+  g.lineWidth = 16; g.strokeStyle = '#f0ede4'; g.lineJoin = 'round'; g.strokeRect(c - 105, c - 68, 210, 136); g.beginPath(); g.moveTo(c - 105, c - 68); g.lineTo(c, c + 18); g.lineTo(c + 105, c - 68); g.stroke();
+  const s = g.createRadialGradient(c, c, 10, c, c, 250); s.addColorStop(0, 'rgba(30,28,26,.5)'); s.addColorStop(0.5, 'rgba(30,28,26,.22)'); s.addColorStop(1, 'rgba(30,28,26,0)'); g.fillStyle = s; g.fillRect(0, 0, w, w); }); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t; })() });
 const at = (q, x, y, z) => (q.position.set(x, y, z), q);
 // a box whose texture keeps its real size: one tile is t metres
 const box = (w, h, d, m, x = 0, y = 0, z = 0, t = 8) => { const g = new T.BoxGeometry(w, h, d), u = g.attributes.uv; if (m.map) for (let i = 0; i < 24; i++) { const f = i >> 2; u.setXY(i, u.getX(i) * Math.max(1, Math.round((f < 2 ? d : w) / t)), u.getY(i) * Math.max(1, Math.round((f === 2 || f === 3 ? d : h) / (m === M.office ? 4 : t)))); } return at(new T.Mesh(g, m), x, y + h / 2, z); };   // y is the bottom
@@ -58,7 +65,7 @@ const tower = (x, h) => [tube(2.6, 3.4, h, M.wall, x, 0, 4), tube(5.4, 3.6, 3, M
 function hip(w, h, d, x, y, z) { const q = new T.Mesh(new T.CylinderGeometry(0.3, 0.7071, 1, 4, 1).rotateY(PI / 4), M.red); q.scale.set(w, h, d); return at(q, x, y + h / 2, z); }
 const cols = (n, w, h, z) => Array.from({ length: n }, (_, i) => tube(0.7, 0.8, h, M.wall, (i / (n - 1) - 0.5) * w, 0, z, 14));
 function face(x, y, z) { const g = new T.Group(), d = tube(3.4, 3.4, 0.4, M.wall, 0, -0.2, 0, 32); d.rotation.x = PI / 2; g.add(d, box(0.35, 2.4, 0.2, M.dark, 0, 0, 0.3)); const q = box(0.35, 1.8, 0.2, M.dark, 0, 0, 0.3); q.rotation.z = -PI / 2; q.position.set(0.9, 0, 0.3); g.add(q); return at(g, x, y, z); }
-const NAMES = { yard: 'Assembly', hangar: 'Hangar', pad: 'Launch pad', mission: 'Mission control', lab: 'Research lab', ships: 'Tracking', crew: 'Crew house', office: 'Post office' };
+const NAMES = { yard: 'Assembly', hangar: 'Hangar', pad: 'Launch pad', mission: 'Mission control', lab: 'Research lab', ships: 'Tracking', crew: 'Crew house', office: 'Post office', land: 'Landing pad' };
 const PLACE = { hangar: [...Sim.HANGAR, 0], yard: [-392, -158, 1.18], mission: [-150, 48, 0], crew: [-262, 46, 0], office: [-372, 42, 0], lab: [-222, -262, 0], ships: [-66, -292, 0], pad: [0, 0, 0] };
 const TOP = { hangar: [16, 30, 33], yard: [46, 74, 104], mission: [16, 26, 40], crew: [12, 14, 20], office: [18, 24, 54], lab: [14, 20, 28], ships: [14, 28, 34], pad: [40, 60, 60] };
 const RING = [[-460, 92], [-68, 92], [-68, -218], [-460, -218]];   // the street that goes round
@@ -77,6 +84,9 @@ function build(lv) {
     { const g = new T.PlaneGeometry(x1 - x0, w, 50, 1).rotateX(-PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, drop(P.getX(i) + (x0 + x1) / 2) + 0.1); const m = new T.Mesh(g, top); m.position.set((x0 + x1) / 2, 0, z); flat.push(m); } put(L ? 92 : 46, 24, L ? M.slab : M.gravel, PLACE.hangar[0], PLACE.hangar[1] + 22, 0.03); road(PLACE.hangar[0] - 24, 92, PLACE.hangar[0] - 24, PLACE.hangar[1] + 14, 7, M.asphalt, -0.08);
     if (L) { for (let x = x0 + 110; x < x1 - 100; x += 60) put(30, 0.9, M.line, x + 15, z, 0.06); for (const [x, k] of [[x0 + 24, 1], [x1 - 24, -1]]) { for (let i = -5.5; i <= 5.5; i++) put(30, 1.9, M.line, x, z + i * 4.2, 0.06); const n = new T.Mesh(new T.PlaneGeometry(12, 20), number(k > 0 ? '09' : '27')); n.rotation.set(-PI / 2, 0, -k * PI / 2); n.position.set(x + k * 34, drop(x) + 0.2, z); root.add(n); for (const e of [-9, 9]) put(45, 6, M.line, x + k * 290, z + e, 0.06); } for (const e of [-1, 1]) put(0.01, 0.01, M.line, 0, z, 0); for (let x = x0; x < x1; x += 100) for (const e of [-1, 1]) put(100, 0.6, M.line, x + 50, z + e * (w / 2 - 1.4), 0.06); }
     for (let x = x0; x <= x1; x += L > 1 ? 50 : 100) for (const e of [-1, 1]) flat.push(tube(0.16, 0.2, 0.5, M.lamp, x, drop(x), z + e * (w / 2 + 1.5), 8)); if (L > 1) for (let i = 1; i <= 9; i++) for (const e of i === 5 ? [-12, -8, -4, 0, 4, 8, 12] : [-1.5, 0, 1.5]) flat.push(tube(0.2, 0.25, 0.7, M.lamp, x0 - i * 30, drop(x0), z + e, 8)); }
+  { const { x, z, r } = Sim.LANDING, top = new T.Mesh(new T.CircleGeometry(r, 72).rotateX(-PI / 2), M.target ||= target()); top.position.set(x, -0.2, z); top.receiveShadow = true; root.add(top); flat.push(tube(r + 1.5, r + 9, 2.8, M.slab, x, -3.02, z, 72));
+    for (let i = 0; i < 24; i++) { const a = i * PI / 12; flat.push(tube(0.3, 0.38, 0.6, M.lamp, x + Math.cos(a) * (r + 0.7), -0.3, z + Math.sin(a) * (r + 0.7), 8)); } const n = Math.hypot(x, z), ux = x / n, uz = z / n; road(ux * 60, uz * 60, x - ux * (r + 3), z - uz * (r + 3), 12, M.gravel, -0.12);
+    const X = x + 78, Z = z + 44; flat.push(...block(12, 5, 8, X, 0, Z, M.blue), tube(0.15, 0.25, 12, M.steel, X + 4, 5, Z, 8), ...pole(X - 10, Z, 12)); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1]]) flat.push(tube(0.3, 0.5, 20, M.steel, x + a * 56, 0, z + b * 56, 8), box(5, 2, 0.6, M.lamp, x + a * 56, 20, z + b * 56)); }
   const f = new T.Group(); f.add(...flat); const F = weld(f); F.traverse(m => { if (m.isMesh && m.material !== M.leaf && m.material !== M.trunk) m.castShadow = false; }); root.add(F);
   for (const k in BUILD) {
     const L = lv[k] ?? 2, g = new T.Group(); g.add(...BUILD[k][L]()); const d = weld(g); d.userData.door = k; d.position.set(PLACE[k][0], 0, PLACE[k][1]); d.rotation.y = PLACE[k][2]; root.add(d); doors[k] = d;
@@ -85,7 +95,7 @@ function build(lv) {
   }
   // water tower, floodlights
   const total = 2 * (392 + 310); [M.red, M.blue, M.wall, M.sand, M.steel].forEach((m, i) => { const g = new T.Group(); g.add(...car(m, 0, 0, 0)); if (i > 2) g.add(box(2.3, 2.4, 4.6, i === 3 ? M.wall : M.mail, 0, 0.6, -3.4, 4), box(2.2, 0.5, 4.6, M.dark, 0, 0.2, -3.4)); const c = weld(g); c.userData.s = i * total / 5; root.add(c); cars.push(c); });
-  spots.pad = [0, TOP.pad[lv.pad ?? 2], 0];
+  spots.land = [Sim.LANDING.x, 14, Sim.LANDING.z]; spots.pad = [0, TOP.pad[lv.pad ?? 2], 0];
   return { root, spots, doors, update(t, dt) {
     spins.forEach((s, i) => s.rotation.y = Math.sin(t * 0.08 + i) * 1.1 + 0.4);
     for (const c of cars) { let s = c.userData.s = (c.userData.s + dt * 11) % total, i = 0, p, q, l; for (; ; i = (i + 1) % 4) { p = RING[i]; q = RING[(i + 1) % 4]; l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (s <= l) break; s -= l; } const a = Math.atan2(q[0] - p[0], q[1] - p[1]), u = s / l; c.position.set(p[0] + (q[0] - p[0]) * u - Math.cos(a) * 2.1, 0.1, p[1] + (q[1] - p[1]) * u + Math.sin(a) * 2.1); c.rotation.y = a; }

@@ -102,9 +102,9 @@ function met(j, f, walking) {
 }
 const orbits = s => { const o = S.orbit(s, BODIES[s.body].mu); return o.pe > BODIES[s.body].floor && isFinite(o.ap) && o.ap < (BODIES[s.body].soi || Infinity); };
 function check(c, f, walking) { if (f.dead || !f.launched) return []; const d = c.taken.filter(j => met(j, f, walking)); for (const j of d) { j.got = left(c, j); c.money += j.got; if (on(c, 'grant')) c.points = +(c.points + j.pay * 0.2 / 9).toFixed(1); c.done++; trust(c, on(c, 'press') ? 8 : 4); } if (d.length) { c.taken = c.taken.filter(j => !d.includes(j)); offers(c); } return d; }
-const salvage = f => S.valueOf(f.secs);          // everything that comes home is worth its full price, less the fuel
+const salvage = f => f.paid === 0 ? 0 : S.valueOf(f.secs);          // everything that comes home is worth its full price, less the fuel; a ship that never cost anything pays nothing back
 // the stage or boosters a 'debris' event let go of, when they are on their way back down to Earth
-const fallen = (f, e) => { if (f.body !== S.HOME || f.trip || !f.launched || f.orb.pe >= f.b.floor) return 0; if (e.kettles) { const p = PARTS[e.kb]; return e.kettles * (S.cost(p) - S.fuelCost(p)); } return e.sec ? S.valueOf([e.sec]) : 0; };
+const fallen = (f, e) => { if (f.paid === 0 || f.body !== S.HOME || f.trip || !f.launched || f.orb.pe >= f.b.floor) return 0; if (e.kettles) { const p = PARTS[e.kb]; return e.kettles * (S.cost(p) - S.fuelCost(p)); } return e.sec ? S.valueOf([e.sec]) : 0; };
 const share = c => on(c, 'reuse') ? 0.4 : 0, fished = (f, e, c) => fallen(f, e) * share(c);
 // ---- crew
 const JOBS = { pilot: 'Pilot', scientist: 'Scientist', engineer: 'Engineer' }, DOES = { pilot: 'Turns the ship faster', scientist: 'Better readings', engineer: 'Mines fuel faster' };
