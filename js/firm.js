@@ -24,7 +24,7 @@ const plan = id => PLANS.find(q => q.id === id);
 const BUY = [
   { id: 'shop', name: 'Your own workshop', d: ['Rockets cost 10% less', 'Rockets cost 20% less', 'Rockets cost 30% less'], cost: [300, 900, 2500] },
   { id: 'ads', name: 'Sign painters', d: ['5 offers at once, 5% better pay', '6 offers at once, 10% better pay', '7 offers at once, 15% better pay'], cost: [250, 800, 2200] },
-  { id: 'net', name: 'Recovery team', d: ['Ships that come home are worth 80%, not 70%', 'Ships that come home are worth 90%', 'Ships that come home are worth all they cost'], cost: [200, 700, 1800] },
+  { id: 'net', name: 'Recovery team', d: ['Get 20% back for stages that fall to Earth', 'Get 40% back for stages that fall to Earth', 'Get 60% back for stages that fall to Earth'], cost: [200, 700, 1800] },
   { id: 'safe', name: 'Insurance', d: ['Get 30% back for a lost ship', 'Get 60% back for a lost ship', 'Get 90% back for a lost ship'], cost: [200, 600, 1600] }
 ];
 const SIZES = [[0, 'Garage'], [1500, 'Corner shop'], [6000, 'Depot'], [20000, 'Head office'], [60000, 'Household name']];
@@ -36,7 +36,8 @@ function offers(c) {                    // every offer gets its customer, and go
   c.slots = 4 + has(c, 'ads'); C.offers(c); for (const j of c.offers) if (!j.who0) { j.who0 = whose(j.k); j.pay = Math.round(j.pay * (1 + 0.05 * has(c, 'ads') + 0.08 * (c.fans[j.who0] || 0)) / 5) * 5; } return c.offers;
 }
 const price = (c, n) => +(n * (1 - 0.1 * has(c, 'shop'))).toFixed(1);
-const salvage = (f, c) => C.salvage(f) / 0.7 * (1 - 0.1 * has(c, 'shop')) * (0.7 + 0.1 * has(c, 'net'));
+const salvage = (f, c) => C.salvage(f) * (1 - 0.1 * has(c, 'shop'));            // full price, less the fuel
+const share = c => 0.2 * has(c, 'net'), fished = (f, e, c) => C.fallen(f, e) * (1 - 0.1 * has(c, 'shop')) * share(c);
 const cover = (c, n) => +(n * 0.3 * has(c, 'safe')).toFixed(1);
 function buy(c, id) { const q = BUY.find(b => b.id === id), l = has(c, id), n = q?.cost[l]; if (!n || c.money < n) return false; c.buy[id] = l + 1; pay(c, -n, q.name); offers(c); return true; }
 function borrow(c) { if (c.debt > 0 || c.money >= 150) return false; c.debt = 200; pay(c, 200, 'Loan from the bank'); return true; }
@@ -66,6 +67,6 @@ function check(c, f, walking, fleet) {
   }
   if (out.length) offers(c); return out;
 }
-const api = { CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay };
+const api = { CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay };
 if (typeof module !== 'undefined') module.exports = api; root.Firm = api;
 })(typeof window !== 'undefined' ? window : globalThis);

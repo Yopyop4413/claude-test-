@@ -29,7 +29,7 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 - **Stations:** pick a station with Build on, build a piece and press Launch: the game waits for the right moment, flies there and docks by itself. Drop the engine to free its port. A Sub office is a whole station core in one part. The Dock screen comes up by itself within 3 km and shows the port, your closing speed, how far off you are and what to do next. You can also dock ships to the four sides of a Sorting hub, or to a port on the nose or tail. Fly any ship in the stack, undock them in any order, and move crew between them.
 - **Cargo:** a Clamshell base wraps a fairing around what is above it, which splits open in space. Pack holds with mail crates, fuel drums, small satellites and a rover, then open the doors and unload them.
 - **Outside:** walk on the ground, float in orbit, plant flags, take samples.
-- **Career (optional):** jobs (from first hops to rescuing stranded couriers), money, readings, research and recovered parts.
+- **Career (optional):** jobs (from first hops to rescuing stranded couriers), money, readings, research and recovered parts. Whatever you bring home, in a career or a company, is refunded at full price less the fuel.
 - **Power and radio:** solar panels, batteries and nuclear pots keep ships awake. Readings are sent home by antenna or dish, with relay ships for the far side of a world, or carried back.
 - **Rovers and mining:** drive on wheels, and make fuel from the ground.
 - **Crew:** hire pilots, scientists and engineers, who level up when they come home. Flight school has five step by step lessons.

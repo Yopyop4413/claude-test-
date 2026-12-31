@@ -364,11 +364,17 @@ const packed = (id, load) => { const o = {}; let room = PARTS[id].bay || 0; for 
 const VOLT = { pod: 150, cockpit: 120, probe: 60, coach: 300, lab: 80, cell: 900, cellS: 200, thimble: 60, perch: 90, chick: 25, hub: 150, annex: 300, dorm: 80, truss: 400 }, DRAW = { pod: 0.03, cockpit: 0.02, coach: 0.05, cocoon: 0.03, probe: 0.02, lab: 0.05, thimble: 0.015, perch: 0.02, chick: 0.01, hub: 0.01, annex: 0.02, dorm: 0.03 };   // stored charge, and what each part uses a second
 // price in millions
 const cost = p => Math.max(0.1, p.c ?? (p.kind === 'command' ? 4 : 0) + p.dry * 0.28 + (p.F || 0) / 1100 + (p.J || 0) / 130 + (p.fuel || 0) * 0.012);
+// the part of that price that is propellant and never comes back: fusion fuel is nearly all of a star tank
+const fuelCost = p => !p.fuel ? 0 : Math.max(0, Math.min(cost(p) - 0.1, p.star ? cost(p) - p.dry * 0.28 : p.fuel * 0.012));
 // what hangs in a side slot: boosters come in kinds, everything else is named after its slot
 const sideId = (d, k) => k === 'kettles' ? d.t?.kb && PARTS[d.t.kb] ? d.t.kb : 'kettle' : k, KB = s => PARTS[s.kb] || PARTS.kettle;
 // every entry of a design, and of the ships docked to it
 const every = design => design.flatMap(d => [d, ...Object.values(d.t?.dock || {}).flatMap(q => every(q.d))]);
 const priceOf = design => every(design).reduce((s, d) => s + cost(PARTS[d.id]) + Object.entries(packed(d.id, d.t?.load)).reduce((q, [k, n]) => q + n * LOADS[k].c, 0) + Object.entries(d.side || {}).reduce((q, [k, n]) => q + n * cost(PARTS[sideId(d, k)]), 0), 0);
+const burnOf = design => every(design).reduce((s, d) => s + fuelCost(PARTS[d.id]) + Object.entries(d.side || {}).reduce((q, [k, n]) => q + n * fuelCost(PARTS[sideId(d, k)]), 0), 0);
+// what these stages are worth once they are back: every part, side part and piece of cargo still there at full price, less its propellant. Ships docked to them count too, unless they were put in place for free.
+const valueOf = secs => secs.reduce((a, s) => a + (s.mate ? s.mate.s.placed ? 0 : valueOf(s.mate.s.secs) : s.items.reduce((q, i) => {
+  const net = p => !p || p.rock ? 0 : cost(p) - fuelCost(p); q += net(PARTS[i.id]); for (const k in i.side) if (k !== 'kettles') q += i.side[k] * net(PARTS[k]); else if (!s.kgone) q += i.side[k] * net(KB(s)); for (const k in i.load) q += i.load[k] * LOADS[k].c; return q; }, 0)), 0);
 const BASEY = { fins: h => -h / 2 + 2.6, packs: h => h * 0.1, sails: h => h * 0.12, rtg: h => -h * 0.05, whip: h => h * 0.2, dish: h => h * 0.22, lamp: h => h * 0.3, delta: h => -h * 0.05, tail: h => -h / 2 + 2.1, stamps: () => 0, hose: h => -h * 0.12, flaps: h => h / 2 - Math.min(1.1, h / 2) };   // where side parts sit until you move them
 // Parts the player designs. Size sets fuel; thrust and type set weight, as they do for real hardware.
 const ETYPE = { lift: { name: 'Liftoff', isp: 311, sl: 283, twr: 125, minT: 0.4 }, vac: { name: 'Vacuum', isp: 352, sl: 125, twr: 105, minT: 0.4 }, land: { name: 'Lander', isp: 325, sl: 110, twr: 45, minT: 0.1 }, nuke: { name: 'Nuclear', isp: 900, sl: 300, twr: 9, minT: 0.3 } };
@@ -1491,6 +1497,6 @@ class Flight {
     if (this.thr > 0 && this.thr < s.minT * 0.6) this.thr = 0;
   }
 }
-const api = { every, cover, room, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
+const api = { every, fuelCost, burnOf, valueOf, cover, room, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

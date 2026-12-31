@@ -30,7 +30,7 @@ const says = (k, l) => BASE[k].cap[l] === Infinity ? { yard: 'Rockets of any siz
 const nextCost = (c, k) => BASE[k].cost[level(c, k) + 1];
 function upgrade(c, k) { const n = nextCost(c, k); if (!n || c.money < n) return false; c.money -= n; c.lv = levels(c); c.lv[k]++; return true; }
 // policies trade one thing for another
-const POLICY = [{ id: 'grant', name: 'Research grants', d: 'Jobs pay 20% less, and turn that into research points.' }, { id: 'press', name: 'Press tour', d: 'Jobs pay 10% less and earn twice the trust.' }, { id: 'reuse', name: 'Mend and reuse', d: 'Jobs pay 10% less. Recovered parts are worth 90%, not 70%.' }, { id: 'sell', name: 'Sell the data', d: 'Readings give 30% fewer points and $3M for each one lost.' }];
+const POLICY = [{ id: 'grant', name: 'Research grants', d: 'Jobs pay 20% less, and turn that into research points.' }, { id: 'press', name: 'Press tour', d: 'Jobs pay 10% less and earn twice the trust.' }, { id: 'reuse', name: 'Mend and reuse', d: 'Jobs pay 10% less. Dropped stages that fall back to Earth are fished out for 40% of their price.' }, { id: 'sell', name: 'Sell the data', d: 'Readings give 30% fewer points and $3M for each one lost.' }];
 const on = (c, id) => !!(c.pol || []).includes(id), cutOf = c => 1 - (on(c, 'grant') ? 0.2 : 0) - (on(c, 'press') ? 0.1 : 0) - (on(c, 'reuse') ? 0.1 : 0), left = (c, j) => Math.max(0, Math.round(j.pay * cutOf(c)) - j.adv);
 function policy(c, id) { const p = c.pol ||= []; if (p.includes(id)) c.pol = p.filter(q => q !== id); else if (p.length >= cap(c, 'office')) return false; else p.push(id); return true; }
 const trust = (c, d) => { c.rep = Math.max(0, Math.min(100, (c.rep ?? 20) + d)); };
@@ -102,7 +102,10 @@ function met(j, f, walking) {
 }
 const orbits = s => { const o = S.orbit(s, BODIES[s.body].mu); return o.pe > BODIES[s.body].floor && isFinite(o.ap) && o.ap < (BODIES[s.body].soi || Infinity); };
 function check(c, f, walking) { if (f.dead || !f.launched) return []; const d = c.taken.filter(j => met(j, f, walking)); for (const j of d) { j.got = left(c, j); c.money += j.got; if (on(c, 'grant')) c.points = +(c.points + j.pay * 0.2 / 9).toFixed(1); c.done++; trust(c, on(c, 'press') ? 8 : 4); } if (d.length) { c.taken = c.taken.filter(j => !d.includes(j)); offers(c); } return d; }
-const salvage = (f, c) => f.secs.reduce((a, s) => a + s.items.reduce((q, i) => q + S.cost(PARTS[i.id]) * (c && on(c, 'reuse') ? 0.9 : 0.7), 0), 0);
+const salvage = f => S.valueOf(f.secs);          // everything that comes home is worth its full price, less the fuel
+// the stage or boosters a 'debris' event let go of, when they are on their way back down to Earth
+const fallen = (f, e) => { if (f.body !== S.HOME || f.trip || !f.launched || f.orb.pe >= f.b.floor) return 0; if (e.kettles) { const p = PARTS[e.kb]; return e.kettles * (S.cost(p) - S.fuelCost(p)); } return e.sec ? S.valueOf([e.sec]) : 0; };
+const share = c => on(c, 'reuse') ? 0.4 : 0, fished = (f, e, c) => fallen(f, e) * share(c);
 // ---- crew
 const JOBS = { pilot: 'Pilot', scientist: 'Scientist', engineer: 'Engineer' }, DOES = { pilot: 'Turns the ship faster', scientist: 'Better readings', engineer: 'Mines fuel faster' };
 const FIRST = 'Ada Bo Cleo Dov Edie Finn Gus Hana Ines Jory Kit Lena Milo Nell Otis Pia Quinn Rosa Sol Tove Uma Vic Wren Yara Zeke'.split(' '), LAST = 'Airey Bellweather Cubby Dispatch Express Franks Goodpost Hopper Inkwell Lettering Mailer Overnight Parcel Postlewait Quill Ribbon Stamper Tracker Waxman Zipp'.split(' ');
@@ -110,6 +113,6 @@ const recruit = (list, job) => { const R = a => a[Math.floor(Math.random() * a.l
 const stars = q => [2, 8, 16, 32, 64].filter(n => q.xp >= n).length;
 const skills = list => { const s = {}; for (const q of list) s[q.job] = Math.max(s[q.job] || 0, 1 + stars(q)); return s; };
 const earned = f => 1 + (f.got.includes('orbit') ? 2 : 0) + BODIES.reduce((a, b) => a + (f.been['V' + b.i] && b.i !== S.HOME ? Math.ceil(FAR[b.id] / 2) : 0) + (f.been['L' + b.i] && b.i !== S.HOME ? FAR[b.id] : 0), 0);
-const api = { BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, the, idx };
+const api = { BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, fallen, share, fished, the, idx };
 if (typeof module !== 'undefined') module.exports = api; root.Career = api;
 })(typeof window !== 'undefined' ? window : globalThis);
