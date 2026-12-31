@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bocage Line</title>
+<meta name="claude:search" content="Bocage Line is a World War II real-time strategy game (RTS) set in Normandy in 1944. The player trains infantry and tanks, builds a base, captures villages for supplies and fuel, and destroys the enemy headquarters. Top-down painted fields, hedgerows and a river, with olive and cream stencil-style controls. Plays with mouse and keyboard or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Saira+Stencil+One&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="menu">
+<canvas id="field" aria-label="Battlefield"></canvas>
+
+<header id="top">
+  <div class="res" title="Supplies"><svg viewBox="0 0 20 20"><path d="M2 5l8-3 8 3v10l-8 3-8-3z" fill="#c9974f"/><path d="M2 5l8 3 8-3M10 8v10" stroke="#5d411c" stroke-width="1.6" fill="none"/></svg><b id="sup">0</b><i id="supr"></i></div>
+  <div class="res" title="Fuel"><svg viewBox="0 0 20 20"><path d="M4 3h9l3 3v12H4z" fill="#d8432f"/><path d="M6 8l8 7M14 8l-8 7" stroke="#6f1a10" stroke-width="1.6"/></svg><b id="fuel">0</b><i id="fuelr"></i></div>
+  <div class="res" title="Troops"><svg viewBox="0 0 20 20"><path d="M2 12a8 8 0 0116 0l1 2H1z" fill="#a9b36c"/><path d="M4 14c1 5 11 5 12 0" stroke="#a9b36c" stroke-width="1.6" fill="none"/></svg><b id="pop">0</b></div>
+  <div id="flags" title="Villages held"></div>
+  <span id="clock">0:00</span>
+  <nav><button id="speed" title="Game speed">1×</button><button id="mute" title="Sound on or off">Sound on</button><button id="pause" title="Pause (P)">Pause</button></nav>
+</header>
+
+<ol id="goals"></ol>
+<div id="log" aria-live="polite"></div>
+<div id="hint"></div>
+
+<footer id="dock">
+  <canvas id="map" width="320" height="224" aria-label="Minimap"></canvas>
+  <section id="info"></section>
+  <section id="cmds"></section>
+  <aside id="quick">
+    <button id="qArmy" title="Select every fighting unit (Z)">All troops</button>
+    <button id="qEng" title="Select the next engineers (X)">Engineers</button>
+    <button id="qHq" title="Go to headquarters (C)">HQ</button>
+    <button id="qBox" title="Drag a box to select">Box select</button>
+    <button id="qAir" title="150 supplies, 50 fuel (V)">Air strike</button>
+  </aside>
+</footer>
+
+<main id="menu">
+  <div id="card">
+    <h1>Bocage Line</h1>
+    <p id="lede">Normandy, summer 1944. Take the villages to keep supplies coming, build up your army, and knock out the enemy headquarters across the river.</p>
+    <dl id="stats" hidden></dl>
+    <div id="diff" role="radiogroup" aria-label="Difficulty">
+      <button role="radio" data-d="recruit">Recruit</button><button role="radio" data-d="regular">Regular</button><button role="radio" data-d="veteran">Veteran</button>
+    </div>
+    <div id="go"><button id="start">Start battle</button><button id="resume" hidden>Resume</button><button id="howb" aria-expanded="false">How to play</button></div>
+    <div id="how" hidden></div>
+  </div>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/map.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
