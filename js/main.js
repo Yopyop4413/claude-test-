@@ -736,7 +736,7 @@ function tutor() {
   const tip = e.querySelector('.tip'), t = s.need && !gone && !showMap && !yard ? `Press <kbd>M</kbd> for the map.` : !M.lost && s.tip?.(f, H, M.g) || ''; if (tip && tip._t !== t) { tip._t = t; tip.innerHTML = t; tip.hidden = !t; }
 }
 // ---------- Bug reports: a short form, with the state of the game written out for whoever fixes it. Nothing is sent until the player presses Submit there. ----------
-const VERSION = '1.10.0', FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScf7PjYj6Lq7WaOFo6JKI2tAyQP10Ubj7-9cCvGJcXUTUU-cQ/viewform', FIELD = '', slips = [];
+const VERSION = '1.10.0', FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScf7PjYj6Lq7WaOFo6JKI2tAyQP10Ubj7-9cCvGJcXUTUU-cQ/viewform', FIELD = '983276862', slips = [];
 addEventListener('error', e => slips.push(`${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno})`)); addEventListener('unhandledrejection', e => slips.push(String(e.reason?.message || e.reason)));
 function state0() {
   const f = flight, n = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '-', full = !!(document.fullscreenElement || document.webkitFullscreenElement), ship = l => l.map(i => i.id + (i.side && Object.keys(i.side).length ? JSON.stringify(i.side) : '')).join(' ').slice(0, 700), L = [`Farpost ${VERSION}, ${window.desktop ? 'desktop app' : window.self !== window.top ? 'artifact' : 'web page'}, ${innerWidth}x${innerHeight}${full ? ' full screen' : ''}`, navigator.userAgent.replace(/^Mozilla\/5.0 /, '').slice(0, 160), `Screen: ${title ? 'main menu' : M ? 'flight school, ' + M.def.id : home ? 'space center' : yard ? 'assembly' : showMap ? 'map' : 'flight'}, ${career ? 'career' : firm() ? 'business' : 'free play'}`];
