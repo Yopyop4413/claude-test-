@@ -263,7 +263,7 @@ if (what === 'parts') {                 // every shelf part is reachable, sound,
   const drop = n => { const f = new Flight([{ id: 'probe' }, { id: 'tankM', side: n ? { flaps: n } : {}, t: { fill: 0 } }, { id: 'swift' }]), u = f.up; f.launched = true; f.landed = false; f.count = null; f.rail = null; f.pos = S.mul(u, f.b.R + 6000); f.sas = 'up'; let v = 0; for (let i = 0; i < 60 * 40 && f.alt > 800; i++) { f.advance(1 / 60); v = f.air.v; } return v; };
   const a = drop(0), b = drop(4); console.log('   falling stage', a.toFixed(0), 'm/s, with air brakes', b.toFixed(0)); A(b < a * 0.75, 'air brakes slow a fall');
 }
-console.log(what, 'ok');
+process.on('exit', c => { if (!c) console.log(what, 'ok'); });
 if (what === 'guide') {               // the guide bars: following them by hand works, and looking at them changes nothing
   const still = f => { const a = JSON.stringify(f.save()), n = f.events.length, q = f.guide(); f.guide(); A.equal(JSON.stringify(f.save()).replace(',"aloft":1', ''), a.replace(',"aloft":1', '')); A.equal(f.events.length, n); return q; };
   { const f = new Flight(PRESETS['Moon mail']); A.equal(still(f).k, 'ascend'); f.stage(); let i = 0, seen = 0; for (; i < 1200 * 30 && !f.dead; i++) {
@@ -355,4 +355,14 @@ if (what === 'dockyard') {     // parts turned in assembly, and ships that launc
   // nose to nose on the very top
   const top = new Flight([{ id: 'port', t: { dock: { top: { n: 'Cap', d: sat } } } }, ...D('probe cell ring tankM heron ring tankL condor')], null, 0, { bay: 'yard' }); near(S.atOf(top.mates[0]).n, [0, -1, 0]); sail(top); A(top.undock());
   console.log('dockyard ok');
+}
+if (what === 'chase') {        // the autopilot catches up and docks from all sorts of places, with all sorts of ships
+  const D = a => a.split(' ').map(id => ({ id })), hub = [...D('port probe cell hub port')], nose = D('port pod tankS wren'), long = D('port coach tankX heron');
+  const at = (d, bi, h, ph, inc = 0, face = [0, 0, 1]) => { const f = new Flight(d, null, 1e6, { bay: 'yard' }), b = B[bi], r = b.R + h, v = Math.sqrt(b.mu / r), ax = [1, 0, 0]; Object.assign(f, { launched: true, landed: false, count: null, thr: 0, met: 500, body: bi }); f.pos = S.spinAbout([r * Math.cos(ph), r * Math.sin(ph), 0], ax, inc); f.vel = S.spinAbout([-v * Math.sin(ph), v * Math.cos(ph), 0], ax, inc); f.nose = face; f.roof = S.square([1, 0.2, 0], face); f.holdDir = [...face]; f.secs[0].lit = true; f.crew = []; return f; };
+  const meet = (name, f, t, hours) => { f.eager = true; if (t) { f.others = [{ id: 'a', name: 'T', s: t.save() }]; f.tgt = 'a'; } const t0 = f.t, g0 = f.gas; f.setAuto('meet'); let i = 0, say = ''; for (; i < 3e4 && !f.mated && !f.dead && (f.auto || f.then); i++) { f.advance(1 / 30); for (const e of f.events) if (e.type === 'say') say += e.text + ' '; f.events.length = 0; } console.log('  ', name, (i / 30).toFixed(0) + ' s,', ((f.t - t0) / 3600).toFixed(1) + ' h,', (g0 - f.gas).toFixed(2) + ' t gas', say); A(f.mated && !f.dead, name + ' ' + f.dead + ' ' + say); A(f.t - t0 < hours * 3600, name + ' took too long'); };
+  meet('same orbit, far behind', at(nose, 1, 3e5, -2.1), at(hub, 1, 3e5, 0), 20); meet('same orbit, just ahead', at(nose, 1, 3e5, 0.4), at(hub, 1, 3e5, 0), 14); meet('lower and tilted', at(nose, 1, 2.5e5, 3, 0.03), at(hub, 1, 3.2e5, 0), 30);
+  meet('16 km off with a Condor', at(D('port pod puffer tankL condor'), 2, 8e4, 0.009), at(nose, 2, 8.2e4, 0, 0, [0, 1, 0]), 2); meet('1,500 tonnes', at(long, 1, 3e5, 0.0008), at(hub, 1, 3e5, 0), 2); meet('1,500 tonnes facing away', at(long, 1, 3e5, -0.00004, 0, [1, 0, 0]), at(nose, 1, 3e5, 0, 0, [-1, 0, 0]), 2);
+  meet('no panels', at(D('port probe cell tankM finch'), 1, 3.5e5, 2), at(hub, 1, 2.9e5, 0), 30);
+  { const f = at([...D('port probe cell'), { id: 'hub', t: { dock: { b0: { n: 'A', d: nose } } } }, ...D('ring tankM finch')], 1, 3e5, 0), r = f.undock(); f.tgt = r.id; meet('straight back after undocking', f, null, 0.5); }
+  console.log('chase ok');
 }

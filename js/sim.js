@@ -714,11 +714,15 @@ class Flight {
   get wind() { const s = this.secs, key = s.length + ':' + s[0].items.length + s[0].kgone; if (!this._w || this._w.key !== key) Object.defineProperty(this, '_w', { value: Object.assign(aero(s), { key }), configurable: true, writable: true, enumerable: false }); return this._w; }
   get kit() { const key = this.secs.length + ':' + this.secs[0].items.length + this.secs.map(s => s.mate ? s.mate.id : '').join(); if (!this._k || this._k.key !== key) Object.defineProperty(this, '_k', { value: Object.assign(kitOf(this.secs), { key }), configurable: true, writable: true, enumerable: false }); return this._k; }
   get sunlit() { const p = add(xyz(absPos(this.b, this.t)), this.pos), d = -dot(this.pos, unit(p)); return this.b.parent < 0 || d > 0 || this.r ** 2 - d * d > this.b.R ** 2; }
+  // A core with nobody aboard dozes while the autopilot coasts, so the battery outlasts a long chase.
+  get napping() { return !!(this.auto || this.then) && !this.kit.crewed && this.warp >= 3 && !this.thrusting && !this.puffing; }
+  // speed every engine still aboard can add
+  get punch() { return this.secs.reduce((a, s, i) => a + (!s.mate && s.F && s.fuel > 0 ? burns(s, massOf(this.secs.slice(i))).reduce((q, b) => q + b.dv, 0) : 0), 0); }
   // electricity, and the mill that lives off it
   power(dt) {
     this.tend(dt); const k = this.kit; this.wear(dt); if (this.free || !this.launched || this.trip || this.rules?.fuel) { this.pow = k.cap; this.net = 0; return; }
     let sun = 0; if (k.sun || k.flat) { const d = len(add(xyz(absPos(this.b, this.t)), this.pos)); sun = Math.min(25, BODIES[this.b.star].lum * (1.496e11 / d) ** 2) * (0.25 * k.sun * (dt > 900 ? 0.55 : this.sunlit && !this.shell && (!this.inAir || this.landed) ? 1 : 0) + 0.03 * k.flat * (dt > 900 ? 0.55 : this.sunlit ? 1 : 0)); }
-    const dig = this.drilling && (this.landed || k.rock > 0) && k.drills > 0, gen = this.fault?.k === 'volt' ? 0 : sun + 0.12 * k.rtg + 0.3 * k.star + (this.lvl > 0 ? 1 : 0), use = k.use + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
+    const dig = this.drilling && (this.landed || k.rock > 0) && k.drills > 0, gen = this.fault?.k === 'volt' ? 0 : sun + 0.12 * k.rtg + 0.3 * k.star + (this.lvl > 0 ? 1 : 0), use = k.use * (this.napping ? 0.1 : 1) + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
     if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of tanksOf(this.secs)) if (!s.star) { const q = Math.min(n, s.cap - s.n); s.add(q); n -= q; this.made += q; } resum(this.secs); if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && (this.body !== HOME || k.rock)) this.goal('mine'); }
     this.net = gen - use; this.pow = clamp(this.pow + this.net * dt, 0, k.cap);
     if (this.pow <= 0 && !this.flat) { this.flat = true; this.drilling = false; this.events.push({ type: 'say', text: k.crewed ? 'Batteries are flat. No radio until they charge.' : 'Batteries are flat. The core has gone to sleep.' }); } else if (this.flat && this.pow > k.cap * 0.03) { this.flat = false; this.sas = 'hold'; this.holdDir = [...this.nose]; this.events.push({ type: 'say', text: 'Power is back.' }); }
@@ -1296,7 +1300,7 @@ class Flight {
   burnTime(dv) { const s = this.secs[0]; if (!s.F) return Infinity; const ve = s.F / s.mdot, m = this.mass; return m * (1 - Math.exp(-dv / ve)) / (s.mdot * this.ease); }
 
   // ----- autopilot: 'ascend', 'node', 'land', 'meet', and 'takeoff', 'runway' for planes -----
-  setAuto(mode) { if (this.trip) mode = null; if (this.plane && !this.chute && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone)) mode = { ascend: 'takeoff', land: 'runway' }[mode] || mode; this.auto = mode; this.autoStep = 0; this.floor = false; if (mode !== 'node') this.then = null; this.input.tx = this.input.ty = this.input.tz = 0; this.autoN = this.secs.length; this.track = null; this.brakes = false; this.wheel = this.side = 0; if (mode === null) { this.bring = null; this.events.push({ type: 'autooff' }); if (this.eager && !this.canRail()) this.warp = 0; } else this.rail = null; }
+  setAuto(mode) { if (this.trip) mode = null; if (this.plane && !this.chute && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone)) mode = { ascend: 'takeoff', land: 'runway' }[mode] || mode; this.auto = mode; this.autoStep = 0; this.floor = false; if (mode !== 'node') this.then = null; this.input.tx = this.input.ty = this.input.tz = 0; this.autoN = this.secs.length; this.track = null; this.anew = this.tries = 0; this.brakes = false; this.wheel = this.side = 0; if (mode === null) { this.bring = null; this.events.push({ type: 'autooff' }); if (this.eager && !this.canRail()) this.warp = 0; } else this.rail = null; }
   autoStage() {
     const s = this.secs[0];
     if (!s.lit && !(s.hold && s.klit) && (s.F || s.kn)) return this.stage();
@@ -1343,7 +1347,7 @@ class Flight {
       if (wait > 0 && n.used === 0) {
         this.thr = 0; let w = 0; if (e < 0.05 || this.warp > 2) for (let i = WARPS.length - 1; i > 0; i--) if (wait - 12 > WARPS[i] * 0.6) { w = i; break; }
         if (!w && this.eager && wait > 25) w = 2; this.setWarp(w);
-      } else { this.pace(bt > 25 ? 3 : bt > 10 ? 2 : bt > 4 ? 1 : 0, left > 300 ? 2 : 0); this.thr = e < 0.12 ? clamp(Math.min(left / 1.5, 70) / Math.max(full, 0.01), 0.02, 1) : 0; if (!s.F) this.setAuto(null); }
+      } else { this.pace(bt > 25 ? 3 : bt > 10 ? 2 : bt > 4 ? 1 : 0, left > 300 ? 2 : 0); this.thr = e < 0.12 ? clamp(Math.min(left / 1.5, 70) / Math.max(full, 0.01), 0.02, 1) : 0; const z = this.secs[0]; if (!z.F || z.fuel <= 0 && !this.solids) { this.thr = 0; this.setAuto(null); this.events.push({ type: 'say', text: z.F ? 'Out of fuel, so the autopilot had to stop.' : 'No engine left to make this burn, so the autopilot had to stop.' }); } }
     } else if (this.auto === 'meet') this.pilotMeet(m, full);
     else if (this.auto === 'land') this.pilotLand(b, u, m, g, full, vs, h2);
   }
@@ -1391,7 +1395,7 @@ class Flight {
     return { t: a, d: D(a) };
   }
   meetTune(at, pro, rad, span, h0) {   // nudge a burn until it passes close to the target
-    const rec = this.target, cost = (t, p, r, w) => { const n = this.planNode(t, p, r, w); return n ? this.approach(this.nodeAfter(n), n.t, span, rec, 60).d : 1e18; };
+    const rec = this.target, cost = (t, p, r, w) => { const n = this.planNode(t, p, r, w); return n && orbit(this.nodeAfter(n), this.b.mu).pe > this.b.floor + 2000 ? this.approach(this.nodeAfter(n), n.t, span, rec, 60).d : 1e18; };
     let w = 0, c = cost(at, pro, rad, w), T = this.orb.T;
     for (let h = h0; h > 0.01; h /= 2) for (let go = true, k = 0; go && k < 12; k++) { go = false; for (const [a, b, d, e] of [[h, 0, 0, 0], [-h, 0, 0, 0], [0, h, 0, 0], [0, -h, 0, 0], [0, 0, h * T / 4000, 0], [0, 0, -h * T / 4000, 0], [0, 0, 0, h], [0, 0, 0, -h]]) { const n = at + d < this.t + 30 ? 1e18 : cost(at + d, pro + a, rad + b, w + e); if (n < c - 0.5) { c = n; at += d; pro += a; rad += b; w += e; go = true; } } }
     this.planNode(at, pro, rad, w); return c;
@@ -1404,23 +1408,27 @@ class Flight {
     if (this.autoStep === 6) this.autoStep = 0;
     if (this.autoStep === 0) {
       if (o.pe < this.b.floor || to.pe < this.b.floor || !isFinite(o.ap)) return no('Get into a stable orbit first.');
-      if (dist < 3000 && rv < 30) { this.autoStep = 3; return; }
+      const punch = this.punch; if (dist < 3000 && rv < 30 || dist < 30e3 && rv < 60 && punch > 400) { this.autoStep = 3; return; }      // close enough to go straight there
       const r1 = o.a, r2 = to.a, tilt = angle(o.h, to.h); if (tilt > Math.PI / 2) return no('That ship orbits the other way round.');
       if (tilt > 0.004 && dist > 30e3) { if (tilt > 0.6) return no(`That orbit is tilted ${Math.round(tilt * 180 / Math.PI)}° from yours. Launch on the same heading instead.`); this.planTilt(to.h); this.then = 6; this.auto = 'node'; return; }
       const u = this.up, gap = (Math.atan2(dot(xyz(q), cross3(unit(o.h), u)), dot(xyz(q), u)) + TAU) % TAU, n1 = TAU / o.T, n2 = TAU / to.T, Tt = Math.PI * Math.sqrt(((r1 + r2) / 2) ** 3 / mu), lead = Math.PI - n2 * Tt, rate = n2 - n1;
       let w = rate < 0 ? ((gap - lead) % TAU + TAU) % TAU / -rate : ((lead - gap) % TAU + TAU) % TAU / rate; const v1 = Math.sqrt(mu / r1);
-      if (w < 14 * o.T) { if (w < 90) w += TAU / Math.abs(rate) < 14 * o.T ? TAU / Math.abs(rate) : 90; this.meetTune(this.t + w, v1 * (Math.sqrt(2 * r2 / (r1 + r2)) - 1), 0, Tt * 1.35, 16); this.then = 1; }
+      // or change how long our orbit takes, so that both of us are back at this spot after k rounds
+      const behind = (TAU - gap) / TAU, p0 = kepler(this, 120, mu), rr = len(xyz(p0)), v0 = len(vxyz(p0)); let lap = null, life = this.kit.crewed || this.free || this.rules?.fuel || this.kit.sun + this.kit.flat + this.kit.rtg + this.kit.star > 0 ? Infinity : this.pow / (this.kit.use * 0.1 + 1e-9) * 0.8;
+      for (const most of [clamp(punch * 0.2, 8, clamp(punch * 0.02, 300, 1200)), clamp(punch * 0.35, 8, 900)]) { if (lap && lap.ok && lap.t < life) break; for (const x of behind > 0.999 ? [0] : [behind, behind - 1]) for (let k = 1; k <= 40; k++) { const P = to.T * (1 + x / k), a2 = P > 0 && Math.cbrt(mu * (P / TAU) ** 2); if (!a2 || a2 < (rr + this.b.floor + 5e3) / 2 && a2 < o.a) continue; const dv = Math.abs(Math.sqrt(Math.max(0, mu * (2 / rr - 1 / a2))) - v0) * 2, q = { t: k * P, dv, a2, x, ok: dv <= most }; if (!lap || (q.ok && lap.ok ? q.t < lap.t : q.ok || !lap.ok && dv < lap.dv)) lap = q; } }
+      if (w < 14 * o.T && !(lap && lap.ok && (Math.abs(r1 - r2) < 40e3 ? lap.t < w * 0.8 : w > life && lap.t < life))) { if (w < 90) w += TAU / Math.abs(rate) < 14 * o.T ? TAU / Math.abs(rate) : 90; this.meetTune(this.t + w, v1 * (Math.sqrt(2 * r2 / (r1 + r2)) - 1), 0, Tt * 1.35, 16); this.then = 1; }
       else {                                       // same height: stretch our orbit so the target comes round to us
-        const behind = (TAU - gap) / TAU * to.T, k = Math.max(1, Math.ceil(behind / o.T / 0.05)), P = to.T + (behind > to.T * 0.999 ? 0 : behind / k) * 1, a2 = Math.cbrt(mu * (P / TAU) ** 2), at = this.t + 120, p = kepler(this, 120, mu), rr = len(xyz(p));
-        const v = len(vxyz(p)); this.planNode(at, Math.sqrt(mu * (2 / rr - 1 / a2)) - v, 0); this.wait = at + P * k; this.then = gap > TAU - 0.02 || behind / to.T < 0.003 ? 1 : 5;
+        if (!lap) return no('No safe way to catch up from this orbit. Climb a little first.'); const at = this.t + 120;
+        this.planNode(at, Math.sqrt(mu * (2 / rr - 1 / lap.a2)) - v0, 0); this.wait = at + lap.t; this.then = Math.abs(lap.x) < 0.003 ? 1 : 5;
       }
       this.auto = 'node'; return;
     }
     if (this.autoStep === 5) { const left = this.wait - this.t; if (left < o.T * 0.55) { this.autoStep = 1; return; } this.thr = 0; this.sas = 'pro'; this.setWarp(this.eager ? this.skip(left - o.T * 0.55 + 5) : left > 6e3 ? 5 : 4); return; }
     if (this.autoStep === 1) {                       // one small correction part way
       const c = this.approach(this, this.t, Math.min(o.T, 1e7) * 0.75, rec); this.thr = 0; this.tries = (this.tries || 0) + 1;
-      if (c.d > 1500 && c.t - this.t > 500 && this.tries < 6) { this.meetTune(this.t + 90, 0, 0, (c.t - this.t) * 1.3, 8); if (this.node && this.node.dv > 0.1) { this.then = 1; this.auto = 'node'; return; } this.node = null; }
-      this.tca = c.t; this.autoStep = 2; this.tries = 0; return;
+      if (c.d > (this.punch > 400 ? 6000 : 1500) && c.t - this.t > 500 && this.tries < 6) { this.meetTune(this.t + 90, 0, 0, (c.t - this.t) * 1.3, 8); if (this.node && this.node.dv > 0.1) { this.then = 1; this.auto = 'node'; return; } this.node = null; }
+      this.tries = 0; if (c.d > 40e3 && (this.anew = (this.anew || 0) + 1) < 5) { this.autoStep = 0; return; }      // that pass is no use: plan again
+      this.tca = c.t; this.autoStep = 2; return;
     }
     if (this.autoStep === 2) {                       // coast, then match speed at the closest point
       const stop = rv / full1 / 2 + 6, left = this.tca - this.t - stop; this.sas = 'stop'; const e = this.miss;
@@ -1428,11 +1436,22 @@ class Flight {
       this.setWarp(0); if (rv < Math.max(1.5, full1 * 0.05)) { this.thr = this.lvl = 0; this.autoStep = dist > 30e3 ? 0 : 3; return; }
       this.thr = e < 0.1 ? clamp(rv / full1 / 1.2, 0.02, 1) : 0; return;
     }
+    const rel = this.relative(rec), port = this.hasPort(this.secs) && !!rel.port, d = rel.d, quick = this.gas * 230 * G0 / m * 0.2, near = clamp(quick * 300, 60, 800), mine = own(this.secs), L = mine[mine.length - 1].y1 - comOf(this.secs), P = add(rel.p, this.nose, L), dc = len(P) - L, s0 = this.secs[0], burnable = s0.F > 0 && s0.fuel > 0 && full > 0.02;
+    // Far off, or too heavy for the thrusters: the main engine takes it to a spot in front of the port.
+    if (this.autoStep === 3 && dist < 60e3 && burnable && (dc > near * 1.6 || rv > Math.max(0.9, quick * 1.5))) { this.autoStep = 4; this.lit4 = false; }
+    if (this.autoStep === 4) {
+      const w = add(P, rel.dir, L + (port ? near * 0.6 : 45)), D = len(w), left = this.punch, want = D < 10 ? 0 : Math.min(Math.max(0.6, D / 45), Math.sqrt(D * full1 * 0.5), Math.max(4, left * 0.12), 90), e3 = add(rv3, w, want / Math.max(D, 1)), e = len(e3), fine = Math.max(0.15, want * 0.04, full1 * Math.max(this.minThr, 0.02) * 0.15);
+      if (!burnable || dist > 60e3) { this.thr = 0; this.autoStep = dist > 60e3 ? 0 : 3; return; }
+      if (D < near * 0.5 && rv < fine + 0.15) { this.thr = this.lvl = 0; this.autoStep = 3; return; }
+      if (!this.lit4 && e > Math.max(fine * 1.4, 0.3, want * 0.3)) this.lit4 = true; if (this.lit4 && e < fine) this.lit4 = false;
+      this.sas = 'hold'; if (this.lit4) { if (e > fine * 2 || angle(this.holdDir, unit(e3)) < 0.5) this.holdDir = unit(e3); this.setWarp(0); this.thr = this.miss < 0.12 ? clamp(e / full1 / 1.2, 0.02, 1) : 0; if (!this.thr) this.setWarp(1); return; }
+      this.thr = 0; if (rv > 0.5) this.holdDir = unit(rv3); const T = D / Math.max(want, 0.3); this.setWarp(this.lvl ? 0 : T > 60 && this.miss < 0.1 ? 3 : T > 20 ? 2 : 1); return;      // coast with the engine ready to brake
+    }
     // close in on the thrusters: line up nose to nose, then ease forward
-    this.thr = 0; this.sas = 'tgt'; const rel = this.relative(rec), port = this.hasPort(this.secs) && !!rel.port, d = rel.d, hold = port ? 0 : 25;
+    const wait = port && this.noDock > this.t; this.thr = 0; this.sas = 'hold'; this.holdDir = d > 40 && !port ? unit(rel.p) : mul(rel.dir, -1); const hold = wait ? 14 : port ? 0 : 25;
     if (dist > 60e3) { this.autoStep = 0; return; } if (this.gas <= 0) return no('Out of docking gas.');
     if (!port && d < 40 && d > 12 && rv < 0.35) { this.events.push({ type: 'say', text: `Parked beside ${rec.name}. ${this.near(rec.id).length ? 'The hose reaches, so you can pump fuel.' : 'To dock, your ship needs a Letterbox port on its nose and theirs needs a free port. A Garden hose on either ship can move fuel without one.'}` }); this.setAuto(null); return; }
-    const go = d > 20 || rel.off < 0.15 ? 1 : 0, thrift = clamp(this.gas * 230 * G0 / m * 0.2, 0.35, 9), sp = port ? clamp((d - hold) * 0.02, 0.35, thrift) * go : clamp((d - hold) * 0.02, -1, thrift), w = add(rv3, rel.p, sp / d), g2 = 1 / Math.max(5 / m, 0.01) / 0.8, dead = v => Math.abs(v) < 0.25 ? 0 : clamp(v, -1, 1);
+    const go = rel.off < 0.15 || d > Math.max(20, near) ? 1 : d < 10 && rel.off > 0.4 ? -0.5 : 0, thrift = clamp(quick, 0.12, 9), sp = port && !wait ? clamp(d * 0.02, Math.min(0.35, thrift), thrift) * go : clamp((d - hold) * 0.02, -1, thrift), w = add(rv3, rel.p, sp / d), g2 = 1 / Math.max(5 / m, 0.01) / 0.8, slack = 0.015 + 0.04 * Math.abs(sp), dead = v => Math.abs(v) < Math.max(0.25, slack * g2) ? 0 : clamp(v, -1, 1);
     I.tx = dead(dot(w, this.nose) * g2); I.ty = dead(-dot(w, this.right) * g2); I.tz = dead(dot(w, this.roof) * g2); this.setWarp(this.eager ? d > 400 ? 3 : d > 60 ? 2 : d > 8 ? 1 : 0 : d > 300 ? 2 : d > 40 ? 1 : 0);
   }
   pilotLand(b, u, m, g, full, vs, h2) {
