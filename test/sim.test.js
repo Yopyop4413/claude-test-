@@ -422,6 +422,12 @@ if (what === 'steady') {  // the autopilot does not flick things on and off, and
     let c = f.course, t = f.tip; for (let i = 0; i < 90; i++) { f.advance(1 / 60); A(Math.abs(f.course - c) < 1e-3 && Math.abs(f.tip - t) < 1e-3, 'the instruments hold still on ' + w); } }
   // a bug report: the ship snapped round in one frame at ten times speed
   for (const w of [0, 3, 4, 5]) { const f = at(strong, 'earth', 2e5); f.sas = 'retro'; let p = f.nose, most = 0; for (let i = 0; i < 400; i++) { f.setWarp(w); f.advance(1 / 60); most = Math.max(most, S.angle(p, f.nose)); p = f.nose; } A(most < 0.15, `at speed ${w} it turned ${most} in one frame`); }
+  for (const [off, fuel] of [[0.02, 300], [-0.1, 300]]) {      // a player's cargo ship, coming down to a Moon base: it may lean, but it must not wobble, or flick its engine
+    const crates = { load: { crate: 4 } }, f = new S.Flight([{ id: 'port' }, { id: 'pod', t: { packs: 6 } }, { id: 'dorm', side: { rtg: 1, lamp: 1 } }, { id: 'puffer' }, { id: 'cell' }, { id: 'hold', t: crates }, { id: 'hold', t: crates }, { id: 'tankG' }, { id: 'tankG' }, { id: 'condor' }], null, 1e6), i = S.BODIES.findIndex(b => b.id === 'moon'), b = S.BODIES[i], r = b.R + 1e5, u = S.unit([Math.cos(2.2), Math.sin(2.2), off]);
+    Object.assign(f, { launched: true, landed: false, count: null, thr: 0, met: 9e4, body: i, others: [], eager: true, pos: [r, 0, 0], vel: [0, Math.sqrt(b.mu / r), 0], nose: [0, 1, 0], roof: [0, 0, 1], holdDir: [0, 1, 0], mark: { body: i, u, name: 'base' } }); f.secs.forEach(s => s.lit = !!s.F); f.secs[0].fuel = fuel; f.setAuto('land');
+    let hi = null, lo, d = 0, swings = 0, on = false, flicks = 0; for (let k = 0; k < 9e4 && !f.landed && !f.dead; k++) { f.advance(1 / 60); f.events.length = 0; if (f.thr > 0 !== on) { on = !on; flicks++; } if (f.agl > 1e4) continue; const t = S.angle(f.nose, f.up) * 57.3; A(t < 25, 'tilt ' + t); if (hi === null) { hi = lo = t; continue; } hi = Math.max(hi, t); lo = Math.min(lo, t); if (d >= 0 && hi - t > 4) { swings++; d = -1; lo = t; } else if (d <= 0 && t - lo > 4) { swings++; d = 1; hi = t; } if (d < 0) hi = t; if (d > 0) lo = t; }
+    A(f.landed && !f.dead, f.dead); A(swings <= 5, swings + ' swings'); A(flicks <= 12, flicks + ' flicks'); A(S.angle(S.turnZ(f.up, -f.spin), u) * b.R < 300);
+  }
   console.log('steady ok');
 }
 if (what === 'sats') {  // every kind of satellite does what it says
