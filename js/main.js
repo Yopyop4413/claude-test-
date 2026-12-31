@@ -1183,9 +1183,9 @@ function padStep(dt) {
 
 // ---------- Loop: runs at the display's own rate, 120 Hz on ProMotion ----------
 function playMusic() { const f = flight; if (!Music.c) return; const loud = !title && !yard && !paused && f.thrusting && f.rho() > 0.01 ? 0.35 : 1; Music.tick(title ? 'menu' : yard ? 'base' : showMap ? 'map' : f.landed && f.launched && f.body !== Sim.HOME ? 'world' : f.inAir || !f.launched ? 'base' : 'space', muted || document.hidden ? 0 : opts.music * loud); }
-let beepAt = 0, last = 0, saveT = 0, jobT = 0, coachT = 0;
+let sluggish = 16, beepAt = 0, last = 0, saveT = 0, jobT = 0, coachT = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; if (document.hidden || dt <= 0) return; if (raw < 200) view.pace(raw);
+  requestAnimationFrame(frame); const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; if (document.hidden || dt <= 0) return; if (raw < 200) view.pace(raw); if (sluggish < 36 && (sluggish += (Math.min(raw, 100) - sluggish) * 0.02) >= 36) document.documentElement.classList.add('plain');      // frosted glass costs a slow computer too much
   if (title) playMusic();
   padStep(dt);
   view.wx = title || M || !opts.wx ? Weather.NONE : Weather.at(yard ? clock : flight.t); view.calm = still.matches; snd.wet(title || showMap && !yard || paused ? 0 : view.wet || 0);
