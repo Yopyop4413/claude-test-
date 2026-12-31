@@ -1,0 +1,71 @@
+// A company of your own in free play: customers, contracts without deadlines, big projects, and things in space that keep paying. No browser code, so tests can run it.
+(function (root) {
+'use strict';
+const S = root.Sim || require('./sim.js'), C = root.Career || require('./career.js'), { BODIES, PARTS, HOME } = S, idx = id => BODIES.findIndex(b => b.id === id);
+const CLIENTS = [
+  { id: 'radio', name: 'Brightwater Radio', d: 'Satellites and pictures', k: ['sat', 'high', 'polar', 'snap', 'orbit'] },
+  { id: 'parcel', name: 'Nana’s Parcels', d: 'Crates to far places', k: ['haul', 'drop', 'stock'] },
+  { id: 'trip', name: 'Long Lunch Travel', d: 'Trips for paying guests', k: ['alt', 'home', 'stay', 'fly', 'round', 'walk'] },
+  { id: 'dig', name: 'Pebble and Daughter', d: 'Mining and wheels', k: ['mine', 'rock', 'grab', 'drive'] },
+  { id: 'dock', name: 'Harbor Works', d: 'Stations, fuel and rescues', k: ['dock', 'station', 'milk', 'rescue'] },
+  { id: 'wing', name: 'Seagull Air', d: 'Planes', k: ['air'] }
+];
+const client = id => CLIENTS.find(q => q.id === id), whose = k => (CLIENTS.find(q => q.k.includes(k)) || CLIENTS[0]).id;
+// big projects: one step after another, with a bonus at the end
+const PLANS = [
+  { id: 'air', name: 'Radio for everyone', who: 'radio', need: 1, bonus: 500, steps: [{ k: 'sat', w: 'earth', pay: 180, text: 'Let a Pocket satellite go in orbit around Earth' }, { k: 'polar', pay: 260, text: 'Orbit Earth over both poles' }, { k: 'high', n: 20, pay: 380, text: 'Let a Pocket satellite go in an Earth orbit that stays above 20,000 km' }] },
+  { id: 'hotel', name: 'The first hotel', who: 'trip', need: 3, bonus: 900, steps: [{ k: 'station', n: 3, pay: 650, text: 'Join 3 ships into a station in Earth orbit' }, { k: 'stay', n: 1, d: 3, pay: 250, text: 'Keep a courier in Earth orbit for 3 days' }, { k: 'stay', n: 3, d: 14, pay: 440, text: 'Keep 3 couriers in Earth orbit for 14 days' }] },
+  { id: 'gas', name: 'Fuel stop', who: 'dig', need: 5, bonus: 1000, steps: [{ k: 'grab', pay: 420, text: 'Dock with a space rock' }, { k: 'rock', n: 3, pay: 660, text: 'Mine 3 t of fuel from a space rock' }, { k: 'milk', n: 20, pay: 420, text: 'Pump 20 t of propellant from one ship to another in Earth orbit' }] },
+  { id: 'moon', name: 'Moon branch office', who: 'parcel', need: 6, bonus: 1500, steps: [{ k: 'round', w: 'moon', pay: 500, text: 'Go into orbit around the Moon' }, { k: 'haul', w: 'moon', n: 2, pay: 1100, text: 'Unload 2 Mail crates on the Moon' }, { k: 'drive', w: 'moon', pay: 900, text: 'Drive 1 km on the Moon' }] },
+  { id: 'mars', name: 'Mars branch office', who: 'parcel', need: 10, bonus: 4000, steps: [{ k: 'sat', w: 'mars', pay: 900, text: 'Let a Pocket satellite go in orbit around Mars' }, { k: 'haul', w: 'mars', n: 3, pay: 2200, text: 'Unload 3 Mail crates on Mars' }, { k: 'mine', w: 'mars', pay: 2400, text: 'Make 10 t of fuel on Mars' }] },
+  { id: 'rings', name: 'The ring cruise', who: 'trip', need: 14, bonus: 8000, steps: [{ k: 'snap', w: 'saturn', pay: 2500, text: 'Take a photo from close to Saturn' }, { k: 'round', w: 'titan', pay: 3200, text: 'Go into orbit around Titan' }, { k: 'walk', w: 'titan', pay: 5200, text: 'Walk on Titan' }] }
+];
+const plan = id => PLANS.find(q => q.id === id);
+const BUY = [
+  { id: 'shop', name: 'Your own workshop', d: ['Rockets cost 10% less', 'Rockets cost 20% less', 'Rockets cost 30% less'], cost: [300, 900, 2500] },
+  { id: 'ads', name: 'Sign painters', d: ['5 offers at once, 5% better pay', '6 offers at once, 10% better pay', '7 offers at once, 15% better pay'], cost: [250, 800, 2200] },
+  { id: 'net', name: 'Recovery team', d: ['Ships that come home are worth 80%, not 70%', 'Ships that come home are worth 90%', 'Ships that come home are worth all they cost'], cost: [200, 700, 1800] },
+  { id: 'safe', name: 'Insurance', d: ['Get 30% back for a lost ship', 'Get 60% back for a lost ship', 'Get 90% back for a lost ship'], cost: [200, 600, 1600] }
+];
+const SIZES = [[0, 'Garage'], [1500, 'Corner shop'], [6000, 'Depot'], [20000, 'Head office'], [60000, 'Household name']];
+const has = (c, id) => c.buy[id] || 0, size = c => SIZES.filter(s => c.sum >= s[0]).length - 1;
+function found(name, best) { const c = { ...C.fresh(), lv: undefined, money: 250, done: 2, sum: 0, jobs: 0, debt: 0, name, buy: {}, fans: { [best]: 2 }, did: [], plan: null, book: [], tech: C.TECH.map(t => t.id).filter(k => k !== 'stars'), slots: 4 }; note(c, 250, 'Your savings'); offers(c); return c; }
+function note(c, n, text) { if (Math.abs(n) < 0.05) return; c.book.unshift({ n: +n.toFixed(1), text }); c.book.length = Math.min(c.book.length, 14); }
+function pay(c, n, text) { c.money = +(c.money + n).toFixed(1); note(c, n, text); }
+function offers(c) {                    // every offer gets its customer, and good customers pay more
+  c.slots = 4 + has(c, 'ads'); C.offers(c); for (const j of c.offers) if (!j.who0) { j.who0 = whose(j.k); j.pay = Math.round(j.pay * (1 + 0.05 * has(c, 'ads') + 0.08 * (c.fans[j.who0] || 0)) / 5) * 5; } return c.offers;
+}
+const price = (c, n) => +(n * (1 - 0.1 * has(c, 'shop'))).toFixed(1);
+const salvage = (f, c) => C.salvage(f) / 0.7 * (1 - 0.1 * has(c, 'shop')) * (0.7 + 0.1 * has(c, 'net'));
+const cover = (c, n) => +(n * 0.3 * has(c, 'safe')).toFixed(1);
+function buy(c, id) { const q = BUY.find(b => b.id === id), l = has(c, id), n = q?.cost[l]; if (!n || c.money < n) return false; c.buy[id] = l + 1; pay(c, -n, q.name); offers(c); return true; }
+function borrow(c) { if (c.debt > 0 || c.money >= 150) return false; c.debt = 200; pay(c, 200, 'Loan from the bank'); return true; }
+// big projects
+function stepIn(c, t) { const p = plan(c.plan.id), j = { ...p.steps[c.plan.i], id: 'p' + ++c.n, t, adv: 0, prog: p.id, who0: p.who }; c.taken.push(j); return j; }
+const ready = (c, p) => !c.plan && !c.did.includes(p.id) && c.jobs >= p.need;
+function begin(c, id, t) { const p = plan(id); if (!p || !ready(c, p) || c.taken.length >= 7) return null; c.plan = { id, i: 0 }; return stepIn(c, t); }
+function take(c, id, t) { const j = c.offers.find(q => q.id === id); if (!C.take(c, id, t)) return null; offers(c); note(c, j.adv, `Paid ahead by ${client(j.who0).name}`); return j; }
+function drop(c, id) { const j = c.taken.find(q => q.id === id); if (!j) return; const m = c.money; if (j.prog) { c.taken = c.taken.filter(q => q !== j); c.plan = null; } else C.drop(c, id); note(c, c.money - m, 'Handed a contract back'); offers(c); }
+// what you have out there pays a little each time you finish a contract, so there is never a clock to watch
+const WORTH = { sat: [4, 10, 'Satellites'], hub: [25, 4, 'Stations'], mine: [18, 6, 'Mines on other worlds'] };
+const orbits = s => { const b = BODIES[s.body], o = S.orbit(s, b.mu); return !s.landed && !s.trip && o.pe > b.floor && isFinite(o.ap) && o.ap < (b.soi || Infinity); };
+const things = s => s.secs.flatMap(q => q.items), drills = s => things(s).some(i => i.id === 'drill' || i.side?.drill);
+function owned(fleet) {
+  const n = { sat: 0, hub: 0, mine: 0 }; for (const r of fleet) { const s = r.s; if (s.placed || s.lost || s.dead) continue; if (r.name.startsWith('Pocket satellite') && orbits(s)) n.sat++; else if (s.landed && s.body !== HOME && drills(s)) n.mine++; else if (S.isStation(r) && orbits(s) && s.secs.some(q => q.mate)) n.hub++; } return n;
+}
+const rent = n => Object.entries(WORTH).reduce((a, [k, [v, top]]) => a + v * Math.min(top, n[k]), 0);
+// contracts done by this flight: [{ j, got, rent, bonus, next, grew }]
+function check(c, f, walking, fleet) {
+  if (f.placed || f.dead || !f.launched) return []; const out = [];
+  for (const j of C.check(c, f, walking)) {
+    const was = size(c), r = { j, got: j.got, rent: rent(owned(fleet)), bonus: 0, next: null, grew: null }; note(c, j.got, `${client(j.who0).name}: ${j.text}`); c.jobs++; c.fans[j.who0] = Math.min(5, +((c.fans[j.who0] || 0) + 0.5).toFixed(1));
+    if (r.rent) pay(c, r.rent, 'From what you own in space');
+    if (j.prog && c.plan) { const p = plan(j.prog); if (++c.plan.i >= p.steps.length) { r.bonus = p.bonus; pay(c, p.bonus, `Finished: ${p.name}`); c.did.push(p.id); c.plan = null; } else r.next = stepIn(c, f.t); }
+    c.sum += j.pay + r.rent + r.bonus; if (c.debt > 0) { const n = Math.min(c.debt, Math.round((j.got + r.rent + r.bonus) / 2)); c.debt -= n; pay(c, -n, 'Paid back to the bank'); r.back = n; }
+    if (size(c) > was) { r.grew = SIZES[size(c)][1]; } out.push(r);
+  }
+  if (out.length) offers(c); return out;
+}
+const api = { CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay };
+if (typeof module !== 'undefined') module.exports = api; root.Firm = api;
+})(typeof window !== 'undefined' ? window : globalThis);

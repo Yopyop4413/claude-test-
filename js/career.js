@@ -82,7 +82,7 @@ function makeJob(c) {
   if (k === 'mine') return { id, k, w: s, pay: PAY(Math.round(780 * far(s))), text: `Make 10 t of fuel on ${the(BODIES[idx(s)])}` };
   return { id, k, w: s, pay: PAY(Math.round(720 * far(s))), text: `Walk on ${the(BODIES[idx(s)])}` };
 }
-function offers(c) { for (let i = 0; c.offers.length < 4 && i < 40; i++) { const j = makeJob(c); j.pay = Math.round(j.pay * (0.9 + (c.rep ?? 20) / 200) / 5) * 5; if (![...c.offers, ...c.taken].some(q => q.text === j.text || q.k === j.k && ['orbit', 'dock', 'home', 'polar', 'air', 'station', 'stock', 'rescue', 'grab', 'milk', 'rock', 'stay', 'high'].includes(j.k))) c.offers.push(j); } return c.offers; }
+function offers(c) { for (let i = 0; c.offers.length < (c.slots || 4) && i < 40; i++) { const j = makeJob(c); j.pay = Math.round(j.pay * (0.9 + (c.rep ?? 20) / 200) / 5) * 5; if (![...c.offers, ...c.taken].some(q => q.text === j.text || q.k === j.k && ['orbit', 'dock', 'home', 'polar', 'air', 'station', 'stock', 'rescue', 'grab', 'milk', 'rock', 'stay', 'high'].includes(j.k))) c.offers.push(j); } return c.offers; }
 function take(c, id, t) { const i = c.offers.findIndex(j => j.id === id); if (i < 0 || c.taken.length >= cap(c, 'mission')) return false; const j = c.offers.splice(i, 1)[0]; j.t = t; j.adv = Math.round(j.pay * 0.2); c.money += j.adv; c.taken.push(j); offers(c); return true; }
 function drop(c, id) { const j = c.taken.find(q => q.id === id); if (!j) return; c.money -= j.adv; trust(c, -4); c.taken = c.taken.filter(q => q !== j); offers(c); }
 function met(j, f, walking) {

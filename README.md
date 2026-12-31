@@ -71,6 +71,6 @@ In a browser on Windows, C lowers the throttle instead of Ctrl, because Ctrl+W w
 
 **Tests**, each group in parallel:
 
-    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back fuel hurry build condor free route 'route far near' 'route far hot' 'route far big' 'route far small'; do node test/sim.test.js $m & done; wait; node test/plan.test.js
-    for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky bars backs free L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
+    for m in math orbit moon mars dock land career worlds stars gear tilt plane parts freight station guide back fuel hurry build condor free firm route 'route far near' 'route far hot' 'route far big' 'route far small'; do node test/sim.test.js $m & done; wait; node test/plan.test.js
+    for h in a b c d e f g h i j k l count jobs mail m1 m2 m3 n o p q r s t u v w x y z sky bars backs free firm L1 L2 L3 L4 L5 L6 L7 L8 L9 L10; do node test/play.js <picture folder> $h & done; wait   # needs Playwright
     node test/monkey.js 1 60 orbit <picture folder>   # random buttons; also yard, moon, career, plane

@@ -153,6 +153,27 @@ if (what === 'free') {         // free play: medals, deliveries, starting anywhe
   for (let l = 0; l < 3; l++) { F.level(p, l); A.equal(p.post.offers.length, 4); A(!JSON.stringify(p.post.offers).includes('undefined')); }
   console.log('free ok');
 }
+if (what === 'firm') {         // a company in free play: contracts, projects, upgrades, loans, and things that pay
+  const F = require('../js/firm.js'), D = a => a.split(' ').map(id => ({ id })), c = F.found('Test & Co', 'radio'), cash = () => c.book.reduce((a, q) => a + q.n, 0);
+  A.equal(c.offers.length, 4); A(c.offers.every(j => F.client(j.who0) && j.pay > 0)); A.equal(c.money, 250); A(!/deadline|undefined/.test(JSON.stringify(c)));
+  const f = new Flight(D('chute pod shield ring tankM condor'), null, 1e6); f.setAuto('ascend'); for (let i = 0; i < 60 * 900 && f.auto; i++) { f.advance(1 / 60); f.events.length = 0; } for (let i = 0; i < 200; i++) f.advance(1 / 60); A(!f.dead);
+  const give = (j, g = f, fleet = []) => { c.taken.push({ id: 't' + Math.random(), t: 0, adv: 0, pay: 100, who0: 'trip', text: 'x', ...j }); return F.check(c, g, false, fleet); };
+  let m = c.money, r = give({ k: 'orbit', lo: 100, hi: 400, who0: 'radio' }); A.equal(r.length, 1); A.equal(c.money, m + 100); A.equal(c.fans.radio, 2.5); A.equal(c.jobs, 1); A.equal(F.check(c, f, false, []).length, 0, 'paid once');
+  { const g = new Flight(null, f.save()); g.placed = true; A.equal(give({ k: 'orbit', lo: 100, hi: 400 }, g).length, 0, 'starting there earns nothing'); c.taken = []; }
+  // a year later it is still there and still pays: nothing is on a clock
+  { const g = new Flight(null, f.save()); g.t += 86400 * 400; c.taken = []; A.equal(give({ k: 'orbit', lo: 100, hi: 400 }, g).length, 1); }
+  // satellites and mines pay each time a contract is finished
+  { const sat = new Flight(D('chick'), null, 1e6); Object.assign(sat, { launched: true, landed: false }); sat.pos = f.pos; sat.vel = f.vel; const recs = [1, 2].map(i => ({ id: 's' + i, name: 'Pocket satellite ' + i, s: sat.save() })), mine = new Flight(D('pod drill tankS'), null, 1e6); mine.place(2, true); mine.placed = false; recs.push({ id: 'm', name: 'Digger', s: mine.save() }); const own = F.owned(recs); console.log('   owned', JSON.stringify(own)); A.deepEqual(own, { sat: 2, hub: 0, mine: 1 }); A.equal(F.rent(own), 26); m = c.money; give({ k: 'orbit', lo: 100, hi: 400 }, f, recs); A.equal(c.money, m + 126); recs[0].s.placed = true; A.equal(F.owned(recs).sat, 1); }
+  // upgrades
+  c.money = 5000; const n0 = F.price(c, 100); for (const q of F.BUY) for (let i = 0; i < 3; i++) A(F.buy(c, q.id) || c.money < q.cost[i]); c.money = 9999; for (const q of F.BUY) for (let i = 0; i < 3; i++) F.buy(c, q.id); A.equal(n0, 100); A.equal(F.price(c, 100), 70); A.equal(F.cover(c, 100), 90); A.equal(c.offers.length, 7); A(!F.buy(c, 'shop')); { const all = S.priceOf(f.design || D('chute pod shield ring tankM condor')); A(F.salvage(f, c) <= F.price(c, all) + 1e-6, 'coming home never earns more than the rocket cost'); }
+  // loan: half of what comes in pays it back
+  c.money = 20; A(F.borrow(c)); A(!F.borrow(c)); A.equal(c.money, 220); r = give({ k: 'orbit', lo: 100, hi: 400 }); A.equal(c.debt, 150); A.equal(c.money, 270);
+  // a big project walks through its steps and pays a bonus
+  c.jobs = 20; c.taken = []; A(F.begin(c, 'air', f.t)); A(!F.begin(c, 'moon', f.t), 'one at a time'); for (let i = 0; i < 3; i++) { A.equal(c.plan.i, i); const j = c.taken.find(j => j.prog); Object.assign(j, { k: 'orbit', lo: 100, hi: 400, t: 0 }); r = F.check(c, f, false, []); A.equal(r.length, 1); A.equal(!!r[0].next, i < 2); } A.equal(r[0].bonus, 500); A(c.did.includes('air') && !c.plan && !c.taken.length); A(!F.begin(c, 'air', 0));
+  for (const p of F.PLANS) { A(F.client(p.who)); for (const s of p.steps) A(s.text && s.pay > 0 && (!s.w || B.some(b => b.id === s.w))); } F.begin(c, 'moon', f.t); F.drop(c, c.taken[0].id); A(!c.plan && !c.taken.length);
+  { const j = c.offers[0]; m = c.money; F.take(c, j.id, f.t); A.equal(c.money, m + j.adv); F.drop(c, j.id); A.equal(c.money, m); A(c.offers.length === 7); } A(c.book.length <= 14); const s = JSON.parse(JSON.stringify(c)); F.offers(s); A.equal(s.taken.length, 0);
+  console.log('firm ok');
+}
 if (what === 'condor') {       // the fusion torch: 5 g at most, there and back on a sip, and soft landings with or without air
   const D = legs => [{ id: 'chute' }, { id: 'pod' }, { id: 'tankG', side: { legs } }, { id: 'condor' }], full = 220, go = (f, n) => { let mg = 0; for (let i = 0; i < 60 * n && f.auto && !f.dead && !(f.landed && f.launched); i++) { f.advance(1 / 60); mg = Math.max(mg, f.gf); f.events.length = 0; } return mg; };
   { const st = S.stats(D(4)); A(st.dv > 6e4 && st.stages[0].peak <= 5 && st.stages[0].twr <= 5); const all = Object.values(S.PARTS).filter(p => p.kind === 'engine' && !p.star && !p.J && !p.custom && p.id !== 'condor'); A(all.every(p => p.F < S.PARTS.condor.F && p.isp < S.PARTS.condor.isp), 'nothing else is stronger or goes further'); }

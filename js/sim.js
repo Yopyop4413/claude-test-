@@ -830,7 +830,7 @@ class Flight {
   get freight() { const o = {}; for (const { i } of this.holds) for (const k in i.load) if (i.load[k]) o[k] = (o[k] || 0) + i.load[k]; return o; }
   setDoors(v) { if (!this.holds.length) return false; if (v && (this.shell || this.q > 2)) { this.events.push({ type: 'say', text: this.shell ? 'Open the fairing first.' : 'Too much wind to open the doors. Slow down or climb.' }); return false; } this.doors = v; this.events.push({ type: 'doors', v }); return true; }
   spawn(name, design, set) {           // something we carried becomes a ship of its own
-    const f = new Flight(design, null, this.t, { bay: 'yard' }), n = this.others.filter(o => o.name.startsWith(name)).length; Object.assign(f, { launched: true, thr: 0, body: this.body, label: n ? `${name} ${n + 1}` : name }); set(f); f.holdDir = [...f.nose]; f.pow = f.kit.cap;
+    const f = new Flight(design, null, this.t, { bay: 'yard' }), n = this.others.filter(o => o.name.startsWith(name)).length; Object.assign(f, { launched: true, thr: 0, body: this.body, placed: this.placed, label: n ? `${name} ${n + 1}` : name }); set(f); f.holdDir = [...f.nose]; f.pow = f.kit.cap;
     const rec = { id: 'r' + Math.random().toString(36).slice(2, 10), name: f.label, s: strip(f) }; this.others.push(rec); this.events.push({ type: 'release', rec }); return rec;
   }
   unload(k) {

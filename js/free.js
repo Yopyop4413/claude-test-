@@ -29,7 +29,7 @@ const medal = (q, v) => v == null ? 0 : q.m.filter(m => q.low ? v <= m : v >= m)
 const RANKS = [[0, 'Trainee'], [4, 'Letter carrier'], [10, 'Courier'], [18, 'Route captain'], [28, 'Postmaster'], [40, 'Postmaster general'], [45, 'Legend of Farpost']];
 const points = best => LIST.reduce((a, q) => a + medal(q, best[q.id]), 0), rank = n => RANKS.filter(r => n >= r[0]).pop()[1];
 const RULES = [{ id: 'fuel', name: 'Endless fuel', d: 'Engines, thrusters and batteries never run down. Side boosters still burn out.', easy: 1 }, { id: 'tough', name: 'Tough ships', d: 'Wind, heat and hard turns do no damage, and landings can be five times harder.', easy: 1 }, { id: 'wear', name: 'Breakdowns', d: 'Things go wrong on the way. Fix them before they cost you the ship.' }];
-const fresh = () => ({ best: {}, pin: null, rules: {}, far: 0, won: 0, post: null });
+const fresh = () => ({ best: {}, pin: null, rules: {}, far: 0, won: 0, post: null, firm: null });
 // random deliveries use the jobs from careers, with everything researched and no money
 const LEVELS = [['Close to home', 3], ['Planets', 10], ['Anywhere', 17]];
 function board(p) { const c = p.post ||= { ...C.fresh(), tech: C.TECH.map(t => t.id).filter(k => k !== 'stars'), lv: undefined }; c.done = LEVELS[p.far][1]; C.offers(c); return c; }
