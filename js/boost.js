@@ -10,7 +10,7 @@ class Booster extends Flight {
     const s = this.secs[0]; s.minT = Math.min(s.minT || 0.4, 0.06, s.dry * 5 / s.F); s.lit = false; s.hold = false; this.spot0 = spot; this.name = name; this.wait = 3; this.track = null;   // a cluster lands on just a few of its engines
   }
   goal() {} say() {} canRail() { return false; }
-  get wind() { return { R: this.secs[0].r, n: 0, y: 0, L: 10 }; }                    // the fins near the top keep it steady tail first
+  get wind() { const R = this.secs[0].r, A = Math.PI * R * R; return { R, A, n: 0, y: 0, L: 10, step: 0, bump: 0, lifts: [], drags: [{ still: A * 0.28, fast: A, base: 0 }], off: [[0, 0, 0], [0, 0, 0]] }; }                    // the fins near the top keep it steady tail first
   turnPower() { return 0.2; }
   get flapping() { return false; }
   get target0() { return dirAt(LANDING.x + this.spot0[0], LANDING.z + this.spot0[1]); }

@@ -411,7 +411,7 @@ function makePart(q) {
 const fit = (design, i) => { const at = k => design[k] && PARTS[design[k].id]; let a = i + 1; while (at(a)?.kind === 'ring' || at(a)?.clam) a++; if (at(a)) return at(a).r; a = i - 1; while (at(a)?.kind === 'ring' || at(a)?.clam) a--; return (at(a) || PARTS[design[i].id]).r; };
 // how far side parts stick out, for the fairing that has to clear them
 const REACH = { legs: 2.3, fins: 2.65, wheels: 1.2, sails: 0.4, rtg: 0.8, whip: 0.8, dish: 1.9, lamp: 1.1, packs: 0.6, stamps: 0.1, hose: 0.6, flaps: 0.3 };
-const BUMP = { dish: 6, lamp: 1, hose: 0.3, hub: 7, annex: 7, truss: 9, sails: 0.8, rtg: 0.5, whip: 0.2 };      // square metres of drag
+const BUMP = { dish: 6, lamp: 1, hose: 0.3, hub: 7, annex: 7, truss: 9, sails: 0.8, rtg: 0.5, whip: 0.2, legs: 0.25, wheels: 0.6, packs: 0.15 }, OUT = { dish: 1.6, sails: 2.5, legs: 0.6, wheels: 0.8, rtg: 0.6, whip: 0.2, lamp: 0.3, hose: 0.3, packs: 0.3 };      // square metres of drag, and how far out it sits
 const shellOf = (design, i, r, y) => {      // the shell a clamshell base carries: y is where it starts
   const up = design.slice(0, i); if (!up.length) return null;
   const R = Math.max(r, ...up.map((d, k) => (PARTS[d.id].kind === 'ring' ? r : PARTS[d.id].r) + Math.max(0.2, ...Object.keys(d.side || {}).filter(q => d.side[q]).map(q => (REACH[q] || 0) + 0.15)))), L = up.reduce((a, d) => a + PARTS[d.id].h, 0) + 0.3, h = L + R * 1.6;
@@ -570,17 +570,44 @@ function reroot(rec, id) {
 
 // Where the air pushes, and how hard, for small angles: the slender-body and fin sums that real rocket designers start with.
 const FIN = { span: 2.6, area: 2.457 };
+// Where a side part stands round the hull before anyone turns it
+const stand = (k, n, side) => ({ stamps: 0.55, flaps: 0.3, rtg: 2.5, whip: -0.95, dish: 0.8, lamp: 2, hose: 1.6 })[k] || (k === 'kettles' ? 0 : k === 'sails' ? side.kettles ? Math.PI / 2 : 0 : k === 'legs' || k === 'wheels' ? Math.PI / 4 : n === 4 && side.kettles ? Math.PI / 4 : 0);
+// The extra drag near and past the speed of sound, where the air piles up into shock waves
+const wave = M => 0.34 * Math.exp(-(((M - 1.15) / 0.35) ** 2)) + (M > 1.15 ? 0.1 * Math.min(1, 2 / M) : 0);
+// Everything the wind can get hold of. lifts: sideways push for a lean of one radian, times the frontal area, and where. drags: what holds it back, where, and how far off the middle.
 function aero(secs) {
-  const shell = shellIn(secs), all = secs.filter(s => !(s.mate && across(s) > 0.5)).flatMap(s => s.items.map(i => ({ ...i, p: PARTS[i.id] }))).sort((a, b) => b.y - a.y).filter(i => !shell || i.y < shell.y), R = Math.max(shell ? shell.r : 0, ...all.map(i => i.r)), top = crown(secs), y0 = secs[0].y0, L = top - y0; let n = 0, m = 0, r = 0;
-  const add = (c, y) => { n += c; m += c * y; };
-  if (shell) { add(2 * (shell.r / R) ** 2, shell.y + shell.h - shell.r * 0.75); r = shell.r; }
-  for (const i of all) { if (i.p.kind !== 'engine' && Math.abs(i.r - r) > 0.01) { add(2 * (i.r ** 2 - r ** 2) / R ** 2, i.y + i.h / 2 - (r ? 0 : i.p.kind === 'nose' ? i.h * 0.5 : i.h * 0.2)); r = i.r; }
-    const f = i.side.fins; if (f) add((1 + i.r / (i.r + FIN.span)) * 4 * f * (FIN.span / (2 * i.r)) ** 2 / FIN.area * (i.r / R) ** 2, i.y + BASEY.fins(i.h) + (+i.t?.y?.fins || 0) - 0.6);
-    if (i.side.tail) add(2.5 * i.side.tail * (1.85 / R) ** 2, i.y + BASEY.tail(i.h)); }
-  for (const s of secs) if (s.mate && across(s) > 0.5 && !shell) add(1.1 * broad(s) / (Math.PI * R * R) * 0.07, (s.y0 + s.y1) / 2);
-  add(1.1 * 2 * R * L * 0.8 / (Math.PI * R * R) * 0.07, (top + y0) / 2);          // the long body itself, leaning about 4 degrees
-  const s = secs[0]; if (s.kn && !s.kgone) { const k = KB(s); add(s.kn * 2 * (k.r / R) ** 2, s.ky + k.h * 0.45); }
-  return { n, y: n ? m / n : 0, R, L };
+  const shell = shellIn(secs), all = secs.filter(s => !(s.mate && across(s) > 0.5)).flatMap(s => s.items.map(i => ({ ...i, p: PARTS[i.id] }))).sort((a, b) => b.y - a.y).filter(i => !shell || i.y < shell.y), R = Math.max(shell ? shell.r : 0, ...all.map(i => i.r)), top = crown(secs), y0 = secs[0].y0, L = top - y0, A = Math.PI * R * R, lifts = [], drags = []; let r = 0, step = 0;
+  const add = (c, y, k) => lifts.push({ c, y, k }), pull = (name, idx, y, o) => drags.push({ name, idx, y, x: 0, z: 0, still: 0, fast: 0, base: 0, ...o });
+  const round = (i, k, n, d, one) => { for (let q = 0; q < n; q++) { const a = q / n * TAU + turnOf(i, k) + stand(k, n, i.side); one(Math.cos(a) * d, -Math.sin(a) * d); } }, at = (i, k) => i.y + (BASEY[k]?.(i.h) || 0) + (+i.t?.y?.[k] || 0);
+  if (shell) { add(2 * (shell.r / R) ** 2, shell.y + shell.h - shell.r * 0.75, 'nose'); r = shell.r; pull('Fairing', -1, shell.y + shell.h, { still: Math.PI * r * r * 0.05 + TAU * r * shell.h * 0.002, fast: Math.PI * r * r * 0.5 }); }
+  for (const i of all) {
+    if (i.p.kind !== 'engine' && Math.abs(i.r - r) > 0.01) { add(2 * (i.r ** 2 - r ** 2) / R ** 2, i.y + i.h / 2 - (r ? 0 : i.p.kind === 'nose' ? i.h * 0.5 : i.h * 0.2), r ? 'step' : 'nose'); const dA = Math.PI * Math.abs(i.r ** 2 - r ** 2);
+      if (!r) { const [q, f] = i.p.kind === 'nose' ? [0.1, 0.9] : i.id === 'cockpit' ? [0.04, 0.45] : [0.3, 1.6]; pull(i.p.name, i.idx, i.y + i.h / 2, { still: dA * q, fast: dA * f }); } else { step += i.r > r ? dA / A : 0; pull(i.r > r ? 'Wider shoulder' : 'Narrower waist', i.idx, i.y + i.h / 2, { still: dA * (i.r > r ? 0.12 : 0.05), fast: dA * (i.r > r ? 0.5 : 0.1) }); } r = i.r; }
+    pull(i.p.name, i.idx, i.y, { still: TAU * i.r * i.h * 0.002, skin: 1 }); if (BUMP[i.id]) pull(i.p.name, i.idx, i.y, { still: BUMP[i.id], bump: 1 });
+    const f = i.side.fins; if (f) add((1 + i.r / (i.r + FIN.span)) * 4 * f * (FIN.span / (2 * i.r)) ** 2 / FIN.area * (i.r / R) ** 2, at(i, 'fins') - 0.6, 'fin');
+    if (i.side.tail) add(2.5 * i.side.tail * (1.85 / R) ** 2, at(i, 'tail'), 'fin');
+    for (const k in i.side) { const n = i.side[k]; if (!n) continue; if (k === 'fins') round(i, k, n, i.r + 1.2, (x, z) => pull(PARTS.fins.name, i.idx, at(i, k), { x, z, slot: k, still: FIN.area * 0.014, fast: FIN.area * 0.07 })); else if (BUMP[k]) round(i, k, n, i.r + (OUT[k] || 0.3), (x, z) => pull(PARTS[k].name, i.idx, at(i, k), { x, z, slot: k, still: BUMP[k], bump: 1 })); }
+  }
+  let wa = 0, wy = 0; for (const i of all) for (const [k, c, w] of [['wings', -0.7, 1], ['delta', -1.6, 1], ['tail', -0.6, 0.8]]) if (i.side[k]) { const a = i.side[k] * PARTS[k].area * w; wa += a; wy += a * (at(i, k) + c); }      // where the wings and tail push, all together
+  pull('Flat tail end', -1, y0, { base: A * 0.08, fast: A * 0.12 });
+  for (const s of secs) if (s.mate && !shell) { if (across(s) > 0.5) add(1.1 * broad(s) / A * 0.07, (s.y0 + s.y1) / 2, 'body'); pull(s.mate.name || 'Docked ship', -1, (s.y0 + s.y1) / 2, { still: broad(s) * 0.8, bump: 1 }); }
+  add(1.1 * 2 * R * L * 0.8 / A * 0.07, (top + y0) / 2, 'body');          // the long body itself, leaning about 4 degrees
+  const s = secs[0]; if (s.kn && !s.kgone) { const k = KB(s), B = Math.PI * k.r ** 2, i = s.items.find(q => q.side.kettles); add(s.kn * 2 * (k.r / R) ** 2, s.ky + k.h * 0.45, 'nose'); if (i) round(i, 'kettles', s.kn, i.r + k.r + 0.3, (x, z) => pull(k.name, i.idx, s.ky, { x, z, slot: 'kettles', still: B * 0.1 + TAU * k.r * k.h * 0.002, base: B * 0.08, fast: B * 1.05 })); }
+  const n = lifts.reduce((a, q) => a + q.c, 0), m = lifts.reduce((a, q) => a + q.c * q.y, 0); return { n, y: n ? m / n : 0, wing: wa ? wy / wa : null, R, L, A, mid: (top + y0) / 2, lifts, drags, step, bump: drags.reduce((a, q) => a + (q.bump ? q.still : 0), 0), off: ['x', 'z'].map(k => drags.map(q => [q[k] * q.still, q[k] * q.fast, q[k] * q.base]).reduce((a, q) => a.map((v, n) => v + q[n]), [0, 0, 0])) };
+}
+// Fins bite harder close to the speed of sound, and less past it
+const bite = M => M < 0.8 ? 1 / Math.sqrt(1 - M * M) : M < 1.2 ? 1.667 : Math.min(1.667, 1.6 / Math.sqrt(M * M - 0.44) * 1.04);
+// The push of the air on one ship: speed as a Mach number, a lean in radians, engine on or off. Areas in square metres, so times q they are kN.
+function airOn(W, M, lean, on, com) {
+  const w = wave(M), c = Math.cos(lean), s = Math.abs(Math.sin(lean)), f = bite(M), b = on ? 0.4 : 1, hold = q => q.still + q.fast * w + q.base * b, nose = c > 0 ? W.drags.reduce((a, q) => a + hold(q), 0) : 0; let n = 0, t = 0, d = 0;
+  for (const q of W.lifts) { const k = q.c * (q.k === 'fin' ? f : 1); if (q.k !== 'body' && (c > 0 || q.k === 'fin')) n += k; t += k * (com - q.y); d += k * (com - q.y) ** 2; }
+  const cross = W.L * W.R * 2.2 * s * s, side = W.A * n * s * Math.abs(c) + cross, back = c > 0 ? nose * c : (W.A * 1.35 + W.bump) * Math.max(-c, 0);
+  return { back, side, turn: W.A * t, damp: W.A * d, hold, off: W.off.map(q => c > 0 ? q[0] + q[1] * w + q[2] * b : 0), cp: W.lifts.reduce((a, q) => a + q.c * (q.k === 'fin' ? f : 1) * q.y, 0) / Math.max(1e-6, W.lifts.reduce((a, q) => a + q.c * (q.k === 'fin' ? f : 1), 0)) };
+}
+// Wings: lift and the drag it costs, both as areas. Close to the ground the air cannot curl round the wingtips, so the wing drags less.
+function wingOn(S, al, M, agl) {
+  const fast = 1 / (M > 1.1 ? Math.sqrt(M * M - 0.21) : 1), cl = Math.cos(al) > 0 ? (Math.abs(al) < 0.29 ? 3.8 * al * fast : 0.75 * Math.sin(2 * al)) : 0.5 * Math.sin(2 * al), hb = Math.max(0.05, agl / Math.sqrt(S * 4)) * 16, cushion = hb * hb / (1 + hb * hb);
+  return { up: S * cl, back: S * (0.009 + 0.09 * cl * cl * cushion / fast + (M > 0.95 ? 0.012 * fast : 0) + 1.3 * Math.max(0, Math.abs(Math.sin(al)) - 0.28)) };
 }
 // Burn by burn: what a stage's engines, boosters and drop tanks do together. p is air pressure, 1 at sea level.
 function burns(s, m0, p = 0) {
@@ -792,7 +819,7 @@ class Flight {
     const l = this.roll * h, to = unit(add(this.spot, cross3(...this.rest), l / b.R)), at = q => height(b, ...q); if (b.sea && rawHeight(b, ...to) < 0 || Math.abs(at(to) - at(this.spot)) > Math.abs(l) * 0.8 + 0.01) { this.roll = 0; return; }
     this.spot = to; this.rest = [to, square(this.rest[1], to)]; this.odo += l; if (this.body !== HOME && Math.abs(this.odo) > 1000) this.goal('drive');
   }
-  save() { const o = {}; for (const k in this) if (!['events', 'input', 'rail', 'others', 'eager', 'pick', 'sub', 'slide'].includes(k)) o[k] = this[k]; return JSON.parse(JSON.stringify(o)); }
+  save() { const o = {}; for (const k in this) if (!['events', 'input', 'rail', 'others', 'eager', 'pick', 'sub', 'slide', 'buff'].includes(k)) o[k] = this[k]; return JSON.parse(JSON.stringify(o)); }
   get b() { return BODIES[this.body]; }
   get spin() { return (this.b.w || 0) * this.t; }           // how far this world has turned
   get pos() { return [this.x, this.y, this.z]; }
@@ -886,7 +913,7 @@ class Flight {
     this.events.push({ type: 'dock', id: rec.id, name: rec.name, n: joined(this.secs), brought }); this.goal('dock'); if (rec.s.secs.some(s => s.items.some(i => PARTS[i.id].rock))) this.goal('rock'); if (joined(this.secs) > 2) this.goal('station');
   }
   get rough() {                        // gear that sticks out into the wind, unless a fairing covers it
-    const q = this.shell, key = this.secs.length + ':' + !!q; if (!this._r || this._r.key !== key) { let a = 0; for (const s of this.secs) if (s.mate && !q) a += broad(s) * 0.8; for (const s of this.secs) for (const i of s.items) if (!q || i.y < q.y) a += (BUMP[i.id] || 0) + Object.keys(i.side).reduce((n, k) => n + i.side[k] * (BUMP[k] || 0), 0); Object.defineProperty(this, '_r', { value: { key, a }, configurable: true, writable: true, enumerable: false }); } return this._r.a;
+    return this.wind.bump;
   }
   // The spent engine under a piece that has arrived: drop it, and the port behind it is free.
   get tail() { const l = own(this.secs); return this.mates.length > 0 && !this.landed && l.length > 1 && !l[1].F && l[0].items.some(i => PARTS[i.id].kind === 'engine'); }
@@ -1101,8 +1128,9 @@ class Flight {
     else { this.braking = false; const T = this.heading(), c = cross3(this.nose, T), s = len(c), e = Math.atan2(s, dot(this.nose, T)); if (e > 1e-9) { const k = s > 1e-6 ? mul(c, 1 / s) : this.roof, v = Math.min(Math.sqrt(2 * A * e) * 0.6, top, e * 1.2); want = [dot(k, this.right) * v, dot(k, this.roof) * v, 0]; } }
     if (active) for (let i = 0; i < 3; i++) this.om[i] += clamp(want[i] - this.om[i], -A * dt * (i > 1 ? 3 : 1), A * dt * (i > 1 ? 3 : 1));
     if (rho > 0 && w.v > 5) {
-      const s = this.secs, blunt = s[0].shield && !s[0].F, t = cross3(this.nose, mul(xyz(w), 1 / w.v)), W = this.wind, k = clamp(blunt ? -1.44 * q * W.R / this.mass : this.tipping(q), -1.2, 1.2) * dt;
-      this.om[0] += dot(t, this.right) * k; this.om[1] += dot(t, this.roof) * k;
+      const s = this.secs, blunt = s[0].shield && !s[0].F, t = cross3(this.nose, mul(xyz(w), 1 / w.v)), W = this.wind, I0 = 12 / (this.mass * W.L ** 2), F = airOn(W, this.mach || 0, dot(this.nose, xyz(w)) < 0 ? 3 : 0.05, this.lvl > 0.05, comOf(s)), k = clamp(blunt ? -1.44 * q * W.R / this.mass : q * F.turn * I0, -1.2, 1.2) * dt, slow = Math.exp(-Math.min(4, q * F.damp * I0 / w.v) * dt);
+      this.om[0] += dot(t, this.right) * k; this.om[1] += dot(t, this.roof) * k; this.om[0] *= slow; this.om[1] *= slow;
+      if (!blunt && this.chute !== 2) { const o = clamp(q * F.off[1] * I0, -0.3, 0.3), p = clamp(q * F.off[0] * I0, -0.3, 0.3); this.om[0] += o * dt; this.om[1] -= p * dt; const j = (this.buff || 0) * 0.02 * dt; this.om[0] += j * Math.sin(this.met * 41); this.om[1] += j * Math.sin(this.met * 53 + 1); }      // lopsided drag pulls the nose round, and buffeting shakes it
       if ((blunt && q > 0.05) || this.chute === 2) this.om = mul(this.om, Math.exp(-1.5 * dt));
     }
     this.swing(dt);
@@ -1110,7 +1138,7 @@ class Flight {
   // Wings in the wind. The computer turns your keys into turn rates, and holds pitch and bank when you let go.
   // A and D bank into a turn and level out again; Q and E roll freely.
   wingFly(dt, q, w) {
-    const I = this.input, W = xyz(w), u = dot(W, this.nose), n = dot(W, this.roof), al = Math.atan2(-n, u), be = Math.atan2(dot(W, this.right), Math.abs(u) + 1), th = this.lean, ph = this.tip, g = this.b.mu / this.r ** 2, tail = this.secs.some(s => s.tail);
+    const I = this.input, W = xyz(w), u = dot(W, this.nose), n = dot(W, this.roof), al = Math.atan2(-n, u), be = Math.atan2(dot(W, this.right), Math.abs(u) + 1), th = this.lean, ph = this.tip, g = this.b.mu / this.r ** 2, tail = this.secs.some(s => s.tail), W0 = this.wind, seat = W0.wing === null ? 0 : (comOf(this.secs) - W0.wing) / (0.25 * W0.L), slip = clamp((-seat - 0.5) / 0.7, 0, 1), heavy = clamp((seat - 1) / 1.5, 0, 1);      // wings far ahead of the weight want to swap ends, wings far behind it are slow to answer
     if (!this.flown) { this.th = th; this.bank = 0; } this.flown = 1;
     const cp = Math.cos(ph), ps = g * Math.tan(clamp(ph, -1.2, 1.2)) / Math.max(w.v, 40), ct = Math.cos(th), off = this.sas === 'off'; let P, R;
     if (I.pitch || off) { P = I.pitch * 0.5; this.th = th; } else P = clamp((this.th - th) * 1.6, -0.35, 0.35) / (Math.abs(cp) < 0.35 ? Math.sign(cp || 1) * 0.35 : cp);
@@ -1118,7 +1146,7 @@ class Flight {
     if (I.turn && !this.auto && !I.roll) this.bank = 0;
     if (!off) P += ps * Math.sin(ph) * ct;
     const lim = Math.min(0.25, 55 * this.mass / (q * this.area * 3.8)); P = clamp(P, (-0.1 - al) * 3, (lim - al) * 3);     // never past the stall, or past 5.5 g
-    const Y = -be * 2 - (off ? 0 : ps * cp * ct), A = (0.07 + Math.min(3, q * 0.16) * (tail ? 1 : 0.3)) * dt * (1 + 0.06 * (this.skill.pilot || 0)); [P, Y, R].forEach((v, i) => this.om[i] += clamp(v - this.om[i], -A * (i > 1 ? 1.6 : 1), A * (i > 1 ? 1.6 : 1)));
+    const Y = -be * 2 - (off ? 0 : ps * cp * ct), A = (0.07 + Math.min(3, q * 0.16) * (tail ? 1 : 0.3)) * dt * (1 - 0.5 * heavy) * (1 + 0.06 * (this.skill.pilot || 0)); if (slip) this.om[0] += Math.min(3, q * 0.16) * 14 * slip * clamp(al, -0.5, 0.5) * dt; [P, Y, R].forEach((v, i) => this.om[i] += clamp(v - this.om[i], -A * (i > 1 ? 1.6 : 1), A * (i > 1 ? 1.6 : 1)));
     this.holdDir = [...this.nose]; this.swing(dt); this.stall = al > 0.24;
   }
   taxi(dt, q, v) {                     // on the wheels: steer with A and D, and lift the nose once there is wind over the tail
@@ -1207,17 +1235,16 @@ class Flight {
     const rho = this.rho(), w = this.air, v = w.v; let D = [0, 0, 0]; this.drag = 0;
     if (rho > 0 && v > 0.01) {
       const shell = this.shell, L = crown(this.secs) - s.y0, R = Math.max(shell ? shell.r : 0, ...this.secs.map(z => z.r)), W = xyz(w), V = mul(W, 1 / v), aoa = angle(this.nose, V), M = v / soundAt(b, this.alt), tip = this.secs[this.secs.length - 1].items[0].id;
-      // drag climbs sharply through the speed of sound, then eases off
-      const cd = (0.28 + 0.34 * Math.exp(-(((M - 1.15) / 0.35) ** 2)) + (M > 1.15 ? 0.1 : 0)) * (shell ? 0.6 : tip === 'cockpit' ? 0.5 : PARTS[tip].kind === 'nose' ? 1 : 1.7);
-      let cda = Math.PI * R * R * (Math.cos(aoa) > 0 ? cd : 1.35) + L * R * 2.2 * Math.sin(aoa) ** 2 + (s.kn && !s.kgone ? s.kn * Math.PI * KB(s).r ** 2 * cd : 0);
-      const q = 0.0005 * rho * v * v; let up = 0, fast = 1 / (M > 1.1 ? Math.sqrt(M * M - 0.21) : 1);
+      const F = airOn(this.wind, M, aoa, this.lvl > 0.05, 0); let cda = F.back;
+      const q = 0.0005 * rho * v * v; let up = 0;
+      this.buff = clamp(q / 25, 0, 1.2) * (Math.exp(-(((M - 1) / 0.12) ** 2)) * (0.35 + Math.min(1, this.wind.step)) + (S ? 0 : clamp((Math.sin(aoa) - 0.12) * 5, 0, 1)));      // shocks dancing over the hull near the speed of sound, or air tearing off a hull that leans
+      if (!S && F.side) { const n = add(mul(V, -1), this.nose, dot(V, this.nose)), l = len(n); if (l > 1e-6) D = add(D, n, q * F.side / m * dt / l / Math.max(1, 1 + q * F.side / m * dt / v)); }      // a hull that leans gets pushed sideways, like a hand out of a car window
       if (S) {                         // wings: lift across the wind, and the drag it costs
-        const al = Math.atan2(-dot(W, this.roof), dot(W, this.nose)) + 0.035, cl = Math.cos(al) > 0 ? (Math.abs(al) < 0.29 ? 3.8 * al * fast : 0.75 * Math.sin(2 * al)) : 0.5 * Math.sin(2 * al), be = dot(V, this.right); up = q * S * cl / m;
-        cda += S * (0.009 + 0.09 * cl * cl / fast + (M > 0.95 ? 0.012 * fast : 0) + 1.3 * Math.max(0, Math.abs(Math.sin(al)) - 0.28)) + (this.brakes ? 9 : 0) + (this.secs.some(z => z.gear) && this.alt < 3e3 && v < 160 ? 2.5 : 0);
+        const al = Math.atan2(-dot(W, this.roof), dot(W, this.nose)) + 0.035, foil = wingOn(S, al, M, this.agl), be = dot(V, this.right); up = q * foil.up / m; if (Math.abs(al) > 0.24) this.buff = clamp(q / 3, 0, 1);      // close to the ground the air cannot curl round the wingtips, so the wing drags less
+        cda += foil.back + (this.brakes ? 9 : 0) + (this.secs.some(z => z.gear) && this.alt < 3e3 && v < 160 ? 2.5 : 0);
         const lift = square(this.roof, V), side = square(this.right, V); D = add(mul(lift, up * dt), side, -q * (L * R * 1.4 + 20) * be / m * dt);
       }
       if (this.doors && q > 3) { this.doors = false; this.events.push({ type: 'doors', v: false }, { type: 'say', text: 'The wind is picking up. The cargo doors have closed.' }); }
-      cda += this.rough;
       if (this.flapping) cda += this.secs.reduce((a, z) => a + (z.flaps || 0), 0) * 9;
       if (this.chute === 2) { cda += this.secs.reduce((q, z) => q + z.chutes, 0) * 2600 * this.reef; const t = cross3(this.nose, mul(V, -1)), e = angle(this.nose, mul(V, -1)) / (len(t) || 1); this.om[0] += (dot(t, this.right) * e * 2 - this.om[0] * 2) * dt; this.om[1] += (dot(t, this.roof) * e * 2 - this.om[1] * 2) * dt; }
       const f = 1 / (1 + 0.0005 * rho * cda * v / m * dt); this.drag = q * cda; D = add(D, W, f - 1); this.vel = add(this.vel, D); this.q = q;
@@ -1632,6 +1659,7 @@ class Flight {
     this.floorThr(s, sink);
   }
 }
-const api = { sats, mapped, flatUnder, aids, inOrbit, every, fuelCost, burnOf, valueOf, cover, room, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, LANDING, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
+const reach = (slot, h) => { const b = BASEY[slot]?.(h) || 0, k = Math.max(h / 2, 2); return [Math.round((-k - b) * 10) / 10, Math.round((k - b) * 10) / 10]; };      // how far down and up a side part can slide on a part this tall
+const api = { aero, reach, airOn, wingOn, stand, soundAt, airAt, sats, mapped, flatUnder, aids, inOrbit, every, fuelCost, burnOf, valueOf, cover, room, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, LANDING, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

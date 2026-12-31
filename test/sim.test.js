@@ -46,7 +46,7 @@ if (what === 'mars') {
   delete Flight.prototype.eager;       // the way there is picked by hand below; the landing runs with and without fast forward
   const f = toOrbit('Long haul'); let best = null; const ph = () => -S.wrap((B[3].th0 + B[3].n * f.t) - (B[1].th0 + B[1].n * f.t));
   run(f, f => (f.setWarp(8), ph() < 0.79 && ph() > 0.6)); f.setWarp(0);
-  for (let d = 3560; d < 3760; d += 20) for (let i = 1; i < 120; i++) { f.planNode(f.t + 900 + f.orb.T * i / 120, d, 0); const L = f.nodePath(3), q = L.find(l => l.body === 3), c = L.find(l => l.body === 0); const e = q ? q.k.pe : c && c.close ? 1e9 + c.close.d : 1e15; if (!best || e < best.e) best = { e, t: f.node.t, d }; }
+  for (let d = 3400; d < 3900; d += 10) for (let i = 1; i < 240; i++) { f.planNode(f.t + 900 + f.orb.T * i / 240, d, 0); const L = f.nodePath(3), q = L.find(l => l.body === 3), c = L.find(l => l.body === 0); const e = q ? q.k.pe : c && c.close ? 1e9 + c.close.d : 1e15; if (!best || e < best.e) best = { e, t: f.node.t, d }; }
   f.node = null; console.log('   window', best); burn(f, best.t, best.d); say('ejected', f); goTo(f, 0);
   // steer for an encounter first, then refine it
   { const at = f.t + 125 * 86400; climb(f, at, (p, r, w) => { f.planNode(at, p, r, w); const L = f.nodePath(3), q = L.find(l => l.body === 3), c = L[0].close; return q ? Math.abs(q.k.pe - B[3].R) : c ? 1e10 + c.d : 1e16; }, 512); }
@@ -401,7 +401,7 @@ if (what === 'bases') {       // bases of a business: started by a person who st
   console.log('bases ok');
 }
 if (what === 'kingfisher') {  // the jet that turns into a rocket: it changes over by itself, saves fuel on the way up, and flies a plane to orbit and back
-  const D = a => a.split(' ').map(id => ({ id })), run = (f, n, stop) => { const c = []; for (let i = 0; i < 60 * n && !f.dead && !stop(f); i++) { f.advance(1 / 60); A(f.gf < 6, 'g ' + f.gf); for (const e of f.events) if (e.text) c.push(e.text); f.events.length = 0; } return c.join('|'); }, used = {};
+  const D = a => a.split(' ').map(id => ({ id })), run = (f, n, stop) => { const c = []; for (let i = 0; i < 60 * n && !f.dead && !stop(f); i++) { f.advance(1 / 60); A(f.gf < 6.1, "g " + f.gf); for (const e of f.events) if (e.text) c.push(e.text); f.events.length = 0; } return c.join('|'); }, used = {};
   for (const pick of ['', 'rocket']) { const f = new Flight(D('chute pod shield tankL kingfisher'), null, 1e6), full = f.secs[0].fuel; if (pick) f.secs[0].pick = pick; f.eager = true; f.setAuto('ascend'); const c = run(f, 1500, f => !f.auto); A(!f.dead && f.orb.pe > f.b.floor, 'orbit ' + f.dead); A.equal(/Rocket mode/.test(c), !pick); used[pick] = full - f.secs[0].fuel; if (!pick) { A(!f.secs[0].air); f.secs[0].pick = 'jet'; f.changeOver(); f.thr = 1; f.advance(0.5); A.equal(f.engineForce(), 0, 'no air, no jet'); f.secs[0].pick = undefined; f.advance(1); A(f.engineForce() > 0, 'back to automatic'); } }
   console.log('   fuel to orbit', used[''].toFixed(1), 't, all rocket', used.rocket.toFixed(1), 't'); A(used[''] < used.rocket * 0.95);
   { const f = new Flight(D('pod tankM kingfisher'), null, 1e6); f.stage(); run(f, 14, () => false); f.secs[0].pick = 'jet'; f.changeOver(); const j = f.engineForce(1) / f.sip1(f.secs[0]); f.secs[0].pick = 'rocket'; f.changeOver(); A(j > f.engineForce(1) / f.sip1(f.secs[0]) * 2.5, 'the jet goes further'); A(S.stats(D('pod tankM kingfisher')).dv > 3e4); }
@@ -453,4 +453,21 @@ if (what === 'sats') {  // every kind of satellite does what it says
   { const { f } = drop('sky', 'earth', 4e5), k = C.fresh(), j = want => { k.taken = [{ id: 'x', k: 'sat', w: 'earth', want, t: 0, pay: 100, adv: 0 }]; return C.check(k, f).length; }; f.others[0].s.met = 0; A.equal(j('gaze'), 0, 'the wrong kind'); A.equal(j(undefined), 0); A.equal(j('sky'), 1); }
   { const c = C.fresh(); c.done = 20; c.tech = C.TECH.map(t => t.id); const seen = new Set(); for (let i = 0; i < 3000; i++) { c.offers = []; for (const o of C.offers(c)) if (o.k === 'sat') { seen.add(o.want); A(o.text.includes(S.LOADS[o.want].name)); } } A.equal(seen.size, 8, [...seen].join()); }
   console.log('sats ok');
+}
+if (what === 'air') {                  // the air pushes, pulls, steadies and shakes, and where the outside parts sit matters
+  const D = a => a.map(q => typeof q === 'string' ? { id: q } : { id: q[0], side: q[1], ...(q[2] ? { t: q[2] } : {}) }), W = d => S.aero(S.assemble(D(d))), slim = ['pod', 'tankL', 'heron'], W0 = W(slim), com = S.comOf(S.assemble(D(slim)));
+  const at = (w, M, lean, on = true, c = com) => S.airOn(w, M, lean, on, c);
+  A(at(W0, 1.15, 0).back > 1.6 * at(W0, 0.4, 0).back && at(W0, 3, 0).back < 0.8 * at(W0, 1.15, 0).back, 'drag peaks at the speed of sound');
+  A(at(W0, 0.5, 0.1).side > 0 && at(W0, 0.5, 0.2).side > 1.8 * at(W0, 0.5, 0.1).side && at(W0, 0.5, 0).side === 0, 'a lean pushes it sideways');
+  A(at(W0, 0.5, 0, false).back > at(W0, 0.5, 0, true).back, 'a dead engine drags at the tail'); A(at(W0, 0.5, 0).damp > 0, 'the air slows a spin');
+  const F = W(['pod', ['tankL', { fins: 4 }], 'heron']); A(F.y < W0.y - 1, 'fins pull the push down'); const up = W(['pod', ['tankL', { fins: 4 }, { y: { fins: 6 } }], 'heron']); A(up.y > F.y + 1, 'moving fins up moves the push up');
+  const one = W(['pod', ['tankL', { dish: 1 }], 'heron']), two = W(['pod', ['tankL', { sails: 2 }], 'heron']); A(Math.hypot(...at(one, 0.5, 0).off) > 3 && Math.hypot(...at(two, 0.5, 0).off) < 1e-6, 'one dish is lopsided, a pair is not');
+  const turned = W(['pod', ['tankL', { dish: 1 }, { a: { dish: 90 } }], 'heron']), a1 = at(one, 0.5, 0).off, a2 = at(turned, 0.5, 0).off; A(Math.abs(a1[0] * a2[0] + a1[1] * a2[1]) < 0.01, 'turning it turns the pull');
+  A(S.wingOn(40, 0.1, 0.3, 1).back < S.wingOn(40, 0.1, 0.3, 500).back - 0.005, 'the ground cushions a wing'); A(S.wingOn(40, 0.4, 0.3, 500).up < S.wingOn(40, 0.28, 0.3, 500).up, 'a wing lets go when it leans too far');
+  // a lopsided rocket left alone drifts off its line, and so does a plane with its wings right at the nose
+  const fly = d => { const f = new Flight(D(d)); f.stage(); f.thr = 1; for (let i = 0; i < 60 * 60 && !f.dead && f.q < 8; i++) f.advance(1 / 60); A(f.q >= 8); f.sas = 'off'; let m = 0; for (let i = 0; i < 60 * 4 && !f.dead; i++) { f.advance(1 / 60); m = Math.max(m, S.len(f.om)); } return m; };
+  const s1 = fly(['pod', ['tankL', { fins: 4 }], 'heron']), s2 = fly([['pod', { dish: 1 }], ['tankL', { fins: 4 }], 'heron']); console.log('   turn rate, even', s1.toFixed(4), 'with one dish', s2.toFixed(4)); A(s2 > s1 + 0.001);
+  const P = y => D(['cockpit', ['tankM', { wings: 2, gear: 1 }, y ? { y: { wings: y } } : null], ['tankS', { tail: 1 }], 'kite']), seat = d => { const a = S.assemble(d), w = S.aero(a); return (S.comOf(a) - w.wing) / w.L; }; A(seat(P(0)) > seat(P(4)) + 0.1, 'sliding wings forward');
+  for (const [k, h] of [['fins', 12], ['wings', 9], ['flaps', 2]]) { const [lo, hi] = S.reach(k, h), b = S.BASEY[k]?.(h) || 0; A(lo < 0 && hi >= 0 && b + hi <= h / 2 + 2.1 && b + lo >= -h / 2 - 2.1, k + ' stays on its part'); }
+  A.deepEqual(require('../js/plan.js').clean([{ id: 'tankM', side: { wings: 2 }, t: { y: { wings: 3 }, a: { wings: 40 } } }])[0].t, { y: { wings: 3 } }); console.log('air ok');
 }

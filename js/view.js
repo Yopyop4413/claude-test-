@@ -416,13 +416,14 @@ class View {
   // the builder's balance marks: where the weight is with full and empty tanks, and where the air pushes
   marks(b) {
     if (this.bm) { this.bm.removeFromParent(); this.bm.traverse(m => { if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); this.bm = null; } if (!b || !this.body) return;
-    const g = this.bm = new T.Group(); g.position.y = -b.full; const k = this.H * 0.055 + 0.35, put = []; for (const [y, c, name, shape] of [[b.full, '#ffc05c', 'Weight, full', 0], [b.empty, '#fff', 'Weight, empty', 0], [b.air, '#8fb4ff', 'Air pushes here', 1]]) {
+    const g = this.bm = new T.Group(); g.position.y = -b.full; const k = this.H * 0.055 + 0.35, put = []; for (const [y, c, name, shape] of [[b.full, '#ffc05c', b.empty === null ? 'Weight' : 'Weight, full', 0], [b.empty, '#fff', 'Weight, empty', 0], [b.air, '#8fb4ff', 'Air pushes here', 1]]) { if (y === null) continue;
       const n = document.createElement('canvas'), x = n.getContext('2d'); n.width = 512; n.height = 80; x.font = '600 40px Barlow, system-ui, sans-serif'; const w = x.measureText(name).width; let Y = y; while (put.some(q => Math.abs(q - Y) < k * 1.05)) Y += (put.some(q => q > Y) ? -1 : 1) * k * 0.3; put.push(Y);
       x.fillStyle = 'rgba(22,24,26,.88)'; x.beginPath(); x.roundRect(110, 8, w + 32, 64, 10); x.fill(); x.fillStyle = '#f3f1ea'; x.textBaseline = 'middle'; x.fillText(name, 126, 42); x.lineWidth = 7; x.strokeStyle = '#16181a'; x.fillStyle = c; x.beginPath(); if (shape) { x.moveTo(40, 8); x.lineTo(76, 40); x.lineTo(40, 72); x.lineTo(4, 40); x.closePath(); } else x.arc(40, 40, 30, 0, 7); x.fill(); x.stroke();
       const t = new T.CanvasTexture(n); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true, toneMapped: false })); s.center.set(40 / 512, 0.5); s.scale.set(k * 6.4, k, 1); s.position.y = Y; s.renderOrder = 12; g.add(s); }
     this.ship.add(g);
   }
   joint(s) { if (!this.jm) { this.jm = new T.Mesh(new T.TorusGeometry(1, 0.03, 10, 64), new T.MeshBasicMaterial({ color: 0xffc05c, depthTest: false })); this.jm.rotation.x = Math.PI / 2; this.jm.renderOrder = 9; } this.jm.removeFromParent(); if (s && s.y !== undefined) { const r = Math.max(...this.items.map(q => PARTS[q.id].r)); this.jm.scale.setScalar(r * 1.25); this.jm.position.y = s.y; this.body.add(this.jm); } }
+  axis() { const o = new V3().applyMatrix4(this.ship.matrixWorld).project(this.cam), n = new V3(0, 1, 0).applyMatrix4(this.ship.matrixWorld).project(this.cam), x = (n.x - o.x) * this.w, y = -(n.y - o.y) * this.h, l = Math.hypot(x, y) || 1; return [x / l, y / l]; }      // which way the nose points on the screen
   fade(i, on) { const g = this.body.children.find(c => c.userData.idx === i); if (g) g.visible = !on; }
   drop(e, f) {
     f = this.local(f);
@@ -532,7 +533,7 @@ class View {
     }
     const s = f.secs[0], rho = f.rho(), on = !f.dead && !o.yard; let F = 0;
     for (const m of this.flames) { const p = on && (s.lit || s.klit) ? (m.sip ? (f.sips ? f.lvl : 0) : !m.solid && !s.lit ? 0 : m.solid ? (s.klit && s.kf > 0 ? 1 : 0) : s.fuel > 0 ? f.lvl : 0) : 0; m.m.visible = p > 0; if (!p || m.jet && !f.breath || m.duo && ((m.duo === 'jet') !== !!s.air || s.air && !f.breath)) { m.m.visible = false; continue; } if (!m.jet) F = Math.max(F, p); const thin = 1 - Math.min(1, rho / 1.2), wide = 1 + thin ** 3 * (m.vac ? 3 : 7), L = m.r * (13 + 9 * p + thin ** 3 * 22) * (1 + 0.05 * Math.random()); m.m.scale.set(1, L, 1); m.m.material.uniforms.w.value = wide * 1.6; m.m.material.uniforms.t.value = this.time; m.m.material.uniforms.p.value = (0.45 + 0.55 * p) * (1 - 0.72 * thin ** 3); }
-    Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) : 0;
+    Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) + (f.buff || 0) * 1.1 : 0;
     const bl = s.y0 - com; this.glow.intensity = F * 9000; this.glow.position.set(...mul(N, bl - 10));
     this.xenon(f, !o.yard && !o.home && !o.title && f.landed && f.body === HOME && this.pad.visible ? 1 - day : 0);
     // lamps: a beam that looks where it is needed (the port, the ground, or ahead), a soft wash on the hull, red and green at the sides
@@ -559,6 +560,7 @@ class View {
     // parachute trails the airflow
     const K = this.canopy, full = f.chute === 2 && !f.landed && !f.dead ? (0.22 + 0.78 * Math.min(1, f.reef * 1.1)) : 0; if (f.landed && !f.dead && K.userData.s > 0.25 && !K.userData.fall) K.userData.fall = 0.01; if (!f.landed || f.dead) K.userData.fall = 0; const fl = K.userData.fall ? K.userData.fall += dt : 0; if (!fl) K.userData.s += (full - K.userData.s) * Math.min(1, dt * 3); else if (fl > 11) { K.userData.s = Math.max(0, K.userData.s - dt * 0.4); if (!K.userData.s) K.userData.fall = 0; } K.visible = K.userData.s > 0.03 && !f.dead;
     if (K.visible) { const e = topOf(f.secs) - com, z = K.userData.s; K.scale.set(z * 2.6, (0.4 + 0.6 * z) * 2.6, z * 2.6); K.position.set(...mul(N, e + 28.6 * (0.4 + 0.6 * z))); K.quaternion.copy(this.ship.quaternion); if (fl) { const q = Math.min(1, fl / 9), an = 1.5 * q * q * (3 - 2 * q), D = add(mul(N, Math.cos(an)), Rt, Math.sin(an)); K.position.set(...add(mul(N, e), D, 28.6 * (0.4 + 0.6 * z))); K.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(vec(N), vec(D))); K.scale.x *= 1 - 0.5 * q; K.scale.z *= 1 - 0.25 * q; K.scale.y *= 1 + 0.12 * Math.sin(fl * 3) * (1 - q); } }      // the air goes out of it and it tips over sideways
+    if (o.tube) { const hid = this.scene.children.filter(c => c.visible && c !== this.ship && !c.isLight && c !== this.sun.target); hid.forEach(c => { c.visible = false; }); this.r.render(this.scene, cam); hid.forEach(c => { c.visible = true; }); return; }      // in the wind tunnel there is only the ship
     this.r.render(this.scene, cam);
   }
 }

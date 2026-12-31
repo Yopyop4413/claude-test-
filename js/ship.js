@@ -398,7 +398,7 @@ function kitMesh(r, y0, y1) {
 }
 const unfold = (m, fins, legs) => m.traverse(q => { if (q.userData.leg) q.rotation.z = -q.userData.leg * legs; else if (q.userData.gridfin) q.rotation.z = -PI / 2 * fins; });
 // where the first of n side parts stands round the hull before you turn it
-const stand = (k, n, side) => ({ stamps: 0.55, flaps: 0.3, rtg: 2.5, whip: -0.95, dish: 0.8, lamp: 2, hose: 1.6 })[k] || (k === 'kettles' ? 0 : k === 'sails' ? side.kettles ? PI / 2 : 0 : k === 'legs' || k === 'wheels' ? PI / 4 : n === 4 && side.kettles ? PI / 4 : 0);
+const stand = Sim.stand;
 function shipMesh(secs, o = {}) {          // o.ghost: see-through fairing, for the builder
   const G = new T.Group(), all = [], mine = Sim.own(secs);
   for (const s of secs) if (s.mate) { const at = Sim.atOf(s), m = shipMesh(s.mate.s.secs), r = Sim.cross3(at.n, at.f); m.applyMatrix4(new T.Matrix4().makeBasis(new V3(...r), new V3(...at.n), new V3(...at.f)).setPosition(...at.o)); m.traverse(q => { if (q.userData.idx !== undefined) q.userData.idx = -1; q.userData.host = undefined; }); m.userData.host = s.mate.host; G.add(m); }

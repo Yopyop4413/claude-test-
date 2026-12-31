@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const S = root.Sim || require('./sim.js'), { PARTS, BODIES, HOME, G0, clamp } = S, esc = Math.sqrt;
-const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps', 'hose'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'stamps', 'flaps', 'hose'], TURNS = [...MOVES, 'legs', 'wheels'];
+const SLOTS = ['fins', 'legs', 'wheels', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'wings', 'delta', 'tail', 'gear', 'stamps', 'flaps', 'hose'], MOVES = ['fins', 'packs', 'kettles', 'sails', 'rtg', 'whip', 'dish', 'lamp', 'stamps', 'flaps', 'hose', 'wings', 'delta', 'tail'], TURNS = [...MOVES.filter(k => !['wings', 'delta', 'tail'].includes(k)), 'legs', 'wheels'];
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), num = (v, lo, hi) => Number.isFinite(+v) ? clamp(+v, lo, hi) : null;
 
 // ---------- Trips ----------
@@ -68,6 +68,7 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
     if ((B.top - B.bottom) / B.wide > 22) say('Very long and thin. Turn gently while the air is thick.');
     if (bottom.hold && s0.sea < 1.3) say('The boosters lift everything alone here. Give them more push.', at(d => d.t?.hold));
   }
+  else { const W = S.aero(secs), k = W.wing === null ? 0 : (S.comOf(secs) - W.wing) / (0.25 * W.L), i = at(d => d.side?.wings || d.side?.delta); if (k < -0.5) say('The wings sit far ahead of the weight, so the nose wants to swing round. Slide them back, or put the tail further aft.', i); if (k > 1.4) say('The wings sit far behind the weight, so it is slow to lift its nose. Slide them forward.', i); }
   st.stages.forEach((s, k) => {
     const z = secs[k], e = z.items.find(i => PARTS[i.id].F); if (k && s.dv > 0 && s.twr < 0.35) say(`Stage ${k + 1} pushes only ${s.twr.toFixed(2)}× its weight. Fine far from a world, too weak to finish reaching orbit.`, e?.idx);
     if (s.peak > 6 && z.F && !plane) say(`Stage ${k + 1} reaches ${s.peak.toFixed(0)} g at full power. Throttle back near the end or limit its thrust.`, e?.idx);
