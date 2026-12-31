@@ -471,3 +471,8 @@ if (what === 'air') {                  // the air pushes, pulls, steadies and sh
   for (const [k, h] of [['fins', 12], ['wings', 9], ['flaps', 2]]) { const [lo, hi] = S.reach(k, h), b = S.BASEY[k]?.(h) || 0; A(lo < 0 && hi >= 0 && b + hi <= h / 2 + 2.1 && b + lo >= -h / 2 - 2.1, k + ' stays on its part'); }
   A.deepEqual(require('../js/plan.js').clean([{ id: 'tankM', side: { wings: 2 }, t: { y: { wings: 3 }, a: { wings: 40 } } }])[0].t, { y: { wings: 3 } }); console.log('air ok');
 }
+if (what === 'homing') {               // coming home to the pad from awkward places: an oval orbit, a tilted one, and a change of mind on the way up
+  const which = process.argv[3], D = 'port pod dorm puffer cell hold hold tankG tankG condor'.split(' ').map(id => ({ id })); D[1].side = { packs: 6 }; const f = new Flight(D); f.stage(); f.setAuto('ascend'); const go = (n, stop) => { for (let i = 0; i < n && !f.dead && !stop(); i++) { f.advance(1 / 30); f.events.length = 0; } };
+  go(4e5, () => which === 'late' ? f.alt > 18e4 : !f.auto); if (which === 'late') A(f.auto && f.orb.pe < 0 + f.b.R); if (which.startsWith('oval')) f.vel = S.mul(f.vel, 1 + +which.slice(4) / 100); if (which === 'tilt') f.vel = S.spinAbout(f.vel, f.up, 0.17);
+  f.setAuto('land'); go(12e5, () => f.landed); console.log('  ', which, f.dead || 'landed', Math.round(f.padOff), 'm from the middle'); A(!f.dead && f.landed && f.padOff < 30); console.log('homing ok');
+}
