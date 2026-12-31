@@ -23,7 +23,9 @@ const spin = (b, t) => { const q = relPos(b, t); return unit(cross3(xyz(q), vxyz
 
 // ---------- Where to ----------
 const chain = i => { const l = []; while (i >= 0) { l.push(i); i = BODIES[i].parent; } return l; };      // a world, what it goes round, and so on up to the star
-const shielded = f => f.secs.some(s => s.shield || s.heat);
+// straight into the air on the heat shield, unless a torch with fuel to spare can stop in orbit and come down on the pad in one piece
+const rides = f => { const s = f.secs[0]; return !!s.soft && s.fuel > 0 && S.burns(s, S.massOf(f.secs)).reduce((q, x) => q + x.dv, 0) > 17000; };
+const shielded = f => f.secs.some(s => s.shield || s.heat) && !rides(f);
 // how low to pass, and how high the other side should be after braking
 function goal(f, c) {
   const line = chain(f.dest), at = line.indexOf(c.i), kid = at > 0 ? BODIES[line[at - 1]] : null, entry = c.i === HOME && at === 0 && !!f.home;
