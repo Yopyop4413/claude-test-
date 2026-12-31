@@ -93,7 +93,7 @@ function landMat() {
         float far=smoothstep(26000.,9000.,D); if(far<=0.) return c; vec3 p=vP+uO; float big=nm(p,512.)*.55+nm(p,128.)*.45, mid=D<9000.?nm(p,32.):.5, sm=D<2200.?nm(p,8.):.5, fine=D<420.?mix(nm(p,2.),nm(p,.5),smoothstep(160.,40.,D)*.5):.5;
         mid=mix(.5,mid,smoothstep(9000.,4500.,D)); sm=mix(.5,sm,smoothstep(2200.,900.,D)); fine=mix(.5,fine,smoothstep(420.,140.,D));
         float grass=uSea*smoothstep(1.02,1.12,vC.g/max(vC.r,.001))*step(vC.b,vC.g);
-        vec3 g=mix(c,vec3(.235,.195,.085),smoothstep(.44,.66,big*.55+mid*.45)*.78); g=mix(g,vec3(.028,.052,.017),smoothstep(.56,.68,mid*.35+big*.2+sm*.45)*.6); g*=.74+.28*sm+.24*fine;
+        vec3 g=mix(c,vec3(.235,.195,.085),smoothstep(.44,.66,big*.55+mid*.45)*.78); g=mix(g,vec3(.028,.052,.017),smoothstep(.56,.68,mid*.35+big*.2+sm*.45)*.4); g*=.74+.28*sm+.24*fine;
         vec3 k=c*(.80+.14*big+.12*mid+.08*sm+.06*fine); return mix(c,mix(k,g,grass),far); }
       void main(){\n#include <logdepthbuf_fragment>
       vec3 n=normalize(vN); float D=length(vP); vec3 d=vP/D; float l=max(dot(n,uS),0.);
@@ -534,6 +534,7 @@ class View {
     const dry = this.weather(f, dt, U, day); this.disc.visible = dry > 0.6;
     if (b.parent < 0) day = 1; const sol = len(me), tint = glowOf(b), dusk = f.trip ? clamp(1 - Math.log10(Math.max(1, sol / 1e13)) / 2.5, 0.1, 1) : 1; day *= dusk;   // starlight fades out on the long way between stars
     { const s = BODIES[b.star], k = clamp(Math.sqrt(s.R / sol / 4.65e-3), f.trip ? 0.03 : 0.25, 2.2); this.disc.scale.multiplyScalar(k); this.disc.material.color.setRGB(...(s.i ? hex(s.col).map((v, i) => v * v * [1, 0.95, 0.8][i]) : tint)); this.sun.color.setRGB(tint[0], 0.945 * tint[1], 0.863 * tint[2]); }
+    if (this.pad.visible) this.base.night(1 - day);
     const airy = b.atm ? Math.exp(-Math.max(0, f.alt) / b.H / 1.6) : 0; this.sun.intensity = 3.1 * day * dry; this.sun.position.copy(S).multiplyScalar(o.home ? 700 : 320).add(this.sun.target.position.set(...C)); this.sun.target.updateMatrixWorld(); this.hemi.position.set(...U); this.hemi.intensity = (0.55 + 1.5 * airy * day) * (0.45 + 0.55 * dry) + this.zap * 2.5; if (b.sky) this.hemi.color.setRGB(...mix3([0.75, 0.78, 1], mix3(b.sky, [1, 1, 1], 0.45), airy)); this.hemi.groundColor.set(b.sea ? '#6d7658' : b.col).multiplyScalar(near ? 0.8 : 0.35);
     Ship.light(airy > 0.12 ? this.skies.air : b.star || f.trip ? this.skies.deep : this.skies.space, airy > 0.12 ? (0.25 + 0.75 * airy) * (0.12 + 0.88 * day) : 0.25 + 0.6 * day);
     const sc = this.sun.shadow.camera, sw = o.home ? 330 : clamp(Math.max(this.H * 0.62 + 6, this.sd * 0.42), 12, 85); if (Math.abs(sw / sc.right - 1) > 0.08) { sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.far = o.home ? 1500 : 700; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.02 + sw * 0.0012; }   // tight shadows on small ships
