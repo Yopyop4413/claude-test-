@@ -1381,7 +1381,7 @@ class Flight {
   // hold a climb rate, a direction over the ground and a speed
   aim(vs, dir, speed) {
     const u = this.up, w = xyz(this.air), v = Math.max(20, len(w)), ga = Math.asin(clamp(dot(w, u) / v, -1, 1)), gd = Math.asin(clamp(vs / v, -0.22, 0.3)), al = Math.atan2(-dot(w, this.roof), dot(w, this.nose)), t = square(w, u), e = Math.atan2(dot(cross3(t, dir), u), dot(t, dir));
-    this.th = clamp(al + gd + 0.7 * (gd - ga), -0.3, 0.4); this.bank = clamp(-e * 2.4, -0.6, 0.6); this.sas = 'hold';
+    this.th = clamp(al + gd + 0.7 * (gd - ga), -0.3, 0.4); this.bank = ga < -0.9 && Math.cos(this.tip) > 0 ? this.tip : ga < -0.6 ? 0 : clamp(-e * 2.4, -0.6, 0.6); this.sas = 'hold';      // in a steep dive, stop rolling and pull up first
     this.autoThrust(speed, gd); this.brakes = v > speed + 18;
   }
   autoThrust(speed, climb) {
@@ -1591,7 +1591,7 @@ class Flight {
     if (side > (sway ? this.sway ? 6 : 15 : heavy && agl < 3000 ? 40 : agl < 60 ? 6 : 2.5) || far && this.autoStep === 2 && agl > 25 && agl < Math.max(-vs, 0) * far + g * far * far / 2) {                       // brake sideways speed while holding a gentle descent
       if (!air && (torch || o.pe > b.R) && this.alt > Math.max(o.pe - b.R, top) + 1500 && this.autoStep === 1 && (!torch || vs < 0 || o.e < 1)) { this.thr = 0; this.sas = 'retro'; const far = this.alt - Math.max(o.pe - b.R, top); this.setWarp(Math.min(far > 40e3 ? 5 : far > 8e3 ? 4 : 3, this.skip(far / Math.max(-vs, 1)))); return; }
       this.autoStep = 2; slow(); const want = -clamp(heavy ? agl / Math.max(90, side / Math.max(full * 0.8, 0.1)) : agl * (b.atm ? 0.03 : 0.011), far ? 0 : 5, far ? Math.min(110, agl / far) : b.atm ? 250 : 110), av = clamp(g - h2 / this.r + (want - vs) * 0.12, 0, full * 0.95), room = Math.sqrt(full * full - av * av), ah = Math.min(room, side > 80 ? Math.max(50, room * 0.3) : side * 0.3);      // no more than 5 g sideways, for the crew
-      const need = Math.hypot(av, ah); this.steer(av / (need || 1), back); this.thr = angle(this.holdDir, this.nose) < 0.35 ? clamp(need / Math.max(full, 0.1), 0, 1) : 0; if (!s.soft) this.floorThr(s, 0); return;
+      const need = Math.hypot(av, ah); this.steer(av / (need || 1), back); this.thr = angle(this.holdDir, this.nose) < 0.35 ? clamp(need / Math.max(full, 0.1), 0, 1) : 0; if (!s.soft && vs * vs / (2 * Math.max(0.2, full - g)) + Math.max(0, -vs) * 3 < agl * 0.4) this.floorThr(s, 0); return;
     }
     const strong = s.minT * full > g * 1.15, net = Math.max(0.2, full - g), gap = Math.max(agl - (strong ? 0.8 : 8), 0.5), sink = Math.max(0, -vs), stop = vs * vs / (2 * net) + sink * (heavy ? 1.2 : this.autoStep === 3 && strong ? 1.15 : 0.9) * (1 - this.lvl), lean = clamp(side * 0.09 * (heavy ? Math.min(1, 40 / full) : s.soft ? Math.min(1, 10 / full) : 1), 0, 0.25);
     this.sas = 'hold'; this.braking = false; this.holdDir = unit(add(mul(u, Math.cos(lean)), back, Math.sin(lean))); const ok = angle(this.holdDir, this.nose) < (heavy ? 0.8 : 0.4);
