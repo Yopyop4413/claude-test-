@@ -47,6 +47,38 @@ const ready = (c, p) => !c.plan && !c.did.includes(p.id) && c.jobs >= p.need;
 function begin(c, id, t) { const p = plan(id); if (!p || !ready(c, p) || c.taken.length >= 7) return null; c.plan = { id, i: 0 }; return stepIn(c, t); }
 function take(c, id, t) { const j = c.offers.find(q => q.id === id); if (!C.take(c, id, t)) return null; offers(c); note(c, j.adv, `Paid ahead by ${client(j.who0).name}`); return j; }
 function drop(c, id) { const j = c.taken.find(q => q.id === id); if (!j) return; const m = c.money; if (j.prog) { c.taken = c.taken.filter(q => q !== j); c.plan = null; } else C.drop(c, id); note(c, c.money - m, 'Handed a contract back'); offers(c); }
+// ----- bases -----
+// You start one by leaving a courier on another world. They live on Mail crates. Nobody starves: a hungry base just stops paying and growing.
+const DAYS = 25, LEVELS = [[0, 'Camp'], [4, 'Outpost'], [12, 'Station'], [26, 'Town']], NAMES = ['Red Kettle', 'Dusty Corner', 'Larder Rock', 'Long Shadow', 'Pebble Inn', 'Quiet Bay', 'Second Breakfast', 'Lantern Hill', 'Far Larder', 'Tin Roof', 'Slow Morning', 'Windowsill'];
+const posts = c => c.posts ||= [], level = p => LEVELS.filter(l => p.got >= l[0]).length, most = p => level(p) * 4, beds = p => level(p) * 2, title = p => LEVELS[level(p) - 1][1], rate = w => 0.55 + 0.45 * (C.FAR[w] || 40);
+const feed = (c, t) => { for (const p of posts(c)) { p.food = Math.max(0, p.food - Math.max(0, t - p.t) / 86400 / DAYS * p.who.length); p.t = Math.max(p.t, t); } return posts(c); };
+const lasts = p => p.food * DAYS / p.who.length, wants = p => Math.max(0, Math.round(most(p) - p.food)), gap = (a, u, w) => S.angle(a, u) * BODIES[idx(w)].R;
+const near = (c, w, u, d = Infinity) => posts(c).filter(p => p.w === w).map(p => ({ p, d: Math.min(gap(p.u, u, w), gap(p.pad, u, w)) })).filter(q => q.d <= d).sort((a, b) => a.d - b.d)[0] || null;
+// what they pay for the next crate: half as much again if the shelves are empty, less if you leave it far away
+const worth = (p, d = 0) => !wants(p) ? 0 : Math.round(150 * rate(p.w) * (p.food < 0.5 ? 1.5 : 1) * (d < 1e4 ? 1 : Math.max(0.5, 1 - (d - 1e4) / 4e5)));
+function earn(c, n, text) { const was = size(c), r = { got: n, back: 0, grew: null }; pay(c, n, text); c.sum += n; if (c.debt > 0) { r.back = Math.min(c.debt, Math.round(n / 2)); c.debt -= r.back; pay(c, -r.back, 'Paid back to the bank'); } if (size(c) > was) r.grew = SIZES[size(c)][1]; return r; }
+// flat ground close by, for ships to come down on
+function flat(w, u, ship) {
+  const b = BODIES[idx(w)], E = S.east(u), N = S.cross3(E, u), at = (o, x, z) => S.unit(S.add(S.add(o, E, x / b.R), N, z / b.R)); let best = null;
+  for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 75 + i * 2, o = at(u, Math.cos(a) * r, Math.sin(a) * r); if (ship && S.angle(o, ship) * b.R < 40) continue; const h = [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].map(([x, z]) => S.rawHeight(b, ...at(o, x, z))), k = Math.max(...h) - Math.min(...h) + (b.sea && Math.min(...h) < 2 ? 1e3 : 0); if (!best || k < best.k - 0.05) best = { k, o }; }
+  return best.o;
+}
+// leave someone on the ground: a new base, or one more pair of hands at the one next door
+// the ship that brought them stays clear of the houses: they build 45 m north of it, where nothing is planned on the south side
+const site = (w, u, ship) => { const b = BODIES[idx(w)]; if (!ship || S.angle(u, ship) * b.R > 70) return u; const E = S.east(ship), N = S.cross3(E, ship), n = S.unit(S.add(ship, N, -45 / b.R)); return b.sea && S.rawHeight(b, ...n) < 2 ? u : n; };
+function settle(c, w, u, q, t, name, ship) {
+  feed(c, t); const n = near(c, w, u, 2e3); if (n) { if (n.p.who.length >= beds(n.p)) return null; n.p.who.push(q); n.p.food += 1; return { p: n.p, got: 0 }; }
+  const p = { id: 'b' + ++c.n, w, name, u: u = site(w, u, ship), pad: flat(w, u, ship), who: [q], got: 0, food: 1, t }; posts(c).push(p); (c.aim ||= {})[w] = p.id; if (c.did.includes('base ' + w)) return { p, got: 0, first: true };
+  c.did.push('base ' + w); return { p, first: true, ...earn(c, Math.round(200 * rate(w) / 5) * 5, `First base on ${C.the(BODIES[idx(w)])}`) };
+}
+function leave(c, p, id) { p.who = p.who.filter(q => q !== id); if (p.who.length) return true; c.posts = c.posts.filter(q => q !== p); if (c.aim?.[p.w] === p.id) c.aim[p.w] = posts(c).find(q => q.w === p.w)?.id || null; return false; }
+// a crate was unloaded somewhere: the nearest base on that world comes and gets it
+function supply(c, w, u, t) {
+  feed(c, t); const n = posts(c).filter(p => wants(p)).length ? posts(c).filter(p => p.w === w && wants(p)).map(p => ({ p, d: Math.min(gap(p.u, u, w), gap(p.pad, u, w)) })).sort((a, b) => a.d - b.d)[0] : null; if (!n) { const f = near(c, w, u); return f && { p: f.p, d: f.d, got: 0, full: true }; }
+  const { p, d } = n, v = worth(p, d), l = level(p); p.food += 1; p.got++; return { p, d, up: level(p) > l ? title(p) : null, ...earn(c, v, `Supplies for ${p.name}`) };
+}
+const goal = (c, w) => c ? posts(c).find(p => p.w === w && p.id === c.aim?.[w]) || null : null, fresh = c => NAMES.find(n => !posts(c).some(p => p.name === n)) || `Base ${posts(c).length + 1}`;
+const upkeep = (c, t) => feed(c, t).reduce((a, p) => a + (p.food > 0 ? 15 * level(p) : 0), 0);
 // what you have out there pays a little each time you finish a contract, so there is never a clock to watch
 const WORTH = { sat: [4, 10, 'Satellites'], hub: [25, 4, 'Stations'], mine: [18, 6, 'Mines on other worlds'] };
 const orbits = s => { const b = BODIES[s.body], o = S.orbit(s, b.mu); return !s.landed && !s.trip && o.pe > b.floor && isFinite(o.ap) && o.ap < (b.soi || Infinity); };
@@ -59,14 +91,14 @@ const rent = n => Object.entries(WORTH).reduce((a, [k, [v, top]]) => a + v * Mat
 function check(c, f, walking, fleet) {
   if (f.placed || f.dead || !f.launched) return []; const out = [];
   for (const j of C.check(c, f, walking)) {
-    const was = size(c), r = { j, got: j.got, rent: rent(owned(fleet)), bonus: 0, next: null, grew: null }; note(c, j.got, `${client(j.who0).name}: ${j.text}`); c.jobs++; c.fans[j.who0] = Math.min(5, +((c.fans[j.who0] || 0) + 0.5).toFixed(1));
-    if (r.rent) pay(c, r.rent, 'From what you own in space');
+    const was = size(c), r = { j, got: j.got, rent: rent(owned(fleet)) + upkeep(c, f.t), bonus: 0, next: null, grew: null }; note(c, j.got, `${client(j.who0).name}: ${j.text}`); c.jobs++; c.fans[j.who0] = Math.min(5, +((c.fans[j.who0] || 0) + 0.5).toFixed(1));
+    if (r.rent) pay(c, r.rent, 'From what you own out there');
     if (j.prog && c.plan) { const p = plan(j.prog); if (++c.plan.i >= p.steps.length) { r.bonus = p.bonus; pay(c, p.bonus, `Finished: ${p.name}`); c.did.push(p.id); c.plan = null; } else r.next = stepIn(c, f.t); }
     c.sum += j.pay + r.rent + r.bonus; if (c.debt > 0) { const n = Math.min(c.debt, Math.round((j.got + r.rent + r.bonus) / 2)); c.debt -= n; pay(c, -n, 'Paid back to the bank'); r.back = n; }
     if (size(c) > was) { r.grew = SIZES[size(c)][1]; } out.push(r);
   }
   if (out.length) offers(c); return out;
 }
-const api = { CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay };
+const api = { CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay, LEVELS, posts, level, most, beds, title, feed, lasts, wants, near, worth, settle, leave, supply, goal, fresh, upkeep };
 if (typeof module !== 'undefined') module.exports = api; root.Firm = api;
 })(typeof window !== 'undefined' ? window : globalThis);

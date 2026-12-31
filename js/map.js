@@ -136,7 +136,7 @@ class OrbitMap {
       this.path(plan.legs, PATH); if (plan.next) this.path(plan.next, PLAN, true);
       for (const x of this.study(f, plan)) { const o = this.origin(x.L, t).p; if (Math.min(isFinite(x.L.k.ap) ? x.L.k.ap : 1e99, BODIES[x.L.body].soi) * this.spot(o)[2] < 24) continue; if (x.k === 'near') this.miss(add(o, x.p), add(o, x.q), x.name, x, x.c, 'close'); else { const P = add(o, xyz(kepler(x.L.s, x.t - x.L.t0, BODIES[x.L.body].mu))), a = !this.hid(P) && this.xy(P); if (a && x.t > t) this.tags.push({ id: x.k, name: x.k, title: x.k === 'AN' ? `You cross ${x.name}’s orbit going north` : `You cross ${x.name}’s orbit going south`, x: a[0], y: a[1], c: x.c, t: x.t, main: `${x.off.toFixed(1)}° off` }); } }
     }
-    if (mine) this.gizmo(f); else { this.grips = []; this.nxy = this.sxy = null; } this.ships(f, plan); if (mine) this.me(f); this.signs(); this.names(hot); if (this.tip) this.tag(...this.tip);
+    if (mine) this.gizmo(f); else { this.grips = []; this.nxy = this.sxy = null; } this.ships(f, plan); this.camps(f); if (mine) this.me(f); this.signs(); this.names(hot); if (this.tip) this.tag(...this.tip);
     if (this.over && this.over.kind === 'path') { const [x, y, at] = this.over.p; g.strokeStyle = GRAB; g.fillStyle = DARK; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill(); g.stroke(); this.tag(`in ${UI.dur(at - t)}`, x, y + 24, GRAB); }
   }
   names(hot) {
@@ -155,6 +155,8 @@ class OrbitMap {
       if (!s) continue; const [x, y] = s; g.globalAlpha = this.hid(P) ? 0.4 : 1; g.fillStyle = c; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 7, y); g.lineTo(x, y + 7); g.lineTo(x - 7, y); g.closePath(); g.stroke(); g.fill(); g.globalAlpha = 1; if (on || hot) this.tag(rec.name, x, y + 22, c); this.pins.push([x, y, rec.id]);
     }
   }
+  // your bases, while their world is big enough to see them on
+  camps(f) { const g = this.g; for (const p of this.posts || []) { const b = BODIES[p.body]; if (b.star !== this.sys) continue; const o = xyz(absPos(b, f.t)), P = add(o, mul(Sim.turnZ(p.u, (b.w || 0) * f.t), b.R * 1.002)); if (b.R * this.spot(o)[2] < 30) continue; const far = this.hid(P), s = this.xy(P); if (!s) continue; const [x, y] = s; g.globalAlpha = far ? 0.4 : 1; g.fillStyle = '#8fc4ff'; g.strokeStyle = DARK; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y + 4); g.lineTo(x - 6, y - 1); g.arc(x, y - 1, 6, Math.PI, 0); g.lineTo(x + 6, y + 4); g.closePath(); g.stroke(); g.fill(); this.tag(p.name, x, y + 19, '#8fc4ff', true); g.globalAlpha = 1; } }
   // ---------- What is under the pointer? ----------
   pick(x, y, last = {}, r = 14) {
     if (this.stars) return StarMap.pick(x, y, r + 10);

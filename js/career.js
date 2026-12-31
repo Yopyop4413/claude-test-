@@ -113,6 +113,6 @@ const recruit = (list, job) => { const R = a => a[Math.floor(Math.random() * a.l
 const stars = q => [2, 8, 16, 32, 64].filter(n => q.xp >= n).length;
 const skills = list => { const s = {}; for (const q of list) s[q.job] = Math.max(s[q.job] || 0, 1 + stars(q)); return s; };
 const earned = f => 1 + (f.got.includes('orbit') ? 2 : 0) + BODIES.reduce((a, b) => a + (f.been['V' + b.i] && b.i !== S.HOME ? Math.ceil(FAR[b.id] / 2) : 0) + (f.been['L' + b.i] && b.i !== S.HOME ? FAR[b.id] : 0), 0);
-const api = { BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, fallen, share, fished, the, idx };
+const api = { FAR, BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, fallen, share, fished, the, idx };
 if (typeof module !== 'undefined') module.exports = api; root.Career = api;
 })(typeof window !== 'undefined' ? window : globalThis);

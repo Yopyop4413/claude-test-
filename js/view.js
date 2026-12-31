@@ -319,11 +319,22 @@ class View {
       seen.add(rec.id); let m = this.near.get(rec.id); if (!m || m.userData.s !== rec.s) { if (m) this.scrap(rec.id); m = new T.Group(); const k = shipMesh(rec.s.secs); k.position.y = -comOf(rec.s.secs); m.add(k); m.userData.s = rec.s; this.scene.add(m); this.near.set(rec.id, m); }
       m.position.set(...D); pose(m.quaternion, rot(q.nose), rot(q.roof));
     }
-    this.hosepipe(f, o);
+    this.hosepipe(f, o); this.bases(f, rot, o);
     for (const id of [...this.near.keys()]) if (!seen.has(id)) this.scrap(id);
     while (this.poles.length > this.flags.length) this.poles.pop().removeFromParent();
     this.flags.forEach((k, i) => { let m = this.poles[i]; if (!m || m.userData.kind !== (k.box ? 2 : k.crate ? 1 : 0)) { m?.removeFromParent(); m = this.poles[i] = k.box ? boxMesh() : k.crate ? new T.Group().add(Ship.itemMesh('crate').translateY(0.42)) : flagMesh(); m.userData.kind = k.box ? 2 : k.crate ? 1 : 0; } if (k.box) { const l = m.children[0]; l.scale.x = l.scale.z = Math.max(1, m.position.length() / 160); l.material.opacity = 0.2 + 0.1 * Math.sin(this.time * 3); } if (!m.parent) this.scene.add(m); const b = f.b; m.visible = !o.yard && k.body === f.body && f.agl < 5000; if (!m.visible) return; const l = k.z / b.R, u = k.u || [Math.cos(l) * Math.cos(k.a), Math.cos(l) * Math.sin(k.a), Math.sin(l)]; m.position.set(...add(mul(u, b.R + height(b, ...u)), f.pos, -1)); if (m.position.length() > 9e3) m.visible = false; const E = east(u); m.quaternion.setFromRotationMatrix(M4.makeBasis(vec(E), vec(u), vec(cross3(E, u)))); });
   }
+  // your bases on this world, built where the ground is
+  bases(f, rot, o) {
+    const b = f.b, list = !o.yard && this.posts && f.alt < 6e4 ? this.posts.filter(p => p.body === f.body) : [], seen = new Set(); this.huts ||= new Map();
+    for (const p of list) {
+      const D = add(rot(mul(p.u, b.R + height(b, ...p.u))), f.pos, -1), d = len(D); if (d > 4e4) continue; seen.add(p.id); let m = this.huts.get(p.id); if (m && m.userData.l !== p.l) { this.raze(p.id); m = null; }
+      if (!m) { const E = east(p.u), N = cross3(E, p.u), h0 = height(b, ...p.u), at = (x, z) => unit(add(add(p.u, E, x / b.R), N, z / b.R)), k = add(p.pad, p.u, -1); m = Base.post(p.l, (x, z) => height(b, ...at(x, z)) - h0, [dot(k, E) * b.R, dot(k, N) * b.R]); m.userData.l = p.l; this.scene.add(m); this.huts.set(p.id, m); }
+      m.position.set(...D); const U = rot(p.u), E = rot(east(p.u)); m.quaternion.setFromRotationMatrix(M4.makeBasis(vec(E), vec(U), vec(cross3(E, U)))); const r = m.userData.ray; r.scale.x = r.scale.z = Math.max(1, d / 260); r.scale.y = Math.max(1, d / 1500); r.visible = d > 60;
+    }
+    for (const id of [...this.huts.keys()]) if (!seen.has(id)) this.raze(id);
+  }
+  raze(id) { const m = this.huts.get(id); m.removeFromParent(); m.traverse(q => q.isMesh && q.geometry.dispose()); this.huts.delete(id); }
   hosepipe(f, o) {                     // the hose between two ships, hanging in a loose curve, with fuel running through it
     const id = !o.yard && f.flow && (f.flow.from ?? f.flow.to), m = id && this.near.get(id); if (!m) { if (this.hose) this.hose.visible = false; return; }
     if (!this.hose) { this.hose = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ color: 0xd8a526, roughness: 0.6 })); this.hose.frustumCulled = false; this.scene.add(this.hose); }

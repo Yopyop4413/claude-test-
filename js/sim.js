@@ -1466,7 +1466,10 @@ class Flight {
   // ----- coming down on the landing pad -----
   get onPad() { if (this.body !== HOME || !this.landed) return false; const [x, z] = siteOf(this.here); return Math.hypot(x - LANDING.x, z - LANDING.z) < LANDING.r; }
   get padOff() { const [x, z] = siteOf(this.here); return Math.hypot(x - LANDING.x, z - LANDING.z); }
-  toPad() { const u = this.up, d = add(turnZ(dirAt(LANDING.x, LANDING.z), this.spin), u, -1), f = add(d, u, -dot(d, u)); return mul(f, this.b.R); }      // along the ground, in metres
+  // where the landing autopilot goes: the landing pad at home, a base of yours elsewhere, or nowhere special
+  get spotTo() { return this.body === HOME ? dirAt(LANDING.x, LANDING.z) : this.mark && this.mark.body === this.body ? this.mark.u : null; }
+  get spotName() { return this.body === HOME ? 'the landing pad' : this.mark?.name || 'the base'; }
+  toPad() { const u = this.up, d = add(turnZ(this.spotTo, this.spin), u, -1), f = add(d, u, -dot(d, u)); return mul(f, this.b.R); }      // along the ground, in metres
   // How long until the canopy is fully open, and how far from the pad that will be, with nothing but air and gravity.
   drop0() {
     const b = this.b, W = b.w || 0, m = this.mass, R = Math.max(...this.secs.map(z => z.r)), base = Math.PI * R * R * 1.35 + this.rough, n = this.secs.reduce((q, z) => q + z.chutes, 0), end = b.R + (n ? 3000 : 1500); let p = this.pos, v = this.vel, r = this.r, t = 0;
@@ -1474,7 +1477,7 @@ class Flight {
       const alt = r - b.R, h = alt > 90e3 ? 2 : alt > 40e3 ? 0.7 : 0.4, ax = v[0] + W * p[1], ay = v[1] - W * p[0], az = v[2], V = Math.hypot(ax, ay, az), G = -b.mu / r ** 3, rho = airAt(b, alt), k = 0.0005 * rho * (base + (n && alt < 9e3 && V < 260 ? n * 156 : 0)) * V / m, K = -k / (1 + k * h);
       v = [v[0] + (G * p[0] + K * ax) * h, v[1] + (G * p[1] + K * ay) * h, v[2] + (G * p[2] + K * az) * h]; p = add(p, v, h); r = len(p); t += h;
     }
-    const u = unit(p), d = add(turnZ(dirAt(LANDING.x, LANDING.z), W * (this.t + t) % TAU), u, -1); return { t, e: mul(add(d, u, -dot(d, u)), b.R) };
+    const u = unit(p), d = add(turnZ(this.spotTo, W * (this.t + t) % TAU), u, -1); return { t, e: mul(add(d, u, -dot(d, u)), b.R) };
   }
   // The autopilot rehearses its own landing with a copy of the ship, a piece each frame, to learn where a burn at time `at` would put it.
   rehearse(at) {
@@ -1482,18 +1485,18 @@ class Flight {
       const s = this.save(), dt = at - this.t; if (dt > 0) Object.assign(s, kepler(this, dt, this.b.mu), { t: at }); const g = new Flight(null, s); g.eager = true; g.blind = true; g.auto = 'land'; g.autoStep = 0; g.nose = mul(unit(xyz(g.air)), -1); g.roof = square(g.up, g.nose); g.om = [0, 0, 0]; g.pow = g.kit.cap;
       Object.defineProperty(this, '_look', { value: { at, g, n: 0, u: g.up }, configurable: true, writable: true, enumerable: false }); return null;
     }
-    const g = q.g; for (let i = 0; i < 40 && !q.end; i++) { g.advance(0.05); g.events.length = 0; if (g.dead || ++q.n > 9000) q.end = 2; else if (g.landed || !g.auto || g.chute === 2 && g.agl < 3000) q.end = 1; }
+    const g = q.g; const deep = this.b.atm > 3e5; for (let i = 0; i < 40 && !q.end; i++) { g.advance(deep ? 0.1 : 0.05); g.events.length = 0; if (g.dead || ++q.n > (deep ? 3e4 : 9000)) q.end = 2; else if (g.landed || !g.auto || g.chute === 2 && g.agl < 3000) q.end = 1; }
     return q.end ? { ok: q.end === 1, u0: q.u, u: g.up, t: g.t, at } : null;
   }
   // When to start the burn so that it ends on the pad. Returns true once it is time.
   timed() {
-    const b = this.b, mu = b.mu, W = b.w, o = this.orb, d = this.down ||= { n: 0, at: this.t }, h = unit(o.h), goal = t => turnZ(dirAt(LANDING.x, LANDING.z), W * t % TAU);
+    const b = this.b, mu = b.mu, W = b.w, o = this.orb, d = this.down ||= { n: 0, at: this.t }, h = unit(o.h), goal = t => turnZ(this.spotTo, W * t % TAU);
     if (d.go) { if (this.t >= d.go) return true; this.thr = 0; this.sas = 'retro'; const left = d.go - this.t; this.setWarp(left > 40 && this.miss > 0.1 && this.warp < 3 ? 2 : this.skip(left - 8)); return false; }
     this.thr = 0; this.sas = 'retro'; this.setWarp(0); const r = this.rehearse(d.at); if (!r) return false; if (!r.ok) { d.go = this.t; return true; }
     const turn = (v, a) => spinAbout(v, h, a), swing = (a, c) => { const x = Math.atan2(dot(cross3(a, c), h), dot(a, c)); return x < 0 ? x + TAU : x; }, arc = swing(r.u0, r.u), took = r.t - r.at, side = u => dot(cross3([0, 0, 1], u), h), push = Math.abs(side(r.u)) > 0.03 ? dot(r.u, h) / side(r.u) : 0, off = at => { const p = unit(xyz(kepler(this, at - this.t, mu))), G = goal(at + took); return add(add(turn(p, arc), h, push * side(G)), G, -1); };      // push: the air turns with the world and carries the ship sideways
     if (!d.n) {                                     // look ahead for a pass over the pad
-      const K = this.kit, life = K.crewed || this.free || this.rules?.fuel || K.sun + K.flat + K.rtg + K.star > 0 ? Infinity : this.pow / (K.use * 0.1 + 1e-9) * 0.7, end = Math.min(26 * 3600, Math.max(life, o.T)), near = 8e3 / b.R, V = o.v || len(this.vel), punch = this.punch, spare = Math.max(0, Math.min(1200, this.secs[0].soft ? (punch - V - 2500) * 0.5 : (punch - 250) * 0.7)), wide = this.tilts ? near : Math.max(near, spare / V), st = Math.min(o.T, end) / 400; let best = null;
-      for (let x = 30, a = 9, c = 9; x < end; x += st) { const e = len(off(this.t + x)); if (c < a && c <= e) { let lo = x - 2 * st, hi = x; for (let i = 0; i < 30; i++) { const m1 = lo + (hi - lo) * 0.4, m2 = lo + (hi - lo) * 0.6; if (len(off(this.t + m1)) < len(off(this.t + m2))) hi = m2; else lo = m1; } const at = this.t + Math.max(20, lo), q = len(off(at)); if (!best || q < best.q) best = { at, q }; if (q < near || q < wide && at - this.t > o.T * 1.3) break; } a = c; c = e; }
+      const K = this.kit, life = K.crewed || this.free || this.rules?.fuel || K.sun + K.flat + K.rtg + K.star > 0 ? Infinity : this.pow / (K.use * 0.1 + 1e-9) * 0.7, end = Math.min(26 * 3600, Math.max(life, o.T)), near = 8e3 / b.R, V = o.v || len(this.vel), punch = this.punch, spare = Math.max(0, b.i !== HOME ? Math.min(400, (punch - V * (b.atm ? 1.5 : 3)) * 0.4) : Math.min(1200, this.secs[0].soft ? (punch - V - 2500) * 0.5 : (punch - 250) * 0.7)), wide = this.tilts ? near : Math.max(near, spare / V), st = Math.min(o.T, end) / 400; let best = null;
+      for (let x = 30, a = 9, c = 9; x < end; x += st) { const e = len(off(this.t + x)); if (c < a && c <= e) { let lo = x - 2 * st, hi = x; for (let i = 0; i < 30; i++) { const m1 = lo + (hi - lo) * 0.4, m2 = lo + (hi - lo) * 0.6; if (len(off(this.t + m1)) < len(off(this.t + m2))) hi = m2; else lo = m1; } const at = this.t + Math.max(20, lo), q = len(off(at)); if ((!best || q < best.q) && (b.i === HOME || q < near || wide <= near || at - this.t > o.T * 1.3)) best = { at, q }; if (q < near || q < wide && at - this.t > o.T * 1.3) break; } a = c; c = e; }
       if (!best) { d.go = this.t; return true; }
       d.wide = wide; d.n = 1; d.at = best.at; return false;
     }
@@ -1502,15 +1505,15 @@ class Flight {
     if (Math.abs(along) * b.R < 1500 || d.n >= 5 || Math.abs(fix) > o.T / 3) {
       const miss = dot(r.u, h) - dot(c, h), far = d.far = Math.abs(miss) * b.R, tip = add(h, square0(c, h), miss);
       if (far > 4e3 && Math.abs(miss) < d.wide && r.at - this.t > o.T * 1.2 && !this.tilts) {      // a small burn first, so that the orbit does cross the pad
-        this.setAuto('node'); if (this.planTilt(tip)) { this.tilts = 1; this.then = 'land'; this.down = { n: 1, at: r.at, wide: 0 }; this.events.push({ type: 'say', text: 'Shifting the orbit so that it passes over the landing pad.' }); return false; } this.setAuto('land'); this.tilts = 1; return false;
+        this.setAuto('node'); if (this.planTilt(tip)) { this.tilts = 1; this.then = 'land'; this.down = { n: 1, at: r.at, wide: 0 }; this.events.push({ type: 'say', text: `Shifting the orbit so that it passes over ${this.spotName}.` }); return false; } this.setAuto('land'); this.tilts = 1; return false;
       }
-      if (far > 150e3) this.events.push({ type: 'say', text: `This orbit misses the landing pad by ${Math.round(far / 1e3)} km. Coming down as close as it gets.` }); d.go = r.at; const left = r.at - this.t; if (d.far <= 150e3 && left > 240) this.events.push({ type: 'say', text: `Waiting ${left > 5400 ? Math.round(left / 360) / 10 + ' hours' : Math.round(left / 60) + ' minutes'} so it comes down on the landing pad.` }); return false; }
+      if (far > 150e3) this.events.push({ type: 'say', text: `This orbit misses ${this.spotName} by ${Math.round(far / 1e3)} km. Coming down as close as it gets.` }); d.go = r.at; const left = r.at - this.t; if (d.far <= 150e3 && left > 240) this.events.push({ type: 'say', text: `Waiting ${left > 5400 ? Math.round(left / 360) / 10 + ' hours' : Math.round(left / 60) + ' minutes'} so it comes down on ${this.spotName}.` }); return false; }
     d.n++; d.at = Math.max(this.t + 15, r.at + fix); return false;
   }
   // falling through the air, a blunt capsule leans on it to stretch or shorten the way down
   drift(m) {
     if (this.alt > 110e3 || this.vert > 0 || this.drag / m < 0.3) return; if (!this._fall || Math.abs(this.t - this._fall.at) > 0.5) Object.defineProperty(this, '_fall', { value: { ...this.drop0(), at: this.t }, configurable: true, writable: true, enumerable: false });
-    const { e, t } = this._fall, l = len(e); if (l > 30e3 && !this.said.short) { this.said.short = 1; this.events.push({ type: 'say', text: `Coming down about ${Math.round(l / 1e3).toLocaleString('en-US')} km from the landing pad.` }); } if (l < 5 || l > 4e5) return; const W = unit(xyz(this.air)), q = add(e, W, -dot(e, W)), k = len(q), along = dot(e, W), most = this.drag / m * 0.3, want = 4 * l / Math.max(12, t) ** 2;
+    const { e, t } = this._fall, l = len(e); if (l > 30e3 && !this.said.short) { this.said.short = 1; this.events.push({ type: 'say', text: `Coming down about ${Math.round(l / 1e3).toLocaleString('en-US')} km from ${this.spotName}.` }); } if (l < 5 || l > 4e5) return; const W = unit(xyz(this.air)), q = add(e, W, -dot(e, W)), k = len(q), along = dot(e, W), most = this.drag / m * 0.3, want = 4 * l / Math.max(12, t) ** 2;
     // sideways by banking; along the track by holding the nose up or down
     const lift = unit(square(this.up, W)), A = add(k > 1 ? mul(q, want / l) : [0, 0, 0], lift, want * along / l * 1.5), n = len(A); if (n > 1e-6) this.slide = mul(A, Math.min(1, most / n));
   }
@@ -1532,7 +1535,7 @@ class Flight {
     this.sas = 'hold'; this.braking = false; this.holdDir = unit(A); const wrong = angle(this.nose, this.holdDir); this.thr = wrong < 0.45 || sink > vt && angle(this.nose, u) < 0.9 ? clamp(len(A) * Math.max(0.3, Math.cos(wrong)) / full, 0.01, 1) : 0; this.pace(h > 3000 ? 2 : h > 500 ? 1 : 0);
   }
   pilotLand(b, u, m, g, full, vs, h2) {
-    const s = this.secs[0], agl = this.agl, o = this.orb, w = this.air, v = w.v, more = this.secs.length > 1, pad = this.body === HOME && !this.plane && !this.blind; this.slide = null;
+    const s = this.secs[0], agl = this.agl, o = this.orb, w = this.air, v = w.v, more = this.secs.length > 1, pad = !!this.spotTo && !this.plane && !this.blind; this.slide = null;
     // With a Condor, no heat shield and fuel to burn, stop above the air and ride the engine all the way down.
     const torch = b.atm && !b.gas && s.soft && !this.secs.some(z => z.shield) && s.F / s.mdot * Math.log(m / Math.max(m - s.fuel, 1)) > Math.min(v, 12e3) + (this.autoStep > 1 ? 0 : 800), air = b.atm && !torch, top = torch ? Math.max(b.floor - b.R, b.atm) + 5e3 : 0;
     const slow = () => this.pace(agl > 8000 ? 3 : agl > 1500 ? 2 : agl > 400 ? 1 : 0);
@@ -1558,13 +1561,13 @@ class Flight {
     if (thin && this.chute === 2 && s.F && agl < 1500) { this.chute = 3; this.events.push({ type: 'call', text: 'Parachute released' }); }
     if (air && !bare && (!s.F || !thin)) { if (pad && this.chute === 2) this.sail2(vs); this.setWarp(4); if (more && this.secs[1].F && agl < 1800) this.stage(); if (s.F || !more) this.sas = 'up'; return; }
     this.autoStage();
-    let flow = add(xyz(w), u, -vs);
-    if (pad) { const e = this.toPad(), l = len(e); if (l < (this.autoStep === 3 ? 60 : 3e5) && l > 1 && vs * vs / (2 * Math.max(0.5, full * 0.8 - g)) < agl * 0.6) { const go = Math.min(l * 0.1, Math.sqrt(l * clamp(full - g, 0.5, 12) * 0.35), Math.max(1.5, agl * 0.07), torch ? Math.max(260, (this.alt - 45e3) * 0.015) : 260); flow = add(flow, e, -go / l); } }      // over to the pad on the way down
+    let flow = add(xyz(w), u, -vs), far = 0;
+    if (pad) { const e = this.toPad(), l = len(e); if (l < (this.autoStep === 3 ? 60 : torch && b.atm > 3e5 ? 2e6 : 3e5) && l > 1 && vs * vs / (2 * Math.max(0.5, full * 0.8 - g)) < agl * 0.6) { const go = Math.min(l * 0.1, Math.sqrt(l * clamp(full - g, 0.5, 12) * 0.35), Math.max(1.5, agl * 0.07), torch ? Math.max(260, (this.alt - 45e3) * 0.015) : 260); flow = add(flow, e, -go / l); if (!b.atm && l > 50 && vs * vs / (2 * Math.max(0.5, full * 0.8 - g)) < agl * 0.3 && this.autoStep < 3 && this.punch > g * l / go * 1.5 + 600) far = l / go * 1.25 + 3; } }      // over to the pad on the way down
     const side = len(flow), back = side > 1e-6 ? mul(flow, -1 / side) : east(u);
     const heavy = g > 5 && !b.atm;                             // big worlds without air: brake early, and keep the last burn lit
-    if (side > (s.soft && vs < -20 && this.autoStep === 2 && side < 15 ? 15 : heavy && agl < 3000 ? 40 : agl < 60 ? 6 : 2.5)) {                       // brake sideways speed while holding a gentle descent
+    if (side > (s.soft && vs < -20 && this.autoStep === 2 && side < 15 ? 15 : heavy && agl < 3000 ? 40 : agl < 60 ? 6 : 2.5) || far && this.autoStep === 2 && agl > 25 && agl < Math.max(-vs, 0) * far + g * far * far / 2) {                       // brake sideways speed while holding a gentle descent
       if (!air && (torch || o.pe > b.R) && this.alt > Math.max(o.pe - b.R, top) + 1500 && this.autoStep === 1 && (!torch || vs < 0 || o.e < 1)) { this.thr = 0; this.sas = 'retro'; const far = this.alt - Math.max(o.pe - b.R, top); this.setWarp(far > 40e3 ? 5 : far > 8e3 ? 4 : 3); return; }
-      this.autoStep = 2; slow(); const want = -clamp(heavy ? agl / Math.max(90, side / Math.max(full * 0.8, 0.1)) : agl * (b.atm ? 0.03 : 0.011), 5, b.atm ? 250 : 110), av = clamp(g - h2 / this.r + (want - vs) * 0.12, 0, full * 0.95), room = Math.sqrt(full * full - av * av), ah = Math.min(room, side > 80 ? Math.max(50, room * 0.3) : side * 0.3);      // no more than 5 g sideways, for the crew
+      this.autoStep = 2; slow(); const want = -clamp(heavy ? agl / Math.max(90, side / Math.max(full * 0.8, 0.1)) : agl * (b.atm ? 0.03 : 0.011), far ? 0 : 5, far ? Math.min(110, agl / far) : b.atm ? 250 : 110), av = clamp(g - h2 / this.r + (want - vs) * 0.12, 0, full * 0.95), room = Math.sqrt(full * full - av * av), ah = Math.min(room, side > 80 ? Math.max(50, room * 0.3) : side * 0.3);      // no more than 5 g sideways, for the crew
       const need = Math.hypot(av, ah); this.steer(av / (need || 1), back); this.thr = angle(this.holdDir, this.nose) < 0.35 ? clamp(need / Math.max(full, 0.1), 0, 1) : 0; return;
     }
     const strong = s.minT * full > g * 1.15, net = Math.max(0.2, full - g), gap = Math.max(agl - (strong ? 0.8 : 8), 0.5), sink = Math.max(0, -vs), stop = vs * vs / (2 * net) + sink * (heavy ? 1.2 : this.autoStep === 3 && strong ? 1.15 : 0.9) * (1 - this.lvl), lean = clamp(side * 0.09 * (heavy ? Math.min(1, 40 / full) : s.soft ? Math.min(1, 10 / full) : 1), 0, 0.25);
