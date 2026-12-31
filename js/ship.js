@@ -16,9 +16,9 @@ const grey = (g, w, h, v = 128) => { g.fillStyle = `rgb(${v},${v},${v})`; g.fill
 // painted aluminium: sheets with weld seams, rivet rows, and rain and soot streaks
 const plates = [[0, 0, 256, 256], [256, 0, 256, 256], [-128, 256, 256, 256], [128, 256, 256, 256], [384, 256, 256, 256]];
 const paintMap = tex(sheet(512, 512, (g, w, h) => {
-  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (const [x, y, a, b] of plates) { g.fillStyle = `rgba(70,66,58,${0.015 + rnd() * 0.055})`; g.fillRect(x, y, a, b); if (x + a > w) g.fillRect(x - w, y, a, b); }
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (const [x, y, a, b] of plates) { g.fillStyle = `rgba(70,66,58,${0.01 + rnd() * 0.03})`; g.fillRect(x, y, a, b); if (x + a > w) g.fillRect(x - w, y, a, b); }
   for (let i = 0; i < 170; i++) { const x = rnd() * w, y = rnd() * h, l = 30 + rnd() * 200, q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, `rgba(75,66,54,${0.09 * rnd()})`); q.addColorStop(1, 'rgba(75,66,54,0)'); g.fillStyle = q; g.fillRect(x, y, 1 + rnd() * 4, l); }
-  speck(g, w, h, 2500, 0.05); g.fillStyle = 'rgba(40,38,36,.42)'; for (const [x, y, a] of plates) { g.fillRect(((x % w) + w) % w, y, 1.6, 256); g.fillRect(0, y, w, 1.6); }
+  speck(g, w, h, 2500, 0.05); g.fillStyle = 'rgba(40,38,36,.2)'; for (const [x, y, a] of plates) { g.fillRect(((x % w) + w) % w, y, 1.6, 256); g.fillRect(0, y, w, 1.6); }
 }), true);
 const paintBump = relief(sheet(512, 512, (g, w, h) => { grey(g, w, h); speck(g, w, h, 3500, 0.05, 2); for (const [x, y] of plates) { const u = ((x % w) + w) % w; g.fillStyle = '#4a4a4a'; g.fillRect(u - 1, y, 3, 256); g.fillRect(0, y - 1, w, 3); g.fillStyle = '#c4c4c4'; for (let i = 8; i < 256; i += 16) for (const d of [-9, 9]) { g.beginPath(); g.arc(u + d, y + i, 1.8, 0, 7); g.fill(); } } for (const y of [9, 247, 265, 503]) for (let i = 8; i < w; i += 16) { g.fillStyle = '#c4c4c4'; g.beginPath(); g.arc(i, y, 1.8, 0, 7); g.fill(); } }), 1.3);
 const paintRough = tex(sheet(256, 256, (g, w, h) => { grey(g, w, h, 205); for (let i = 0; i < 60; i++) { const x = rnd() * w, y = rnd() * h, r = 14 + rnd() * 50, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rnd() < 0.5 ? '120,120,120' : '255,255,255'},.3)`); q.addColorStop(1, 'rgba(180,180,180,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); } speck(g, w, h, 1500, 0.12, 2); }));
@@ -52,7 +52,10 @@ const P = {
   ghost: mat('#dfe8f2', 0.25, 0.1, { transparent: true, opacity: 0.3, depthWrite: false }), none: mat('#ffffff', 1, 0, { visible: false }),
   stone: mat('#8b8177', 0.97, 0, { normalMap: foilBump, normalScale: nv(0.35) }), flag: mat('#ffffff', 0.6, 0, { map: Flag.tex }), air: mat('#ffffff', 0.55, 0, { map: airMap }), name: mat('#ffffff', 0.6, 0, { map: nameMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
 };
-const tints = {}, tint = c => { if (!tints[c]) { const m = tints[c] = mat(c, 0.6, 0.05, painted); if (lit) { m.envMap = lit[0]; m.envMapIntensity = lit[1]; } } return tints[c]; };
+// sprayed-on foam, as on tanks that are left bare: rough, blotchy, and darker where the sun has baked it
+const FOAM = '#b5652b', foamMap = tex(sheet(512, 512, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { const x = rnd() * w, y = rnd() * h, r = 12 + rnd() * 46, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rnd() < 0.6 ? '96,52,24' : '255,214,150'},${rnd() * 0.16})`); q.addColorStop(1, 'rgba(120,70,30,0)'); for (const a of [-w, 0, w]) for (const b of [-h, 0, h]) { g.save(); g.translate(a, b); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); } } for (let y = 0; y < h; y += 5) { g.fillStyle = `rgba(70,34,14,${rnd() * 0.07})`; g.fillRect(0, y, w, 2.5); } speck(g, w, h, 5000, 0.1, 1.4); }), true),
+  foamed = { map: foamMap, normalMap: relief(sheet(256, 256, (g, w, h) => { grey(g, w, h); speck(g, w, h, 9000, 0.3, 2.4); }), 0.9), normalScale: nv(0.7) };
+const tints = {}, tint = c => { if (!tints[c]) { const m = tints[c] = c === FOAM ? mat(c, 0.96, 0, foamed) : mat(c, 0.6, 0.05, painted); if (lit) { m.envMap = lit[0]; m.envMapIntensity = lit[1]; } } return tints[c]; };
 // a fresh coat over whatever was painted; metal, glass and heat tiles underneath stay as they are
 const coat = (g, c, was) => g.traverse(m => { if (m.isMesh && (m.material === P.white || m.material === P.tile || m.material === P.rib || was && m.material === was)) m.material = tint(c); });
 
@@ -399,6 +402,10 @@ function kitMesh(r, y0, y1) {
 const unfold = (m, fins, legs) => m.traverse(q => { if (q.userData.leg) q.rotation.z = -q.userData.leg * legs; else if (q.userData.gridfin) q.rotation.z = -PI / 2 * fins; });
 // where the first of n side parts stands round the hull before you turn it
 const stand = Sim.stand;
+const sootMap = tex(sheet(512, 256, (g, w, h) => {
+  for (let x = 0; x < w; x += 2) { const l = h * (0.35 + 0.35 * rnd() + 0.25 * Math.sin(x / w * TAU * 3) ** 2), q = g.createLinearGradient(0, h, 0, h - l); q.addColorStop(0, `rgba(26,22,20,${0.62 + rnd() * 0.3})`); q.addColorStop(0.4, `rgba(34,29,26,${0.3 + rnd() * 0.25})`); q.addColorStop(1, 'rgba(48,42,38,0)'); g.fillStyle = q; g.fillRect(x, 0, 3, h); }
+  for (let i = 0; i < 60; i++) { const x = rnd() * w, y = h - rnd() * h * 0.6, r = 10 + rnd() * 40, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(20,17,15,${rnd() * 0.3})`); q.addColorStop(1, 'rgba(20,17,15,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+}), true), grime = () => [0, 1].map(() => new T.MeshStandardMaterial({ map: sootMap, transparent: true, opacity: 0, roughness: 0.95, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
 function shipMesh(secs, o = {}) {          // o.ghost: see-through fairing, for the builder
   const G = new T.Group(), all = [], mine = Sim.own(secs);
   for (const s of secs) if (s.mate) { const at = Sim.atOf(s), m = shipMesh(s.mate.s.secs), r = Sim.cross3(at.n, at.f); m.applyMatrix4(new T.Matrix4().makeBasis(new V3(...r), new V3(...at.n), new V3(...at.f)).setPosition(...at.o)); m.traverse(q => { if (q.userData.idx !== undefined) q.userData.idx = -1; q.userData.host = undefined; }); m.userData.host = s.mate.host; G.add(m); }
@@ -417,6 +424,7 @@ function shipMesh(secs, o = {}) {          // o.ghost: see-through fairing, for 
     }
     if (T0.c) coat(g, T0.c, p.colour && tint(p.colour));
   });
+  if (!o.ghost && !jet) { const M = G.userData.grime = grime(); for (const s of secs) { const e = s.items.find(i => PARTS[i.id].kind === 'engine'), t = e && s.items.filter(i => PARTS[i.id].kind === 'tank' && i.y > e.y).sort((a, b) => a.y - b.y)[0]; if (!t || s.mate) continue; const h = Math.min(t.h * 0.9, t.r * 7), y0 = t.y - t.h / 2 + 0.05, m = rev([[t.r + 0.018, y0], [t.r + 0.018, y0 + h]], M[s === secs[0] ? 0 : 1], { fit: [2, 1] }); m.castShadow = false; m.renderOrder = 1; m.raycast = () => {}; G.add(m); } }
   for (const s of secs) if ((s.home || s.back) && s.items.length) { const lo = Math.min(...s.items.map(i => i.y - i.h / 2)), t = s.items.filter(i => PARTS[i.id].kind !== 'engine' && PARTS[i.id].kind !== 'ring'), hi = Math.max(...(t.length ? t : s.items).map(i => i.y + i.h / 2 - (PARTS[i.id].kind === 'side' ? i.r * 1.9 : 0))), k = kitMesh(Math.max(...(t.length ? t : s.items).map(i => i.r)), lo, hi - 1.9 * 0.95 - 0.6); G.add(k); }
   return G;
 }

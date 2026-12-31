@@ -81,20 +81,28 @@ const airU = () => ({ uC: { value: new V3() }, uSky: { value: new V3() }, uS: { 
 const LOGV = '#include <common>\n#include <logdepthbuf_pars_vertex>\n', LOGF = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';
 function landMat() {
   return new T.ShaderMaterial({
-    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uAmb: { value: 0 }, uTint: { value: new V3(1, 1, 1) }, uCl: { value: 0 }, uT: { value: 0 }, uLp: { value: new V3() }, uLd: { value: new V3(0, 1, 0) }, uLk: { value: new T.Vector3() }, uFp: { value: new V3() }, uFk: { value: 0 } }, vertexColors: true,
+    uniforms: { ...airU(), uR: { value: 1 }, uGlow: { value: 0 }, uAmb: { value: 0 }, uTint: { value: new V3(1, 1, 1) }, uCl: { value: 0 }, uT: { value: 0 }, uLp: { value: new V3() }, uLd: { value: new V3(0, 1, 0) }, uLk: { value: new T.Vector3() }, uFp: { value: new V3() }, uFk: { value: 0 }, uO: { value: new V3() }, uSea: { value: 0 }, uLow: { value: 0 } }, vertexColors: true,
     vertexShader: LOGV + `varying vec3 vP,vN,vC; void main(){ vC=color; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz-cameraPosition; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n#include <logdepthbuf_vertex>\n}`,
-    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uAmb,uCl,uT,uFk; uniform vec3 uLp,uLd,uLk,uFp,uTint; varying vec3 vP,vN,vC;
+    fragmentShader: LOGF + AIR + `uniform float uR,uGlow,uAmb,uCl,uT,uFk; uniform vec3 uLp,uLd,uLk,uFp,uTint,uO; uniform float uSea,uLow; varying vec3 vP,vN,vC;
       float hs(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
       float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float fb(vec3 p){ float a=.5,s=0.; for(int i=0;i<7;i++){ s+=a*ns(p); p=p*2.07+11.3; a*=.52; } return s; }
+      // noise in metres that repeats every 2048 m, so it stays sharp however far from the middle of the world we are
+      float nm(vec3 p,float s){ p/=s; float w=2048./s; vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec3 a=mod(i,w),b=mod(i+1.,w); return mix(mix(mix(hs(a),hs(vec3(b.x,a.yz)),f.x),mix(hs(vec3(a.x,b.y,a.z)),hs(vec3(b.xy,a.z)),f.x),f.y),mix(mix(hs(vec3(a.xy,b.z)),hs(vec3(b.x,a.y,b.z)),f.x),mix(hs(vec3(a.x,b.yz)),hs(b),f.x),f.y),f.z); }
+      vec3 soil(vec3 c,float D){
+        float far=smoothstep(26000.,9000.,D); if(far<=0.) return c; vec3 p=vP+uO; float big=nm(p,512.)*.55+nm(p,128.)*.45, mid=D<9000.?nm(p,32.):.5, sm=D<2200.?nm(p,8.):.5, fine=D<420.?mix(nm(p,2.),nm(p,.5),smoothstep(160.,40.,D)*.5):.5;
+        mid=mix(.5,mid,smoothstep(9000.,4500.,D)); sm=mix(.5,sm,smoothstep(2200.,900.,D)); fine=mix(.5,fine,smoothstep(420.,140.,D));
+        float grass=uSea*smoothstep(1.02,1.12,vC.g/max(vC.r,.001))*step(vC.b,vC.g);
+        vec3 g=mix(c,vec3(.235,.195,.085),smoothstep(.44,.66,big*.55+mid*.45)*.78); g=mix(g,vec3(.028,.052,.017),smoothstep(.56,.68,mid*.35+big*.2+sm*.45)*.6); g*=.74+.28*sm+.24*fine;
+        vec3 k=c*(.80+.14*big+.12*mid+.08*sm+.06*fine); return mix(c,mix(k,g,grass),far); }
       void main(){\n#include <logdepthbuf_fragment>
       vec3 n=normalize(vN); float D=length(vP); vec3 d=vP/D; float l=max(dot(n,uS),0.);
-      vec3 c=vC*(uAmb+l*vec3(1.05,1.,.94)+mix(vec3(.05,.05,.09),uSky*.38,step(.001,uK)*smoothstep(-.1,.3,dot(normalize(uC+d*D/uR),uS))));
+      vec3 base=uGlow>0.?vC:soil(vC,D); vec3 c=base*(uAmb+l*vec3(1.05,1.,.94)+mix(vec3(.05,.05,.09),uSky*.38,step(.001,uK)*smoothstep(-.1,.3,dot(normalize(uC+d*D/uR),uS))));
       if(uLk.x>0.){ vec3 q=uLp-vP; float r=length(q); q/=r; c+=vC*vec3(1.,.95,.86)*uLk.x*smoothstep(uLk.y,uLk.z,dot(-q,uLd))*max(dot(n,q),0.)/max(r,4.); }
       if(uFk>0.){ vec3 q=uFp-vP; float r=length(q); c+=vC*vec3(1.,.62,.32)*uFk*max(dot(n,q/r),0.)/max(r*r,60.); }
       float sea=step(vC.r*1.9,vC.b)*step(.001,uK)*step(vC.r,.2); c+=sea*pow(max(dot(reflect(d,n),uS),0.),40.)*vec3(1.,.9,.75)*.5;
       if(uCl>0.){ vec3 q=normalize(uC+d*D/uR)+40.; vec3 w=q*vec3(5.,5.,9.); w+=2.2*fb(w*.6+uT); float k=smoothstep(.46,.63,fb(w*1.7)); c=mix(c,vec3(.97,.98,1.)*(.06+.98*pow(l,.8)),k*uCl*.94); }
-      vec4 a=air(d,D/uR); c=mix(c*uTint,a.rgb*mix(vec3(1.),uTint,.6),a.a); gl_FragColor=vec4(mix(c,vC,uGlow),1.); }`
+      vec4 a=air(d,D/uR); if(uLow>0.){ float hz=(1.-exp(-D/6500.))*uLow*.66; a.rgb=mix(a.rgb,vec3(.70,.78,.88)*(.05+.95*smoothstep(-.12,.25,dot(normalize(uC),uS))),hz*(1.-a.a)); a.a=1.-(1.-a.a)*(1.-hz); } c=mix(c*uTint,a.rgb*mix(vec3(1.),uTint,.6),a.a); gl_FragColor=vec4(mix(c,vC,uGlow),1.); }`
   });
 }
 
@@ -274,7 +282,13 @@ class View {
   }
   padSite() {
     const g = this.pad = new T.Group(), con = std('#a7a59f', 0.95), dark = std('#6c6b68', 0.95), steel = std('#8d959c', 0.6, 0.35), rust = std('#7a4a3a', 0.8), wall = std('#e6e4de', 0.85), rs = m => { m.receiveShadow = true; m.userData.flat = 1; return m; };
-    this.slabs = new T.Group(); this.slabs.userData.door = 'pad'; g.add(this.slabs); this.slabs.add(rs(cyl(62, 74, 3, con, -1.5, 8)), rs(box(16, 0.1, 62, dark, 0, -0.025, 18)), rs(box(9, 0.12, 9, std('#2c2b2a', 1), 0, -0.01, 0)));
+    this.slabs = new T.Group(); this.slabs.userData.door = 'pad'; g.add(this.slabs); const slab = (() => { const c = document.createElement('canvas'), n = c.width = c.height = 1024, x = c.getContext('2d'); let sd = 5; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, blot = (X, Y, r, col) => { const q = x.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, col); q.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); x.fillStyle = q; x.fillRect(X - r, Y - r, 2 * r, 2 * r); };
+      x.fillStyle = '#a39f96'; x.fillRect(0, 0, n, n); for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { x.fillStyle = `rgba(${R() < 0.5 ? '60,54,46' : '225,220,208'},${R() * 0.13})`; x.fillRect(i * 64, j * 64, 64, 64); }
+      for (let i = 0; i < 240; i++) blot(R() * n, R() * n, 14 + R() * 90, `rgba(${R() < 0.7 ? '74,62,48' : '210,204,190'},${0.05 + R() * 0.13})`); for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(50,44,38,${0.1 + R() * 0.16})`; x.lineWidth = 0.7 + R() * 2; x.beginPath(); let X = R() * n, Y = R() * n, a = R() * 7; x.moveTo(X, Y); for (let k = 0; k < 7; k++) { a += (R() - 0.5) * 1.3; X += Math.cos(a) * 14; Y += Math.sin(a) * 14; x.lineTo(X, Y); } x.stroke(); }
+      x.fillStyle = 'rgba(48,44,40,.38)'; for (let i = 1; i < 16; i++) { x.fillRect(i * 64 - 1, 0, 1.6, n); x.fillRect(0, i * 64 - 1, n, 1.6); } blot(512, 512, 330, 'rgba(38,33,29,.62)'); blot(512, 620, 260, 'rgba(24,21,19,.55)'); for (let i = 0; i < 70; i++) { const a = R() * 7, d = 60 + R() * 260; x.strokeStyle = `rgba(28,24,21,${R() * 0.16})`; x.lineWidth = 3 + R() * 12; x.beginPath(); x.moveTo(512 + Math.cos(a) * 50, 512 + Math.sin(a) * 50); x.lineTo(512 + Math.cos(a) * d, 512 + Math.sin(a) * d); x.stroke(); }
+      x.strokeStyle = 'rgba(214,170,52,.75)'; x.lineWidth = 3; x.beginPath(); x.arc(512, 512, 250, 0, 7); x.stroke(); for (let i = 0; i < 12000; i++) { x.fillStyle = `rgba(${R() < 0.5 ? '20,18,16' : '240,236,226'},${R() * 0.16})`; x.fillRect(R() * n, R() * n, 1.6, 1.6); }
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const m = new T.Mesh(new T.CircleGeometry(62, 8).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, roughness: 0.93 })); m.position.y = 0.012; return m; })();
+    this.slabs.add(rs(cyl(62, 74, 3, con, -1.5, 8)), rs(slab), rs(box(16, 0.1, 62, dark, 0, -0.025, 18)), rs(box(9, 0.12, 9, std('#2c2b2a', 1), 0, -0.01, 0)));
     for (const [x, z] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) g.add(box(1.6, 1.2, 1.6, rust, x, 0.6, z));     // hold-down posts
     const lattice = (h, w, m, step) => { const t = new T.Group(); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) t.add(box(0.5, h, 0.5, m, x * w, h / 2, z * w)); for (let y = 0; y < h; y += step) for (const k of [-1, 1]) { t.add(box(w * 2, 0.3, 0.3, m, 0, y, k * w), box(0.3, 0.3, w * 2, m, k * w, y, 0)); const l = Math.hypot(w * 2, step), a = Math.atan2(w * 2, step), d = box(0.22, l, 0.22, m, 0, y + step / 2, k * w), e = box(0.22, l, 0.22, m, k * w, y + step / 2, 0); d.rotation.z = a * k; e.rotation.x = a * k; t.add(d, e); } return t; };
     this.tower = lattice(80, 3.2, steel, 5); this.tower.position.set(-11, 0, -3); this.arms = [0, 1, 2].map(() => { const a = new T.Group(); a.add(box(6, 1, 1.4, steel, 5, 0, 0), box(6, 0.2, 1.8, rust, 5, 0.6, 0)); this.tower.add(a); return a; }); this.tower.add(box(8, 1.2, 8, steel, 0, 80, 0)); g.add(this.tower);
@@ -303,8 +317,8 @@ class View {
     const of = q => q === 'pad' ? this.slabs : this.base && this.base.doors[q]; swap(of(this.lit), false); this.lit = k; swap(of(k), true);
   }
   scatter() {
-    const n = 900, tree = new T.IcosahedronGeometry(1, 1), rock = new T.DodecahedronGeometry(1, 0);
-    this.props = [tree, rock].map(g => { const m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), n); m.frustumCulled = false; m.visible = false; m.setColorAt(0, new T.Color(1, 1, 1)); this.scene.add(m); return m; }); this.pn = n;
+    const n = 900, tree = Base.crown(), rock = new T.DodecahedronGeometry(1, 0);
+    this.props = [tree, rock].map(g => { const m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ roughness: 0.95, flatShading: g === rock, vertexColors: g === tree }), n); m.frustumCulled = false; m.visible = false; m.setColorAt(0, new T.Color(1, 1, 1)); this.scene.add(m); return m; }); this.pn = n;
   }
   propsAt(f) {
     const b = f.b, show = f.agl < 2500 && !!b.amp, A = this.props[b.sea ? 0 : 1]; this.props.forEach(p => p.visible = show && p === A); if (!show) return;
@@ -511,7 +525,7 @@ class View {
     // air belongs to this world, or to its parent if this world has none
     const setAir = (u, c) => { const p = c.i === b.i ? f.pos : rot(add(me, xyz(absPos(c, t)), -1)); u.uC.value.set((p[0] + px) / c.R, (p[1] + py) / c.R, (p[2] + pz) / c.R); u.uS.value.copy(S); if (u.uR) u.uR.value = c.R; if (c.atm) { u.uH.value = c.H / c.R; u.uTop.value = 1 + c.haze / c.R; u.uSky.value.fromArray(c.sky); u.uK.value = c.rho0 > 1 ? 0.2 : 0.16; } else { u.uK.value = 0; u.uSky.value.set(0, 0, 0); } };
     const A = b.atm ? b : BODIES[b.parent] && BODIES[b.parent].atm ? BODIES[b.parent] : null; this.dome.visible = !!A; if (A) { setAir(this.dome.material.uniforms, A); this.dome.material.uniforms.uK.value *= 5; }
-    this.farStars(f, b, rot, cam); const near = b.amp > 0 && f.alt < b.R * 0.5; if (near) this.land.mat.uniforms.uTint.value.set(...glowOf(b)); this.land.update(f, near); if (near) { setAir(this.land.mat.uniforms, b); this.land.mat.uniforms.uCl.value = b.i === HOME ? clamp((f.alt - 6e3) / 14e3, 0, 1) : 0; }
+    this.farStars(f, b, rot, cam); const near = b.amp > 0 && f.alt < b.R * 0.5; if (near) this.land.mat.uniforms.uTint.value.set(...glowOf(b)); this.land.update(f, near); if (near) { setAir(this.land.mat.uniforms, b); const u = this.land.mat.uniforms; u.uCl.value = b.i === HOME ? clamp((f.alt - 6e3) / 14e3, 0, 1) : 0; u.uSea.value = b.sea ? 1 : 0; u.uLow.value = b.i === HOME ? Math.exp(-Math.max(0, f.alt) / 900) : 0; const w = [f.x + px, f.y + py, f.z + pz].map(v => ((v % 2048) + 2048) % 2048); u.uO.value.set(...w); }
     BODIES.forEach((c, i) => { const g = this.globe[i], p = i === b.i ? null : absPos(c, t); g.position.set(...(p ? rot(add(xyz(p), me, -1)) : mul(f.pos, -1))); if (c.rings) g.quaternion.setFromAxisAngle(Zax, f.turn).multiply(Qa.setFromAxisAngle(Xax, 0.466)).multiply(Qb.setFromAxisAngle(Zax, (c.w || 0) * t % 6.283185307)); else g.rotation.z = p ? (c.w || 0) * t + f.turn : 0; g.material.uniforms.uCl.value = c.i === HOME && (p || !near) ? 1 : 0; g.scale.setScalar(i === b.i && near ? c.R * 0.99 : c.R); g.visible = c.star === b.star && !f.trip && (c.parent >= 0 || i === b.i && f.r < c.R * 1.5); if (g.visible) setAir(g.material.uniforms, c); });
     this.propsAt(f); this.neighbours(f, rot, o); this.dt = dt; this.flock(f, rot, o); if (f.secs[0].back) this.poseBack(f, this.body);
     if (this.pad.visible && f.alt < 5e3) this.base.update(this.time, dt);
@@ -533,6 +547,7 @@ class View {
     }
     const s = f.secs[0], rho = f.rho(), on = !f.dead && !o.yard; let F = 0;
     for (const m of this.flames) { const p = on && (s.lit || s.klit) ? (m.sip ? (f.sips ? f.lvl : 0) : !m.solid && !s.lit ? 0 : m.solid ? (s.klit && s.kf > 0 ? 1 : 0) : s.fuel > 0 ? f.lvl : 0) : 0; m.m.visible = p > 0; if (!p || m.jet && !f.breath || m.duo && ((m.duo === 'jet') !== !!s.air || s.air && !f.breath)) { m.m.visible = false; continue; } if (!m.jet) F = Math.max(F, p); const thin = 1 - Math.min(1, rho / 1.2), wide = 1 + thin ** 3 * (m.vac ? 3 : 7), L = m.r * (13 + 9 * p + thin ** 3 * 22) * (1 + 0.05 * Math.random()); m.m.scale.set(1, L, 1); m.m.material.uniforms.w.value = wide * 1.6; m.m.material.uniforms.t.value = this.time; m.m.material.uniforms.p.value = (0.45 + 0.55 * p) * (1 - 0.72 * thin ** 3); }
+    { const M = this.body.userData.grime; if (M && !o.yard) { const gone = 1 - s.fuel / (s.cap || 1), k = f.launched && s.F ? clamp(gone * 0.75 + (f.landed ? 0.2 : 0), 0, 0.9) : 0; M[0].opacity = s.back ? 0.85 : k; } }      // the bottom of a stage blackens as it burns
     Ship.glow(F * 1.6); this.shake = on ? F * (0.25 + Math.min(1, rho)) * 0.6 + Math.min(1.5, f.heat * 1.4) + (f.buff || 0) * 1.1 : 0;
     const bl = s.y0 - com; this.glow.intensity = F * 9000; this.glow.position.set(...mul(N, bl - 10));
     this.xenon(f, !o.yard && !o.home && !o.title && f.landed && f.body === HOME && this.pad.visible ? 1 - day : 0);
@@ -552,7 +567,7 @@ class View {
       for (; this.lag >= 1; this.lag--) { const l = bl - W * (solid ? 6 + 6 * Math.random() : 11 + 9 * Math.random()), back = Math.random(); if (-l > -gy + f.agl * 0 && f.agl < 90 && -l > -gy) continue; puff(add(add(add(mul(N, l), Rt, any(W)), Rf, any(W)), mv, -back), add(drift, [any(5), any(5), any(5)]), W * (1.8 + Math.random() * 1.4), a * Math.min(1, rho * 5), solid ? 0.9 + 0.1 * Math.random() : 0.85, { c: solid || ice > 0.4 ? [1, 0.98, 0.95] : [0.86, 0.76, 0.66], soft: solid ? 0.1 : 0.7, life: solid ? 9 + 6 * Math.random() : ice > 0.4 ? 9 : 4, grow: solid ? 5 : 3.5, rise: 0.2, drag: 1.1 }); }
     }
     if (f.rolling && this.time - (this.skid || 0) < 0.5 && dt) for (const k of [-1, 1]) puff(add(mul(U, -f.agl - Sim.gearH(f.secs) + 0.4), Rt, k * 2.4), [any(3), any(3), any(3)], 1.6, 0.5, 1);   // tyres
-    if (on && b.i === HOME && f.landed && !f.launched && !f.prone && dt && Math.random() < 0.5) { const e = f.secs[Math.floor(Math.random() * f.secs.length)], k = e.r; this.smoke.add(k, e.y0 + (e.y1 - e.y0) * 0.9 - com, 0.5, 5 + Math.random() * 3, -1.5, Math.random() * 2, 1.4, 0.3, 1); }   // boil-off venting
+    if (on && b.i === HOME && f.landed && !f.launched && !f.prone && dt && Math.random() < 0.5) { const e = f.secs[Math.floor(Math.random() * f.secs.length)], k = e.r; { const a = Math.random() < 0.6 ? 0.4 : Math.random() * Sim.TAU, y = e.y0 + (e.y1 - e.y0) * 0.9 - com; puff(add(add(mul(N, y), Rt, Math.cos(a) * k), Rf, Math.sin(a) * k), add(mul(Rt, 3 + 2 * Math.random()), mul(N, -1.4), 1), 1.1, 0.22, 1, { c: [1.5, 1.52, 1.55], soft: 0.75, life: 2.6, grow: 2.2, rise: -0.5, drag: 0.9 }); } }   // boil-off venting
     if (on && f.vert < 0 && f.heat > 0.3 && dt) for (let i = 0; i < 3; i++) { const V = unit(f.vel), L = topOf(f.secs) - s.y0, side = square(Rf, V); puff(add(add(mul(V, Math.random() * L * 0.4), side, any(5)), cross3(V, side), any(2.4)), add(mul(mv, 1 / dt), V, -40), 2 + 4 * f.heat, 0.5 * Math.min(1, f.heat * 1.5), 1.2 + 0.8 * Math.random()); }
     if (on && dt && f.puffing && !f.landed) { const I = f.input, J = mul(add(add(mul(N, I.tx || 0), Rt, -(I.ty || 0)), Rf, I.tz || 0), -1), L = (topOf(f.secs) - s.y0) / 2, side = square(Rt, unit(J)); for (const k of [-1, 1]) for (const z of [-1, 1]) puff(add(add(add(mul(N, L * k * 0.8), side, W * z * Math.abs(I.tx || 0)), J, W), Rf, any(W)), add(mul(J, 9), Rf, any(2)), 0.5, 0.35, 1); }
     this.smoke.m.material.uniforms.h.value = this.h * this.r.getPixelRatio() / 2 / Math.tan(cam.fov * Math.PI / 360) * 2; this.smoke.m.material.uniforms.l.value = 0.25 + 0.75 * day; this.smoke.m.material.uniforms.s.value.copy(S).transformDirection(cam.matrixWorldInverse); { const q = this.smoke.m.material.uniforms; q.gp.value.set(...mul(N, bl - W * 3)).applyMatrix4(cam.matrixWorldInverse); q.gk.value += ((F && !f.flat ? 0.38 + 0.3 * F : 0) - q.gk.value) * Math.min(1, dt * 9); q.gr.value = 9 + W * 7; } this.smoke.step(dt, ...mv, U);
