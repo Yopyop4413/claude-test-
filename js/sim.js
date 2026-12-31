@@ -321,6 +321,7 @@ const PARTS = {};
   { id: 'churnW', name: 'Milk float', kind: 'tank', h: 12, r: 4.2, dry: 14, fuel: 680, c: 26, d: '680 t of propellant in a light shell, for big tankers and fuel depots. Wide.' },
   { id: 'tankU', name: 'Cauldron tank', kind: 'tank', h: 17, r: 2.8, dry: 15.6, fuel: 400, d: '400 t of propellant. Same width as the Bucket.' },
   { id: 'condor', name: 'Condor', kind: 'engine', h: 7.4, r: 1.85, dry: 14, F: 90000, isp: 4000, sl: 3600, minT: 0.02, soft: true, d: 'Fusion torch. The strongest engine there is, and it goes over ten times further on its fuel. Eases itself off at 5 g so nobody is squashed.' },
+  { id: 'kingfisher', name: 'Kingfisher', kind: 'engine', h: 6.6, r: 1.85, dry: 9, F: 7000, isp: 3700, sl: 3300, minT: 0.03, soft: true, duo: 7000, duoI: 12000, d: 'A jet that turns into a rocket. In Earth’s air it breathes, and hardly touches the fuel. When the air runs out it shuts its inlets and flies on into space. It changes over by itself, or you pick.' },
   { id: 'midge', name: 'Midge', kind: 'engine', h: 1, r: 0.6, dry: 0.08, F: 25, isp: 315, sl: 90, minT: 0.2, d: 'Tiny vacuum engine for small probes.' },
   { id: 'plover', name: 'Plover', kind: 'engine', h: 2.2, r: 1.05, dry: 0.5, F: 420, isp: 342, sl: 115, minT: 0.3, d: 'Vacuum engine for narrow upper stages.' },
   { id: 'ibis', name: 'Ibis', kind: 'engine', h: 2.4, r: 1.85, dry: 3.9, F: 3000, isp: 338, sl: 302, minT: 0.4, d: 'Open spike engine. Works well both low down and in space, so one stage can go a long way.' },
@@ -431,7 +432,7 @@ function assemble(design, flat) {             // flat: keep the stack in one pie
     cur.dry += p.dry + extra; cur.my += (p.dry + extra) * yc + Object.keys(t.y || {}).reduce((q, k) => q + (k === 'kettles' || !side[k] ? 0 : side[k] * PARTS[k].dry * off(k)), 0);
     if (p.fuel) { const n = p.fuel * clamp(t.fill ?? 1, 0, 1); cur.cap += p.fuel; cur.fuel += n; cur.fy += n * yc; }
     const lim = clamp(t.lim ?? 1, 0.4, 1);
-    if (p.F) { const F = p.F * lim; cur.minT = Math.max(cur.minT, Math.min(1, p.minT / lim)); cur.F += F; cur.mdot += F / (p.isp * G0); cur.mdsl += F * p.sl / p.isp; if (t.hold) cur.hold = true; if (p.soft) cur.soft = true; }
+    if (p.F) { const F = p.F * lim; cur.minT = Math.max(cur.minT, Math.min(1, p.minT / lim)); cur.F += F; cur.mdot += F / (p.isp * G0); cur.mdsl += F * p.sl / p.isp; if (t.hold) cur.hold = true; if (p.soft) cur.soft = true; if (p.duo) { cur.duo = (cur.duo || 0) + p.duo * lim; cur.duoI = p.duoI; cur.duoF = (cur.duoF || 0) + F; } }
     if (p.J) { cur.jet += p.J * lim; cur.jdot += p.J * lim / (p.isp * G0); }
     for (const k of ['wings', 'delta', 'tail']) cur.wing += (side[k] || 0) * PARTS[k].area; cur.tail += side.tail || 0; cur.gear += side.gear || 0;
     cur.fins += side.fins || 0; cur.legs += side.legs || 0; cur.wheels = (cur.wheels || 0) + (side.wheels || 0); cur.r = Math.max(cur.r, r);
@@ -805,9 +806,16 @@ class Flight {
   get breath() { if (this.body !== HOME || this.alt > 25e3) return 0; const M = this.air.v / soundAt(this.b, this.alt); return Math.pow(this.rho() / 1.225, 0.7) * clamp(1 + 0.4 * M - 0.1 * M * M, 0.2, 1.4); }
   // The Condor is far too strong for a small ship, so full throttle means full power or 5 g, whichever is less.
   get ease() { const s = this.secs[0]; return (this.fault?.k === 'weak' ? 0.6 : 1) * (s.soft && s.F ? Math.min(1, 5 * G0 * this.mass / (s.F + (s.mdsl - s.F) * clamp(this.rho() / 1.225, 0, 1))) : 1); }
+  // The Kingfisher: a jet while there is air worth breathing, a rocket after that. s.air says which it is now, s.pick is the pilot's choice.
+  airPush(s = this.secs[0]) { const F = s.duo * this.breath; return (this.fault?.k === 'weak' ? 0.6 : 1) * Math.min(F, 5 * G0 * this.mass); }
+  changeOver() {
+    const s = this.secs[0]; if (!s.duo) return; const g = G0 * this.mass, F = this.airPush(s), steep = this.auto === 'ascend' || !this.plane, need = steep ? g * (this.landed ? 1.25 : 1.15) : Math.max(this.drag * 1.05 || 0, g * 0.2), was = !!s.air;
+    s.air = !(F > 0) ? s.pick === 'jet' && !this.auto : s.pick ? s.pick === 'jet' : !(this.auto === 'land') && F > need * (was ? 0.85 : 1);
+    if (was !== s.air && this.launched && !this.landed && s.lit && this.lvl > 0) this.events.push({ type: 'call', text: s.air ? 'Jet mode' : 'Rocket mode' });
+  }
   engineForce(thr = this.lvl) {        // kN right now
     const s = this.secs[0], p = clamp(this.rho() / 1.225, 0, 1); let F = 0;
-    if (s.lit && s.fuel > 0) F += thr * ((s.F + (s.mdsl - s.F) * p) * this.ease + (s.jet ? s.jet * this.breath : 0));
+    if (s.lit && s.fuel > 0) F += thr * ((s.F + (s.mdsl - s.F) * p) * this.ease * (s.air ? 1 - s.duoF / s.F : 1) + (s.air ? this.airPush(s) : 0) + (s.jet ? s.jet * this.breath : 0));
     if (this.solids) { const k = KB(s); F += (k.liquid ? thr : 1) * s.kn * k.F * (s.kl || 1) * (1 + (k.sl / k.isp - 1) * p); }
     return F;
   }
@@ -950,12 +958,14 @@ class Flight {
   refill() { if (!this.atBase) return 0; const n = this.wants; for (const q of tanksOf(own(this.secs))) q.add(q.cap - q.n); this.gas = this.gasCap; this.pow = this.kit.cap; this.flat = false; this.thr = this.lvl = 0; this.settle(); return n; }
 
   spool(dt) {
+    this.changeOver();
     const s = this.secs[0], core = s.lit && s.fuel > 0 && (s.F || s.jet), sip = this.sips, want = (core || sip) && this.thr > 0 ? Math.max(this.thr, core ? s.minT : 0, sip ? KB(s).minT : 0) : 0;
     this.lvl = want === 0 && (s.F || sip) ? 0 : clamp(this.lvl + clamp(want - this.lvl, -0.9 * dt, 0.7 * dt), 0, 1);
   }
+  sip1(s) { return s.air ? s.mdot * this.ease * (1 - s.duoF / s.F) + this.airPush(s) / (s.duoI * G0) : s.mdot * this.ease; }      // t/s at full throttle
   burn(dt) {
     const s = this.secs[0];
-    if (s.lit && s.fuel > 0 && this.lvl > 0 && (s.F || s.jet) && !this.rules?.fuel) { let n = (s.mdot * this.ease + (s.jet ? s.jdot * this.breath : 0)) * this.lvl * dt; if (s.kn && !s.kgone && s.kf > 0 && !KB(s).F) { const q = Math.min(n, s.kf * s.kn); s.kf -= q / s.kn; n -= q; if (s.kf < 1e-9) { s.kf = 0; this.events.push({ type: 'kdry' }); } } s.fuel = Math.max(0, s.fuel - n); if (!s.fuel) { this.lvl = 0; this.events.push({ type: 'dry' }); } }
+    if (s.lit && s.fuel > 0 && this.lvl > 0 && (s.F || s.jet) && !this.rules?.fuel) { let n = (this.sip1(s) + (s.jet ? s.jdot * this.breath : 0)) * this.lvl * dt; if (s.kn && !s.kgone && s.kf > 0 && !KB(s).F) { const q = Math.min(n, s.kf * s.kn); s.kf -= q / s.kn; n -= q; if (s.kf < 1e-9) { s.kf = 0; this.events.push({ type: 'kdry' }); } } s.fuel = Math.max(0, s.fuel - n); if (!s.fuel) { this.lvl = 0; this.events.push({ type: 'dry' }); } }
     if (this.solids) { const k = KB(s); s.kf = Math.max(0, s.kf - k.F * (s.kl || 1) * (k.liquid ? this.lvl : 1) / (k.isp * G0) * dt); if (!s.kf) this.events.push({ type: 'kdry' }); }
   }
   nextAction() {
@@ -1309,7 +1319,7 @@ class Flight {
   burnTime(dv) { const s = this.secs[0]; if (!s.F) return Infinity; const ve = s.F / s.mdot, m = this.mass; return m * (1 - Math.exp(-dv / ve)) / (s.mdot * this.ease); }
 
   // ----- autopilot: 'ascend', 'node', 'land', 'meet', and 'takeoff', 'runway' for planes -----
-  setAuto(mode) { if (this.trip) mode = null; if (this.plane && !this.chute && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone)) mode = { ascend: 'takeoff', land: 'runway' }[mode] || mode; this.auto = mode; this.autoStep = 0; this.floor = false; if (mode !== 'node') this.then = null; this.input.tx = this.input.ty = this.input.tz = 0; this.autoN = this.secs.length; this.track = null; this.slide = this.down = null; if (this._look) this._look = null; this.anew = this.tries = 0; if (mode !== 'node') this.tilts = 0; this.brakes = false; this.wheel = this.side = 0; if (mode === null) { this.bring = null; this.events.push({ type: 'autooff' }); if (this.eager && !this.canRail()) this.warp = 0; } else this.rail = null; }
+  setAuto(mode) { if (this.trip) mode = null; if (this.plane && !this.chute && this.body === HOME && this.alt < 40e3 && !(this.landed && !this.prone)) mode = { ascend: 'takeoff', land: 'runway' }[mode] || mode; if (mode === 'orbit') mode = 'ascend'; this.auto = mode; this.autoStep = 0; this.floor = false; if (mode !== 'node') this.then = null; this.input.tx = this.input.ty = this.input.tz = 0; this.autoN = this.secs.length; this.track = null; this.slide = this.down = null; if (this._look) this._look = null; this.anew = this.tries = 0; if (mode !== 'node') this.tilts = 0; this.brakes = false; this.wheel = this.side = 0; if (mode === null) { this.bring = null; this.events.push({ type: 'autooff' }); if (this.eager && !this.canRail()) this.warp = 0; } else this.rail = null; }
   autoStage() {
     const s = this.secs[0];
     if (!s.lit && !(s.hold && s.klit) && (s.F || s.kn)) return this.stage();
@@ -1326,6 +1336,10 @@ class Flight {
       if (!this.launched) { if (this.count === null) this.stage(); return; }
       this.autoStage(); const go = z => z.F > 0 && z.fuel > 0; if (!this.landed && !this.solids && !this.secs.some(z => !z.mate && go(z)) && this.orb.pe < b.floor) { this.events.push({ type: 'say', text: 'Out of fuel before orbit. Coming back down.' }); this.thr = this.lvl = 0; this.setAuto('land'); return; } this.pace(this.agl < 400 ? 0 : this.agl < 2500 ? 1 : this.inAir && this.q > 1 ? 2 : 3);
       if (!this.track) { const e = east(u), a = (this.az ?? 90) * Math.PI / 180; this.track = cross3(u, unit(add(mul(e, Math.sin(a)), cross3(u, e), Math.cos(a)))); }   // the orbit's axis, fixed at launch
+      if (this.plane && !this.landed && !this.rolling && this.area && this.q > 1 && this.chute !== 2) {      // on its wings: turn to the heading, then climb steadily and not too fast for the thick air
+        const w = xyz(this.air), v = Math.max(20, len(w)), H0 = unit(cross3(this.track, u)), t = square(w, u), e = Math.atan2(dot(cross3(t, H0), u), dot(t, H0)), ga = Math.asin(clamp(dot(w, u) / v, -1, 1)), al = Math.atan2(-dot(w, this.roof), dot(w, this.nose)), gd = Math.abs(e) > 0.25 ? 0.12 : v < this.slowest * 1.5 ? 0.15 : clamp(0.5 - (this.alt - 15e3) / 1e5, 0.12, 0.5);
+        this.sas = 'hold'; this.brakes = false; this.th = clamp(al + gd + 0.7 * (gd - ga), -0.3, 0.8); this.bank = clamp(-e * 2.4, -0.8, 0.8); this.thr = clamp((45 - this.q) / 12, 0.05, 1); if (full * this.thr > 3 * G0) this.thr = clamp(3 * G0 / full, 0, 1); if (Math.abs(e) > 0.25 && v > 260) this.thr = Math.min(this.thr, 0.1); return;
+      }
       const goal = b.R + (this.sel?.on === this.body ? this.sel.alt : b.park), w = xyz(this.air), alt = this.alt, H = unit(cross3(this.track, u));
       if (this.autoStep === 0) {                     // climb: tip over gently and follow the airflow
         const rel = this.landed ? 0 : this.agl, thick = b.atm && (alt < 62e3 || alt < 130e3 && this.secs.length === this.autoN || b.rho0 > 5 && this.q > 0.8); this.thr = 1;
@@ -1368,7 +1382,7 @@ class Flight {
     this.autoThrust(speed, gd); this.brakes = v > speed + 18;
   }
   autoThrust(speed, climb) {
-    const s = this.secs[0], v = Math.max(20, this.air.v), full = Math.max(1, s.jet * this.breath + s.F * this.ease), hold = (this.drag + this.mass * G0 * Math.sin(climb)) / full; this.thr = clamp(hold + (speed - v) * 0.06, 0, 1); if (this.thr < 0.03) this.thr = 0.01;
+    const s = this.secs[0], v = Math.max(20, this.air.v), full = Math.max(1, s.duo ? this.engineForce(1) : s.jet * this.breath + s.F * this.ease), hold = (this.drag + this.mass * G0 * Math.sin(climb)) / full; this.thr = clamp(hold + (speed - v) * 0.06, 0, 1); if (this.thr < 0.03) this.thr = 0.01;
   }
   get cruises() { return this.plane && !this.chute && this.inAir && !this.landed && !this.rolling && this.alt < 30e3; }
   // fly the numbers dialled in on the panel: sel is { spd, hdg, alt, vs }. Never slower than it can fly, never into the ground.
@@ -1391,7 +1405,7 @@ class Flight {
     // come round to the west end of the runway, line up, and fly down the slope
     const [x, z] = siteOf(this.here), dz = z - RUNWAY.z, d = RUNWAY.x0 + 380 - x, E = east(u), S = cross3(E, u), go = (a, c) => unit(add(mul(E, a), S, c)), final = slow * 1.22, side = this.side ||= Math.sign(dz) || 1;
     if (this.autoStep === 0) this.autoStep = d > 12e3 && Math.abs(dz) < d * 0.35 ? 2 : 1;
-    if (this.autoStep === 1) { const tx = RUNWAY.x0 - 17e3, tz = RUNWAY.z + side * 5500, far = Math.hypot(tx - x, tz - z), high = Math.max(1300, this.ground() + 1300, Math.min(this.alt, far * 0.07)); if (far < 3500 || d > 14e3 && Math.abs(dz) < d * 0.3) this.autoStep = 2; this.aim(clamp((high - this.alt) * 0.06, -30, 14), go(tx - x, tz - z), Math.max(slow * 1.8, Math.min(230, far / 60))); return; }
+    if (this.autoStep === 1) { const tx = RUNWAY.x0 - 17e3, tz = RUNWAY.z + side * 5500, far = Math.hypot(tx - x, tz - z), ace = !!this.secs[0].duo && far > 4e4, high = Math.max(1300, this.ground() + 1300, Math.min(ace ? 12e3 : this.alt, far * 0.07)); if (ace && agl > 3000) this.pace(3); if (far < 3500 || d > 14e3 && Math.abs(dz) < d * 0.3) this.autoStep = 2; this.aim(clamp((high - this.alt) * 0.06, ace ? -60 : -30, ace ? 40 : 14), go(tx - x, tz - z), Math.max(slow * 1.8, Math.min(ace ? 420 : 230, far / 60))); return; }
     if (d < -900 && agl > 25) { this.autoStep = 1; this.events.push({ type: 'say', text: 'Going round for another try.' }); return; }
     const slope = d * 0.0524, low = agl < 12, want = low ? -Math.max(1.4, agl * 0.3) : clamp((Math.min(1000, slope) - agl) * 0.12 - (agl > slope - 40 || d < 17e3 && slope < 1000 ? v * 0.0524 : 0), -14, 8);
     this.aim(want, go(1, clamp(-dz / 2600, -0.6, 0.6)), d > 9000 ? final * 1.25 : final); if (low) { this.thr = 0.01; this.brakes = false; this.bank = clamp(this.bank, -0.08, 0.08); this.th = Math.max(this.th, 0.01); }
@@ -1467,8 +1481,8 @@ class Flight {
   get onPad() { if (this.body !== HOME || !this.landed) return false; const [x, z] = siteOf(this.here); return Math.hypot(x - LANDING.x, z - LANDING.z) < LANDING.r; }
   get padOff() { const [x, z] = siteOf(this.here); return Math.hypot(x - LANDING.x, z - LANDING.z); }
   // where the landing autopilot goes: the landing pad at home, a base of yours elsewhere, or nowhere special
-  get spotTo() { return this.body === HOME ? dirAt(LANDING.x, LANDING.z) : this.mark && this.mark.body === this.body ? this.mark.u : null; }
-  get spotName() { return this.body === HOME ? 'the landing pad' : this.mark?.name || 'the base'; }
+  get spotTo() { return this.body === HOME ? this.plane ? dirAt(RUNWAY.x0 - 15e4, RUNWAY.z) : dirAt(LANDING.x, LANDING.z) : this.mark && this.mark.body === this.body ? this.mark.u : null; }
+  get spotName() { return this.body === HOME ? this.plane ? 'the runway' : 'the landing pad' : this.mark?.name || 'the base'; }
   toPad() { const u = this.up, d = add(turnZ(this.spotTo, this.spin), u, -1), f = add(d, u, -dot(d, u)); return mul(f, this.b.R); }      // along the ground, in metres
   // How long until the canopy is fully open, and how far from the pad that will be, with nothing but air and gravity.
   drop0() {
@@ -1485,7 +1499,7 @@ class Flight {
       const s = this.save(), dt = at - this.t; if (dt > 0) Object.assign(s, kepler(this, dt, this.b.mu), { t: at }); const g = new Flight(null, s); g.eager = true; g.blind = true; g.auto = 'land'; g.autoStep = 0; g.nose = mul(unit(xyz(g.air)), -1); g.roof = square(g.up, g.nose); g.om = [0, 0, 0]; g.pow = g.kit.cap;
       Object.defineProperty(this, '_look', { value: { at, g, n: 0, u: g.up }, configurable: true, writable: true, enumerable: false }); return null;
     }
-    const g = q.g; const deep = this.b.atm > 3e5; for (let i = 0; i < 40 && !q.end; i++) { g.advance(deep ? 0.1 : 0.05); g.events.length = 0; if (g.dead || ++q.n > (deep ? 3e4 : 9000)) q.end = 2; else if (g.landed || !g.auto || g.chute === 2 && g.agl < 3000) q.end = 1; }
+    const g = q.g; const deep = this.b.atm > 3e5; for (let i = 0; i < 40 && !q.end; i++) { g.advance(deep ? 0.1 : 0.05); g.events.length = 0; if (g.dead || ++q.n > (deep ? 3e4 : 9000)) q.end = 2; else if (g.landed || !g.auto || g.chute === 2 && g.agl < 3000 || g.plane && g.alt < 32e3 && g.air.v < 1500) q.end = 1; }
     return q.end ? { ok: q.end === 1, u0: q.u, u: g.up, t: g.t, at } : null;
   }
   // When to start the burn so that it ends on the pad. Returns true once it is time.
@@ -1535,7 +1549,8 @@ class Flight {
     this.sas = 'hold'; this.braking = false; this.holdDir = unit(A); const wrong = angle(this.nose, this.holdDir); this.thr = wrong < 0.45 || sink > vt && angle(this.nose, u) < 0.9 ? clamp(len(A) * Math.max(0.3, Math.cos(wrong)) / full, 0.01, 1) : 0; this.pace(h > 3000 ? 2 : h > 500 ? 1 : 0);
   }
   pilotLand(b, u, m, g, full, vs, h2) {
-    const s = this.secs[0], agl = this.agl, o = this.orb, w = this.air, v = w.v, more = this.secs.length > 1, pad = !!this.spotTo && !this.plane && !this.blind; this.slide = null;
+    const s = this.secs[0], agl = this.agl, o = this.orb, w = this.air, v = w.v, more = this.secs.length > 1, ace = this.plane && !!s.duo && b.i === HOME, pad = !!this.spotTo && (!this.plane || ace) && !this.blind; this.slide = null;
+    if (ace && !this.blind && this.autoStep > 1 && this.alt < 32e3 && v < 1500 && !this.chute) { this.setAuto('runway'); this.events.push({ type: 'say', text: 'Back in the air. Flying on to the runway.' }); return; }
     // With a Condor, no heat shield and fuel to burn, stop above the air and ride the engine all the way down.
     const torch = b.atm && !b.gas && s.soft && !this.secs.some(z => z.shield) && s.F / s.mdot * Math.log(m / Math.max(m - s.fuel, 1)) > Math.min(v, 12e3) + (this.autoStep > 1 ? 0 : 800), air = b.atm && !torch, top = torch ? Math.max(b.floor - b.R, b.atm) + 5e3 : 0;
     const slow = () => this.pace(agl > 8000 ? 3 : agl > 1500 ? 2 : agl > 400 ? 1 : 0);

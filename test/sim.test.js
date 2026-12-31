@@ -400,3 +400,12 @@ if (what === 'bases') {       // bases of a business: started by a person who st
   }
   console.log('bases ok');
 }
+if (what === 'kingfisher') {  // the jet that turns into a rocket: it changes over by itself, saves fuel on the way up, and flies a plane to orbit and back
+  const D = a => a.split(' ').map(id => ({ id })), run = (f, n, stop) => { const c = []; for (let i = 0; i < 60 * n && !f.dead && !stop(f); i++) { f.advance(1 / 60); A(f.gf < 6, 'g ' + f.gf); for (const e of f.events) if (e.text) c.push(e.text); f.events.length = 0; } return c.join('|'); }, used = {};
+  for (const pick of ['', 'rocket']) { const f = new Flight(D('chute pod shield tankL kingfisher'), null, 1e6), full = f.secs[0].fuel; if (pick) f.secs[0].pick = pick; f.eager = true; f.setAuto('ascend'); const c = run(f, 1500, f => !f.auto); A(!f.dead && f.orb.pe > f.b.floor, 'orbit ' + f.dead); A.equal(/Rocket mode/.test(c), !pick); used[pick] = full - f.secs[0].fuel; if (!pick) { A(!f.secs[0].air); f.secs[0].pick = 'jet'; f.changeOver(); f.thr = 1; f.advance(0.5); A.equal(f.engineForce(), 0, 'no air, no jet'); f.secs[0].pick = undefined; f.advance(1); A(f.engineForce() > 0, 'back to automatic'); } }
+  console.log('   fuel to orbit', used[''].toFixed(1), 't, all rocket', used.rocket.toFixed(1), 't'); A(used[''] < used.rocket * 0.95);
+  { const f = new Flight(D('pod tankM kingfisher'), null, 1e6); f.stage(); run(f, 14, () => false); f.secs[0].pick = 'jet'; f.changeOver(); const j = f.engineForce(1) / f.sip1(f.secs[0]); f.secs[0].pick = 'rocket'; f.changeOver(); A(j > f.engineForce(1) / f.sip1(f.secs[0]) * 2.5, 'the jet goes further'); A(S.stats(D('pod tankM kingfisher')).dv > 3e4); }
+  const plane = (t, w) => [{ id: 'cockpit' }, { id: t, side: { [w]: 2, tail: 1, gear: 1 } }, { id: 'kingfisher' }];
+  { const f = new Flight(plane('tankM', 'wings'), null, 1e6, { bay: 'hangar' }); A(!S.fatal?.(plane('tankM', 'wings'), 'hangar')); f.setAuto('ascend'); run(f, 240, f => f.agl > 2700); A(!f.dead && f.secs[0].air); f.setAuto('orbit'); f.eager = true; const c = run(f, 1500, f => !f.auto); A(!f.dead && f.orb.pe > f.b.floor, 'the plane reaches orbit ' + f.dead); A(/Rocket mode/.test(c)); f.setAuto('land'); const l = run(f, 2500, f => !f.auto || f.landed); run(f, 90, f => f.landed); A(!f.dead && f.landed && f.onRunway, 'and lands on the runway ' + f.dead); A(/runway/.test(l) && /Jet mode/.test(l)); console.log('   runway to orbit and back,', f.punch.toFixed(0), 'm/s left'); }
+  console.log('kingfisher ok');
+}

@@ -216,6 +216,12 @@ function raw(id, p, add, plain) {
       around(8, a => add(rod([Math.sin(a) * r * 0.93, H - 0.3, Math.cos(a) * r * 0.93], [Math.sin(a) * R * 0.62, y0 - h * 0.02, Math.cos(a) * R * 0.62], 0.055, P.steel))); around(4, a => add(ball(r * 0.18, P.foil, Math.sin(a) * r * 0.76, H - h * 0.11, Math.cos(a) * r * 0.76)), PI / 8);
       engine(add, 0, 0, y0, r * 0.92, h * 0.6, { vac: true }); for (const q of [0.3, 0.4, 0.5]) add(hoop(r * (0.42 + q * 0.75), 0.05, P.copper, y0 - h * q)); break;
     }
+    case 'kingfisher': {                 // four round inlets that a spike can close, a heat exchanger, and one long bell
+      const y0 = H - h * 0.42, R = r * 0.8; add(rev([[r * 0.6, y0 - 0.12], [R, y0 + 0.3, 0.6], [r, H - h * 0.24], [r, H], [0, H]], P.white), rev([[0, y0 - 0.1], [r * 0.6, y0 - 0.12]].reverse(), P.dark), rev([[r + 0.015, H - 0.52], [r + 0.015, H - 0.3]], P.blue)); flange(add, r, H - 0.06); flange(add, r, H - h * 0.23);
+      for (const q of [0.31, 0.345, 0.38]) add(hoop(r * (1.02 - (q - 0.24) * 0.95), 0.07, P.copper, H - h * q));
+      around(4, a => { const g = new T.Group(), w = FISH.w; g.add(rev([[0.04, -2.5], [w * 0.5, -2, 0.6], [w * 0.92, -1.1], [w, -0.2], [w, 0.5]], P.white), rev([[w + 0.01, 0.1], [w + 0.01, 0.34]], P.red), rev([[w, 0.5], [w * 0.95, 0.66], [w * 0.87, 0.6], [w * 0.82, 0.1]], P.silver), rev([[w * 0.82, 0.12], [0, 0.12]], P.pit)); g.position.set(Math.sin(a) * (r + FISH.x), FISH.y, Math.cos(a) * (r + FISH.x)); add(g); }, PI / 4);
+      engine(add, 0, 0, y0, r * 0.86, h * 0.58, { vac: true }); break;
+    }
     case 'ibis': {                       // small burners round a cut-off spike, open to the air
       const q = []; for (let i = 0; i <= 12; i++) { const u = i / 12; q.push([r * (0.26 + 0.52 * (1 - u) ** 1.7), H - h * 0.4 - h * 0.6 * u]); } q.reverse();
       add(drum(r * 0.9, r, h * 0.22, P.ribK, H - h * 0.11), rev(q, P.bell, { fit: [2, 1] }), rev([[0, -H], [r * 0.26, -H]], P.soot), drum(r * 0.8, r * 0.88, h * 0.18, P.dark, H - h * 0.31)); flange(add, r, H - 0.05); for (const i of [3, 6, 9]) add(hoop(q[i][0] + 0.01, 0.022, P.steel, q[i][1]));
@@ -303,7 +309,12 @@ const shellMesh = (q, base, k, ghost, c) => {
   });
   if (c) coat(g, c); if (ghost) g.traverse(m => { if (m.isMesh) { m.material = m.material === P.silver || m.material === P.steel ? P.none : P.ghost; m.castShadow = false; m.renderOrder = 5; } }); g.userData.shell = k; return g;
 };
-const partMesh = (id, plain) => { const p = PARTS[id]; return build(id + (plain ? '-' + plain : '') + (p.custom ? JSON.stringify(p.custom) : ''), add => raw(id, p, add, plain)); };
+const FISH = { w: 0.62, x: 0.34, y: 1.6 };     // the Kingfisher's inlets: how wide, how far out, how high
+const partMesh = (id, plain) => {
+  const p = PARTS[id], g = build(id + (plain ? '-' + plain : '') + (p.custom ? JSON.stringify(p.custom) : ''), add => raw(id, p, add, plain));
+  if (p.duo) { const s = build(id + '-spikes', add => around(4, a => add(rev([[FISH.w * 0.8, 0.12], [FISH.w * 0.72, 0.42], [0.001, 1.5]], P.steel, { seg: 28 }).translateX(Math.sin(a) * (p.r + FISH.x)).translateZ(Math.cos(a) * (p.r + FISH.x)).translateY(FISH.y)), PI / 4)); s.userData.cone = 0.34; g.add(s); }
+  return g;
+};
 
 // a wing: root and tip are [front, back] along the ship, thickest a third of the way back
 function panel(add, x0, x1, root, tip, t0, t1, m) {
