@@ -15,6 +15,7 @@ const client = id => CLIENTS.find(q => q.id === id), whose = k => (CLIENTS.find(
 const PLANS = [
   { id: 'air', name: 'Radio for everyone', who: 'radio', need: 1, bonus: 500, steps: [{ k: 'sat', w: 'earth', pay: 180, text: 'Let a Pocket satellite go in orbit around Earth' }, { k: 'polar', pay: 260, text: 'Orbit Earth over both poles' }, { k: 'high', n: 20, pay: 380, text: 'Let a Pocket satellite go in an Earth orbit that stays above 20,000 km' }] },
   { id: 'hotel', name: 'The first hotel', who: 'trip', need: 3, bonus: 900, steps: [{ k: 'station', n: 3, pay: 650, text: 'Join 3 ships into a station in Earth orbit' }, { k: 'stay', n: 1, d: 3, pay: 250, text: 'Keep a courier in Earth orbit for 3 days' }, { k: 'stay', n: 3, d: 14, pay: 440, text: 'Keep 3 couriers in Earth orbit for 14 days' }] },
+  { id: 'eyes', name: 'Eyes in the sky', who: 'radio', need: 4, bonus: 1200, steps: [{ k: 'sat', w: 'earth', want: 'sky', pay: 260, text: 'Let a Weather eye go in orbit around Earth' }, { k: 'sat', w: 'moon', want: 'map', pay: 520, text: 'Let a Map maker go in orbit around the Moon' }, { k: 'sat', w: 'mars', want: 'far', pay: 1000, text: 'Let a Long ear go in orbit around Mars' }] },
   { id: 'gas', name: 'Fuel stop', who: 'dig', need: 5, bonus: 1000, steps: [{ k: 'grab', pay: 420, text: 'Dock with a space rock' }, { k: 'rock', n: 3, pay: 660, text: 'Mine 3 t of fuel from a space rock' }, { k: 'milk', n: 20, pay: 420, text: 'Pump 20 t of propellant from one ship to another in Earth orbit' }] },
   { id: 'moon', name: 'Moon branch office', who: 'parcel', need: 6, bonus: 1500, steps: [{ k: 'round', w: 'moon', pay: 500, text: 'Go into orbit around the Moon' }, { k: 'haul', w: 'moon', n: 2, pay: 1100, text: 'Unload 2 Mail crates on the Moon' }, { k: 'drive', w: 'moon', pay: 900, text: 'Drive 1 km on the Moon' }] },
   { id: 'mars', name: 'Mars branch office', who: 'parcel', need: 10, bonus: 4000, steps: [{ k: 'sat', w: 'mars', pay: 900, text: 'Let a Pocket satellite go in orbit around Mars' }, { k: 'haul', w: 'mars', n: 3, pay: 2200, text: 'Unload 3 Mail crates on Mars' }, { k: 'mine', w: 'mars', pay: 2400, text: 'Make 10 t of fuel on Mars' }] },
@@ -81,12 +82,13 @@ const goal = (c, w) => c ? posts(c).find(p => p.w === w && p.id === c.aim?.[w]) 
 const upkeep = (c, t) => feed(c, t).reduce((a, p) => a + (p.food > 0 ? 15 * level(p) : 0), 0);
 // what you have out there pays a little each time you finish a contract, so there is never a clock to watch
 const WORTH = { sat: [4, 10, 'Satellites'], hub: [25, 4, 'Stations'], mine: [18, 6, 'Mines on other worlds'] };
+const PAYS = { relay: 4, far: 6, power: 4, map: 5, sky: 6, gaze: 9, mend: 4 }, earns = s => s.role === 'card' ? C.snapPay(s.body) : PAYS[s.role] || 4;
 const orbits = s => { const b = BODIES[s.body], o = S.orbit(s, b.mu); return !s.landed && !s.trip && o.pe > b.floor && isFinite(o.ap) && o.ap < (b.soi || Infinity); };
 const things = s => s.secs.flatMap(q => q.items), drills = s => things(s).some(i => i.id === 'drill' || i.side?.drill);
 function owned(fleet) {
-  const n = { sat: 0, hub: 0, mine: 0 }; for (const r of fleet) { const s = r.s; if (s.placed || s.lost || s.dead) continue; if (r.name.startsWith('Pocket satellite') && orbits(s)) n.sat++; else if (s.landed && s.body !== HOME && drills(s)) n.mine++; else if (S.isStation(r) && orbits(s) && s.secs.some(q => q.mate)) n.hub++; } return n;
+  const n = { sat: 0, hub: 0, mine: 0, pay: 0 }, each = []; for (const r of fleet) { const s = r.s; if (s.placed || s.lost || s.dead) continue; if ((s.role || r.name.startsWith('Pocket satellite')) && orbits(s)) { n.sat++; each.push(earns(s)); } else if (s.landed && s.body !== HOME && drills(s)) n.mine++; else if (S.isStation(r) && orbits(s) && s.secs.some(q => q.mate)) n.hub++; } n.pay = each.sort((a, b) => b - a).slice(0, WORTH.sat[1]).reduce((a, b) => a + b, 0); return n;
 }
-const rent = n => Object.entries(WORTH).reduce((a, [k, [v, top]]) => a + v * Math.min(top, n[k]), 0);
+const rent = n => Object.entries(WORTH).reduce((a, [k, [v, top]]) => a + (k === 'sat' ? n.pay : v * Math.min(top, n[k])), 0);
 // contracts done by this flight: [{ j, got, rent, bonus, next, grew }]
 function check(c, f, walking, fleet) {
   if (f.placed || f.dead || !f.launched) return []; const out = [];
@@ -99,6 +101,6 @@ function check(c, f, walking, fleet) {
   }
   if (out.length) offers(c); return out;
 }
-const api = { CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay, LEVELS, posts, level, most, beds, title, feed, lasts, wants, near, worth, settle, leave, supply, goal, fresh, upkeep };
+const api = { PAYS, earns, CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay, LEVELS, posts, level, most, beds, title, feed, lasts, wants, near, worth, settle, leave, supply, goal, fresh, upkeep };
 if (typeof module !== 'undefined') module.exports = api; root.Firm = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -62,7 +62,7 @@ function makeJob(c) {
   if (k === 'orbit') { const lo = 160 + Math.floor(R() * 8) * 40, hi = lo + 120; return { id, k, lo, hi, pay: PAY(150 + Math.round(lo * 0.12)), text: `Park a ship in Earth orbit, all of it between ${lo} and ${hi} km` }; }
   if (k === 'air') { const n = 20 + 10 * Math.floor(R() * 9), h = 4 + Math.floor(R() * 7); return R() < 0.5 ? { id, k, n, h: 0, pay: PAY(90 + n), text: `Fly a plane ${n} km out, then land it back on the runway` } : { id, k, n: 0, h, pay: PAY(80 + h * 8), text: `Take a plane above ${h} km, then land it back on the runway` }; }
   if (k === 'polar') return { id, k, pay: PAY(260), text: 'Orbit Earth over both poles' };
-  if (k === 'sat') { const v = R() < 0.4 ? 'earth' : w; return { id, k, w: v, pay: PAY(Math.round(260 * (v === 'earth' ? 0.7 : far(v)))), text: `Let a Pocket satellite go in orbit around ${the(BODIES[idx(v)])}` }; }
+  if (k === 'sat') { const v = R() < 0.4 ? 'earth' : w, q = pick(v === 'earth' ? ['sat', 'sky', 'card', 'gaze', 'power'] : ['sat', 'far', 'power', 'card', 'mend', ...(BODIES[idx(v)].gas ? [] : ['map'])]); return { id, k, w: v, want: q, pay: PAY(Math.round((250 + 6 * S.LOADS[q].c) * (v === 'earth' ? 0.7 : far(v)))), text: `Let a ${S.LOADS[q].name} go in orbit around ${the(BODIES[idx(v)])}` }; }
   if (k === 'haul') { const n = 1 + Math.floor(R() * 3); return { id, k, w: s, n, pay: PAY(Math.round((600 + 70 * n) * far(s))), text: `Unload ${n > 1 ? n + ' Mail crates' : 'a Mail crate'} on ${the(BODIES[idx(s)])}` }; }
   if (k === 'station') { const n = 3 + Math.floor(R() * 3); return { id, k, n, pay: PAY(260 + 130 * n), text: `Join ${n} ships into a station in Earth orbit` }; }
   if (k === 'stock') { const n = 2 + Math.floor(R() * 3); return { id, k, n, pay: PAY(260 + 50 * n), text: `Dock in Earth orbit and hand over ${n} Mail crates` }; }
@@ -88,7 +88,7 @@ function drop(c, id) { const j = c.taken.find(q => q.id === id); if (!j) return;
 function met(j, f, walking) {
   if (f.t - f.met < j.t && f.t < j.t + 1) return false; const o = f.orb, on = j.w ? f.b.id === j.w : f.body === S.HOME, after = f.t - f.met >= j.t - 1;   // launched after the job was taken
   switch (j.k) {
-    case 'sat': return on && !f.landed && f.others.some(o => o.name.startsWith('Pocket satellite') && o.s.t - (o.s.met || 0) >= j.t - 1 && o.s.body === f.body && !o.s.landed && orbits(o.s)); case 'station': return on && !f.landed && f.joined >= j.n && f.t >= j.t && !f.thrusting && o.pe > f.b.floor;
+    case 'sat': return on && !f.landed && f.others.some(o => (o.s.role ? o.s.role === S.LOADS[j.want || 'sat'].role : !j.want || j.want === 'sat' ? o.name.startsWith('Pocket satellite') : false) && o.s.t - (o.s.met || 0) >= j.t - 1 && o.s.body === f.body && !o.s.landed && orbits(o.s)); case 'station': return on && !f.landed && f.joined >= j.n && f.t >= j.t && !f.thrusting && o.pe > f.b.floor;
     case 'high': return f.others.some(o => o.name.startsWith('Pocket satellite') && o.s.t - (o.s.met || 0) >= j.t - 1 && o.s.body === S.HOME && !o.s.landed && orbits(o.s) && S.orbit(o.s, BODIES[S.HOME].mu).pe - BODIES[S.HOME].R > j.n * 1e6);
     case 'milk': return after && on && !f.landed && Math.abs(f.gave || 0) >= j.n - 0.01;
     case 'rescue': return f.body === S.HOME && f.landed && f.crew.includes(j.who); case 'grab': return f.t >= j.t && f.kit.rock > 0; case 'rock': return f.t >= j.t && f.kit.rock > 0 && f.made >= j.n;
@@ -102,6 +102,8 @@ function met(j, f, walking) {
 }
 const orbits = s => { const o = S.orbit(s, BODIES[s.body].mu); return o.pe > BODIES[s.body].floor && isFinite(o.ap) && o.ap < (BODIES[s.body].soi || Infinity); };
 function check(c, f, walking) { if (f.dead || !f.launched) return []; const d = c.taken.filter(j => met(j, f, walking)); for (const j of d) { j.got = left(c, j); c.money += j.got; if (on(c, 'grant')) c.points = +(c.points + j.pay * 0.2 / 9).toFixed(1); c.done++; trust(c, on(c, 'press') ? 8 : 4); } if (d.length) { c.taken = c.taken.filter(j => !d.includes(j)); offers(c); } return d; }
+// what telescopes and cameras in orbit add to every finished job
+const extras = (fleet, t) => ({ points: 2 * Math.min(5, S.sats(fleet, 'gaze', null, t).length), money: S.sats(fleet, 'card', null, t).slice(0, 5).reduce((a, r) => a + snapPay(r.s.body), 0) }), snapPay = b => Math.round(8 * Math.min(6, 0.55 + 0.45 * (FAR[BODIES[b].id] || 40)));
 const salvage = f => f.paid === 0 ? 0 : S.valueOf(f.secs);          // everything that comes home is worth its full price, less the fuel; a ship that never cost anything pays nothing back
 // the stage or boosters a 'debris' event let go of, when they are on their way back down to Earth
 const fallen = (f, e) => { if (f.paid === 0 || f.body !== S.HOME || f.trip || !f.launched || f.orb.pe >= f.b.floor) return 0; if (e.kettles) { const p = PARTS[e.kb]; return e.kettles * (S.cost(p) - S.fuelCost(p)); } return e.sec ? S.valueOf([e.sec]) : 0; };
@@ -113,6 +115,6 @@ const recruit = (list, job) => { const R = a => a[Math.floor(Math.random() * a.l
 const stars = q => [2, 8, 16, 32, 64].filter(n => q.xp >= n).length;
 const skills = list => { const s = {}; for (const q of list) s[q.job] = Math.max(s[q.job] || 0, 1 + stars(q)); return s; };
 const earned = f => 1 + (f.got.includes('orbit') ? 2 : 0) + BODIES.reduce((a, b) => a + (f.been['V' + b.i] && b.i !== S.HOME ? Math.ceil(FAR[b.id] / 2) : 0) + (f.been['L' + b.i] && b.i !== S.HOME ? FAR[b.id] : 0), 0);
-const api = { FAR, BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, fallen, share, fished, the, idx };
+const api = { extras, snapPay, FAR, BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, fallen, share, fished, the, idx };
 if (typeof module !== 'undefined') module.exports = api; root.Career = api;
 })(typeof window !== 'undefined' ? window : globalThis);

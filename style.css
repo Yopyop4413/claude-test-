@@ -194,3 +194,4 @@ dialog.card::after{content:"This game was made by AI";display:block;margin-top:1
 .yard #ship::after{content:"This game was made by AI";color:var(--soft);font:600 13px/1.2 Barlow,sans-serif;text-align:center;flex:none;margin-top:auto}
 .fly #clock::after{content:"Made by AI";position:absolute;right:52px;top:15px;font:600 12px/1.2 Barlow,sans-serif;color:var(--soft)}
 @media(max-width:700px){.home #bar::before{content:"Made by AI";font-size:12px;padding:4px 7px}.fly #clock::after{top:3px;right:8px;font-size:10px}}
+.wx{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:6px 0 14px}.wx div{background:rgba(255,255,255,.06);border-radius:5px;padding:7px 9px;font-size:13px}.wx b{display:block;color:var(--soft);font-size:12px}
