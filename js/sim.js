@@ -320,7 +320,7 @@ const PARTS = {};
   { id: 'churn', name: 'Milk churn', kind: 'tank', h: 10.6, r: 1.85, dry: 2.3, fuel: 110, c: 5.5, d: '110 t of propellant in a thin, light shell. Made for tankers: more of what you launch is fuel.' },
   { id: 'churnW', name: 'Milk float', kind: 'tank', h: 12, r: 4.2, dry: 14, fuel: 680, c: 26, d: '680 t of propellant in a light shell, for big tankers and fuel depots. Wide.' },
   { id: 'tankU', name: 'Cauldron tank', kind: 'tank', h: 17, r: 2.8, dry: 15.6, fuel: 400, d: '400 t of propellant. Same width as the Bucket.' },
-  { id: 'condor', name: 'Condor', kind: 'engine', h: 7.4, r: 1.85, dry: 14, F: 90000, isp: 4000, sl: 3600, minT: 0.02, soft: true, d: 'Fusion torch. The strongest engine there is, and it goes over ten times further on its fuel. Eases itself off at 5 g so nobody is squashed.' },
+  { id: 'condor', name: 'Condor', kind: 'engine', h: 7.4, r: 1.85, dry: 14, F: 90000, isp: 4000, sl: 3600, minT: 0.02, soft: true, d: 'Fusion torch. The strongest engine of its size, and it goes over ten times further on its fuel. Eases itself off at 5 g so nobody is squashed.' },
   { id: 'kingfisher', name: 'Kingfisher', kind: 'engine', h: 6.6, r: 1.85, dry: 9, F: 7000, isp: 3700, sl: 3300, minT: 0.03, soft: true, duo: 7000, duoI: 12000, d: 'A jet that turns into a rocket. In Earth’s air it breathes, and hardly touches the fuel. When the air runs out it shuts its inlets and flies on into space. It changes over by itself, or you pick.' },
   { id: 'midge', name: 'Midge', kind: 'engine', h: 1, r: 0.6, dry: 0.08, F: 25, isp: 315, sl: 90, minT: 0.2, d: 'Tiny vacuum engine for small probes.' },
   { id: 'plover', name: 'Plover', kind: 'engine', h: 2.2, r: 1.05, dry: 0.5, F: 420, isp: 342, sl: 115, minT: 0.3, d: 'Vacuum engine for narrow upper stages.' },
@@ -351,6 +351,18 @@ const PARTS = {};
   { id: 'cocoon', name: 'Dormouse bay', kind: 'cargo', h: 3.4, r: 1.85, dry: 3.6, beds: 4, c: 12, d: 'Four cold beds. Crew sleep in here for the centuries between stars.' },
   { id: 'visor', name: 'Bow plate', kind: 'nose', h: 2.2, r: 2.6, dry: 2.4, c: 6, d: 'Layered dust shield. At star speed a grain of dust hits like a bomb.' },
   { id: 'lamp', name: 'Lighthouse laser', kind: 'side', slot: 'lamp', n: 1, dry: 0.4, c: 10, d: 'Laser that is seen across light-years. Radio from other stars.' },
+  // starliners: a size of their own, 14 m across, for carrying hundreds of people
+  { id: 'prow', name: 'Liner bridge', kind: 'command', h: 13, r: 7, dry: 46, gas: 12, seats: 8, core: true, bow: true, volt: 4000, draw: 0.2, c: 60, d: 'The front of a starliner, with seats for eight crew. Its nose is a dust shield, its radio reaches other stars and a small reactor keeps the lights on.' },
+  { id: 'deck', name: 'Passenger deck', kind: 'cargo', h: 9, r: 7, dry: 48, guests: 100, volt: 2000, draw: 0.3, c: 40, d: 'Cabins for 100 passengers on three floors, with a window for everyone. People pay by how far you take them.' },
+  { id: 'hush', name: 'Sleeping deck', kind: 'cargo', h: 9, r: 7, dry: 52, beds: 120, volt: 2000, draw: 0.3, c: 60, d: '120 cold beds. Passengers and crew sleep in here for the centuries between stars.' },
+  { id: 'vat', name: 'Liner tank', kind: 'tank', h: 23, r: 7, dry: 62, fuel: 2800, d: '2,800 t of propellant for the biggest ships there are.' },
+  { id: 'vatS', name: 'Short liner tank', kind: 'tank', h: 9.5, r: 7, dry: 26, fuel: 1000, d: '1,000 t of propellant. Same width as the Liner tank.' },
+  { id: 'jarX', name: 'Star cistern', kind: 'tank', h: 16, r: 7, dry: 26, fuel: 900, star: true, c: 380, d: '900 t of frozen fusion fuel. Only star drives can burn it.' },
+  { id: 'pelican', name: 'Pelican', kind: 'engine', h: 14, r: 7, dry: 95, F: 240000, isp: 4000, sl: 3600, minT: 0.02, soft: true, c: 260, d: 'Seven fusion torches in one mount. Lifts a whole starliner off the ground and sets it down again, and eases itself off at 5 g.' },
+  { id: 'frigate', name: 'Frigate star drive', kind: 'engine', h: 18, r: 7, dry: 190, F: 5000, isp: 1.53e6, sl: 3e5, minT: 0.1, star: true, c: 620, d: 'The biggest star drive. Pushes a whole starliner to another star. Burns only fusion fuel.' },
+  { id: 'ringX', name: 'Liner split ring', kind: 'ring', h: 1.6, r: 7, dry: 6, d: 'Separates everything below it. Fits starliner parts.' },
+  { id: 'cabins', name: 'Cabin deck', kind: 'cargo', h: 5.2, r: 4.2, dry: 13, guests: 24, volt: 600, draw: 0.08, c: 14, d: 'Cabins for 24 passengers. Fits barrel tanks, for a smaller liner.' },
+  { id: 'hushW', name: 'Sleeping cabin', kind: 'cargo', h: 5.2, r: 4.2, dry: 14, beds: 30, volt: 600, draw: 0.08, c: 22, d: '30 cold beds for trips between stars. Fits barrel tanks.' },
   // space rocks: never built, only found (see findRock in main.js)
   { id: 'rockS', name: 'Small rock', kind: 'rock', h: 7, r: 3.2, dry: 120, rock: 1, d: 'A rock the size of a bus.' }, { id: 'rockM', name: 'Rock', kind: 'rock', h: 11, r: 5.2, dry: 500, rock: 1, d: 'A rock the size of a house.' }, { id: 'rockL', name: 'Big rock', kind: 'rock', h: 17, r: 8, dry: 1800, rock: 1, d: 'A rock the size of a church.' },
   // the working end of each satellite that rides in a cargo hold
@@ -722,8 +734,8 @@ function where(rec, t) {
 // What is on board: power, radio, wheels, seats
 function kitOf(secs) {
   const n = {}; for (const s of secs) for (const i of s.items) { n[i.id] = (n[i.id] || 0) + 1; for (const k in i.side) n[k] = (n[k] || 0) + i.side[k]; }
-  const sum = t => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
-  return { cap: sum(VOLT), use: sum(DRAW), sun: (n.sails || 0) + 8 * (n.truss || 0) + 2 * (n.annex || 0), flat: n.stamps || 0, rtg: n.rtg || 0, probe: (n.probe || 0) + (n.chick || 0) + (n.annex || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, hose: n.hose || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp), star: (n.tern || 0) + (n.godwit || 0), beds: every(p => p.beds || 0), visor: n.visor || 0, reach: n.lamp ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
+  const sum = (t, q) => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0) + every(p => p[q] || 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
+  return { cap: sum(VOLT, 'volt'), use: sum(DRAW, 'draw'), sun: (n.sails || 0) + 8 * (n.truss || 0) + 2 * (n.annex || 0), flat: n.stamps || 0, rtg: (n.rtg || 0) + 10 * (n.prow || 0), probe: (n.probe || 0) + (n.chick || 0) + (n.annex || 0) + (n.prow || 0), guests: every(p => p.guests || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, hose: n.hose || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp || n.prow), star: every(p => p.star && p.F ? 1 : 0), beds: every(p => p.beds || 0), visor: (n.visor || 0) + (n.prow || 0), reach: n.lamp || n.prow ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
 }
 // Radio: is there a clear line home, straight or through one relay ship? Earth has stations all round.
 const gpos = (i, t) => add(xyz(absPos(BODIES[i], t)), BODIES[BODIES[i].star].gal), away = (body, q, t) => add(gpos(body, t), xyz(q));
@@ -1179,13 +1191,18 @@ class Flight {
     this.events.push({ type: 'soi', body: L.next }); this.warp = Math.min(this.warp, 5);
     if (this.b.id === 'moon') this.goal('pipfly'); if (this.b.id === 'mars') this.goal('saffly'); if (this.b.id === 'jupiter') this.goal('jup');
   }
+  // ---------- Passengers ----------
+  get berth() { return kitOf(own(this.secs)).guests; }                          // how many can ride
+  ride(n) { this.guests = clamp(Math.round(n), 0, this.berth); this.origin = this.body; return this.guests; }          // they get on here
+  // Everyone gets off. Returns how many, and where they came from; null if they cannot here.
+  alight() { const n = Math.min(this.guests || 0, this.berth); if (!n || !this.landed || this.dead || this.body === this.origin) return null; const from = this.origin; (this.ferried ||= {})[this.body] = (this.ferried[this.body] || 0) + n; this.guests = 0; return { n, from, to: this.body }; }
   // ---------- Between stars ----------
   // What stands in the way of crossing to world `to`, and how it would go. keep: save as much speed again for the way home.
   crossing(to, keep) {
     const s = this.secs[0], K = this.kit, W = BODIES[to], from = this.b.star, o = this.orb, D = len(starGap(from, W.star)), n = s.items.filter(i => PARTS[i.id].star && PARTS[i.id].F), F = n.reduce((a, i) => a + PARTS[i.id].F * clamp(i.t?.lim ?? 1, 0.4, 1), 0), ve = PARTS.tern.isp * G0, need = [];
     const ask = (ok, t, fix) => need.push({ ok: !!ok, t, fix });
-    ask(F, 'Star drive at the bottom', K.star ? 'Drop the stages below it first.' : 'Add a Tern or a Godwit.'); ask(s.fuel > 0.05 && s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel), 'Fusion fuel', 'Add Star jars to the same stage.');
-    ask(K.visor, 'Bow plate against dust', 'Put a Bow plate on the nose.'); ask(K.beds >= this.crew.length, this.crew.length ? `Cold beds for ${this.crew.length}` : 'No crew, no beds needed', 'Add a Dormouse bay. Each one sleeps four.');
+    ask(F, 'Star drive at the bottom', K.star ? 'Drop the stages below it first.' : 'Add a Tern, a Godwit or a Frigate.'); ask(s.fuel > 0.05 && s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel), 'Fusion fuel', 'Add Star jars, barrels or cisterns to the same stage.');
+    ask(K.visor, 'Bow plate against dust', 'Put a Bow plate on the nose.'); const z = this.crew.length + Math.min(this.guests || 0, K.guests); ask(K.beds >= z, z ? `Cold beds for ${z}` : 'No crew, no beds needed', z > 12 ? 'Add a Sleeping deck, or let some passengers off.' : 'Add a Dormouse bay. Each one sleeps four.');
     ask(this.launched && this.canRail() && (o.pe > this.b.floor || o.e >= 1), 'A safe orbit to leave from', 'Get into orbit and cut the engine.');
     const m0 = this.mass, md = F / ve, v = ve * Math.log(m0 / (m0 - s.fuel * 0.98)) / (keep ? 4 : 2), P = F && D ? this.course0(D, m0, v, ve, md) : null; return { need, ok: need.every(q => q.ok) && W.star !== from && W.parent === W.star && !!P, D, ...P };
   }

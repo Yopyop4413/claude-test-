@@ -184,7 +184,7 @@ if (what === 'firm') {         // a company in free play: contracts, projects, u
 }
 if (what === 'condor') {       // the fusion torch: 5 g at most, there and back on a sip, and soft landings with or without air
   const D = legs => [{ id: 'chute' }, { id: 'pod' }, { id: 'tankG', side: { legs } }, { id: 'condor' }], full = 220, go = (f, n) => { let mg = 0; for (let i = 0; i < 60 * n && f.auto && !f.dead && !(f.landed && f.launched); i++) { f.advance(1 / 60); mg = Math.max(mg, f.gf); f.events.length = 0; } return mg; };
-  { const st = S.stats(D(4)); A(st.dv > 6e4 && st.stages[0].peak <= 5 && st.stages[0].twr <= 5); const all = Object.values(S.PARTS).filter(p => p.kind === 'engine' && !p.star && !p.J && !p.custom && p.id !== 'condor'); A(all.every(p => p.F < S.PARTS.condor.F && p.isp < S.PARTS.condor.isp), 'nothing else is stronger or goes further'); }
+  { const st = S.stats(D(4)); A(st.dv > 6e4 && st.stages[0].peak <= 5 && st.stages[0].twr <= 5); const all = Object.values(S.PARTS).filter(p => p.kind === 'engine' && !p.star && !p.J && !p.custom && p.id !== 'condor'); A(all.every(p => p.id === 'pelican' || p.F < S.PARTS.condor.F && p.isp < S.PARTS.condor.isp), 'only the giant liner engine is stronger'); }
   { const f = new Flight(D(4), null, 1e6); f.stage(); let mg = 0; for (let i = 0; i < 3600 && !f.dead; i++) { f.thr = 1; f.advance(1 / 60); mg = Math.max(mg, f.gf); } A(!f.dead && mg < 5.4 && f.alt > 3e4, 'full throttle by hand ' + f.dead + mg); }
   { const f = new Flight(D(4), null, 1e6); f.setAuto('ascend'); A(go(f, 900) < 4.5 && !f.dead && f.orb.pe > B[1].floor); f.setAuto('land'); go(f, 3000); A(f.landed && !f.dead && f.secs[0].fuel > full * 0.4, 'up and home on one tank ' + f.dead); console.log('  up and home, fuel left', f.secs[0].fuel.toFixed(0)); }
   for (const w of ['moon', 'mercury', 'mars', 'titan', 'venus']) { const m = B.findIndex(b => b.id === w), f = new Flight(D(4), null, 1e6), b = B[m], r = Math.max(b.floor, b.R + 6e4) + 3e4; Object.assign(f, { launched: true, landed: false, count: null, body: m }); f.secs[0].lit = true; f.pos = [r, 0, 0]; f.vel = [0, Math.sqrt(b.mu / r) * 1.25, 0]; f.nose = [1, 0, 0]; f.holdDir = [1, 0, 0]; f.setAuto('land'); const g = go(f, 9000); A(f.landed && !f.dead && g < 6, w + ' ' + f.dead + ' ' + g); console.log('  ' + w, 'used', (full - f.secs[0].fuel).toFixed(0), 't'); }
@@ -497,4 +497,23 @@ if (what === 'heavy') {                // planes full of fuel, on an engine that
     const f = new S.Flight(d, null, 0, { bay: 'hangar' }); f.setAuto('ascend'); for (let i = 0; i < 60 * 250 && f.met < 200 && !f.dead; i++) f.advance(1 / 60); f.setAuto('land'); for (let i = 0; i < 60 * 3000 && !f.dead && !(f.landed && f.air.v < 1); i++) f.advance(1 / 60); A(!f.dead && f.landed, 'heavy plane: ' + f.dead);
   }
   console.log('heavy ok');
+}
+if (what === 'liner') {                // starliners: a hundred passengers to the Moon and home, to Mars, and to a planet of another star
+  const R = require('../js/route.js'), id = n => B.findIndex(b => b.id === n), L = (id, t) => ({ id, side: { legs: 4 }, ...(t ? { t } : {}) }), only = process.argv[3];
+  const P1 = [{ id: 'prow' }, { id: 'deck' }, L('vat'), { id: 'pelican' }], P2 = [{ id: 'prow' }, { id: 'deck' }, { id: 'hush' }, L('vatS'), { id: 'pelican' }, { id: 'ringX' }, { id: 'jarX' }, { id: 'frigate' }, { id: 'ringX' }, { id: 'vat' }, { id: 'pelican' }];
+  const go = (f, to) => { R.set(f, id(to)); f.fly = 1; let k, n = 0; while (!f.dead && n++ < 2e6) { if (n % 9 === 0 && (k = R.tick(f)) && ['there', 'home', 'lost'].includes(k)) break; if (f.fly && !f.auto && f.node) f.setAuto('node'); f.advance(1 / 60); } A(!f.dead && f.body === id(to), to + ' ' + f.dead + ' ' + k); };
+  const up = f => { f.setAuto('ascend'); run(f, f => !f.auto); A(!f.dead && f.orb.pe > f.b.floor, 'up ' + f.dead); }, down = f => { f.setAuto('land'); run(f, f => f.landed); A(f.landed && !f.dead, f.b.name + ' ' + f.dead); };
+  for (const d of [P1, P2]) A.deepEqual(S.problems(d), []);
+  for (const to of ['moon', 'mars']) if (!only || only === to) {
+    const f = new Flight(P1); f.crew = ['a', 'b']; A.equal(f.ride(1e4), 100); A.equal(f.alight(), null, 'not where they got on'); up(f); go(f, to); say('at ' + to, f); const g = Flight.load ? Flight.load(JSON.parse(JSON.stringify(f.save()))) : f; A.equal(g.guests, 100); A.equal(f.alight(), null, 'not in space'); down(f); say('down', f);
+    A.deepEqual(f.alight(), { n: 100, from: 1, to: id(to) }); A.equal(f.ferried[id(to)], 100); A.equal(f.guests, 0); if (to === 'moon') { A.equal(f.ride(40), 40); up(f); go(f, 'earth'); down(f); say('home', f); A.deepEqual(f.alight(), { n: 40, from: 2, to: 1 }); }
+  }
+  if (!only || only === 'star') {
+    const f = new Flight(P2), to = id('proxb'); f.crew = ['a', 'b']; f.ride(100); up(f); while (!f.secs[0].items.some(i => i.id === 'frigate')) f.stage(); f.thr = f.lvl = 0; f.advance(0.1);
+    const need = f.crossing(to); A(need.ok, JSON.stringify(need.need)); f.crew = Array.from({ length: 21 }, (_, i) => 'c' + i); A(!f.crossing(to).ok, 'a bed for everyone'); f.crew = ['a', 'b']; A(f.depart(to)); f.warp = 12; while (f.trip) f.advance(1 / 30); say('Proxima b', f); while (f.secs.length > 1) f.stage(); down(f); A.equal(f.alight().n, 100);
+  }
+  console.log('liner ok');
+}
+if (what === 'tree') {                 // every kind of research has its own place on the lab's wall
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/main.js'), 'utf8'), at = Function('return ' + src.match(/const TREE = (\{[^}]*\})/)[1])(); for (const t of require('../js/career.js').TECH) A(at[t.id], t.id + ' has no place'); A.equal(new Set(Object.values(at).map(String)).size, Object.keys(at).length); console.log('tree ok');
 }

@@ -5,7 +5,7 @@ const S = root.Sim || require('./sim.js'), C = root.Career || require('./career.
 const CLIENTS = [
   { id: 'radio', name: 'Brightwater Radio', d: 'Satellites and pictures', k: ['sat', 'high', 'polar', 'snap', 'orbit'] },
   { id: 'parcel', name: 'Nana’s Parcels', d: 'Crates to far places', k: ['haul', 'drop', 'stock'] },
-  { id: 'trip', name: 'Long Lunch Travel', d: 'Trips for paying guests', k: ['alt', 'home', 'stay', 'fly', 'round', 'walk'] },
+  { id: 'trip', name: 'Long Lunch Travel', d: 'Trips for paying guests', k: ['alt', 'home', 'stay', 'fly', 'round', 'walk', 'ferry'] },
   { id: 'dig', name: 'Pebble and Daughter', d: 'Mining and wheels', k: ['mine', 'rock', 'grab', 'drive'] },
   { id: 'dock', name: 'Harbor Works', d: 'Stations, fuel and rescues', k: ['dock', 'station', 'milk', 'rescue'] },
   { id: 'wing', name: 'Seagull Air', d: 'Planes', k: ['air'] }
@@ -19,7 +19,8 @@ const PLANS = [
   { id: 'gas', name: 'Fuel stop', who: 'dig', need: 5, bonus: 1000, steps: [{ k: 'grab', pay: 420, text: 'Dock with a space rock' }, { k: 'rock', n: 3, pay: 660, text: 'Mine 3 t of fuel from a space rock' }, { k: 'milk', n: 20, pay: 420, text: 'Pump 20 t of propellant from one ship to another in Earth orbit' }] },
   { id: 'moon', name: 'Moon branch office', who: 'parcel', need: 6, bonus: 1500, steps: [{ k: 'round', w: 'moon', pay: 500, text: 'Go into orbit around the Moon' }, { k: 'haul', w: 'moon', n: 2, pay: 1100, text: 'Unload 2 Mail crates on the Moon' }, { k: 'drive', w: 'moon', pay: 900, text: 'Drive 1 km on the Moon' }] },
   { id: 'mars', name: 'Mars branch office', who: 'parcel', need: 10, bonus: 4000, steps: [{ k: 'sat', w: 'mars', pay: 900, text: 'Let a Pocket satellite go in orbit around Mars' }, { k: 'haul', w: 'mars', n: 3, pay: 2200, text: 'Unload 3 Mail crates on Mars' }, { k: 'mine', w: 'mars', pay: 2400, text: 'Make 10 t of fuel on Mars' }] },
-  { id: 'rings', name: 'The ring cruise', who: 'trip', need: 14, bonus: 8000, steps: [{ k: 'snap', w: 'saturn', pay: 2500, text: 'Take a photo from close to Saturn' }, { k: 'round', w: 'titan', pay: 3200, text: 'Go into orbit around Titan' }, { k: 'walk', w: 'titan', pay: 5200, text: 'Walk on Titan' }] }
+  { id: 'rings', name: 'The ring cruise', who: 'trip', need: 14, bonus: 8000, steps: [{ k: 'snap', w: 'saturn', pay: 2500, text: 'Take a photo from close to Saturn' }, { k: 'round', w: 'titan', pay: 3200, text: 'Go into orbit around Titan' }, { k: 'walk', w: 'titan', pay: 5200, text: 'Walk on Titan' }] },
+  { id: 'liner', name: 'The starliner', who: 'trip', need: 16, bonus: 15000, steps: [{ k: 'ferry', w: 'moon', n: 50, pay: 1500, text: 'Let 50 passengers off on the Moon in one trip' }, { k: 'ferry', w: 'mars', n: 100, pay: 4000, text: 'Let 100 passengers off on Mars in one trip' }, { k: 'ferry', w: 'proxb', n: 100, pay: 20000, text: 'Let 100 passengers off on Proxima b, at another star' }] }
 ];
 const plan = id => PLANS.find(q => q.id === id);
 const BUY = [
@@ -101,6 +102,6 @@ function check(c, f, walking, fleet) {
   }
   if (out.length) offers(c); return out;
 }
-const api = { PAYS, earns, CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay, LEVELS, posts, level, most, beds, title, feed, lasts, wants, near, worth, settle, leave, supply, goal, fresh, upkeep };
+const api = { PAYS, earn, earns, CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay, LEVELS, posts, level, most, beds, title, feed, lasts, wants, near, worth, settle, leave, supply, goal, fresh, upkeep };
 if (typeof module !== 'undefined') module.exports = api; root.Firm = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -63,7 +63,7 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
   const kit = S.kitOf(every), at = f => design.findIndex(f), plane = bay === 'hangar', kind = d => PARTS[d.id].kind, top = secs[secs.length - 1], n = k => secs.length - k;
   if (!plane) {
     const s0 = st.stages[0], bottom = secs[0]; bottom.items.forEach(i => { const p = PARTS[i.id]; if (p.F && p.sl < 200 && !bottom.hold) say(`${p.name} is made for space. At sea level it loses ${Math.round((1 - p.sl / p.isp) * 100)}% of its push.`, i.idx); });
-    if (s0.sea >= 1.1 && s0.sea < 1.25) say(`It only pushes ${s0.sea.toFixed(2)}× its weight at liftoff, so it climbs slowly and wastes fuel. Aim for 1.3 to 1.8.`); if (s0.sea > 2.4) say(`It pushes ${s0.sea.toFixed(1)}× its weight at liftoff. That much speed low down is lost to drag. Add fuel or limit the thrust.`);
+    if (s0.sea >= 1.1 && s0.sea < 1.25) say(`It only pushes ${s0.sea.toFixed(2)}× its weight at liftoff, so it climbs slowly and wastes fuel. Aim for 1.3 to 1.8.`); if (s0.sea > 2.4 && !design.some(d => PARTS[d.id].soft)) say(`It pushes ${s0.sea.toFixed(1)}× its weight at liftoff. That much speed low down is lost to drag. Add fuel or limit the thrust.`);
     const B = balance(design); if (B.start < -4 && !bottom.fins) say(`The air pushes ${(-B.start).toFixed(1)} widths ahead of the weight, so it wants to flip if the engine stops low down. Fins at the bottom help.`);
     if ((B.top - B.bottom) / B.wide > 22) say('Very long and thin. Turn gently while the air is thick.');
     if (bottom.hold && s0.sea < 1.3) say('The boosters lift everything alone here. Give them more push.', at(d => d.t?.hold));
@@ -85,7 +85,7 @@ function advice(design, bay) {              // { bad, text, i } : i is the part 
     if (sh < 0 && st.dv > 9000 && !design.some(d => PARTS[d.id].soft)) say('No Cinder plate. Coming back from orbit will burn the cabin up.', cabin); else if (sh >= 0 && sh < cabin) say('The Cinder plate is above the cabin. It has to be under it.', sh);
     if (sh >= 0 && !design.slice(cabin).some(d => kind(d) === 'ring')) say('No Split ring under the cabin, so you cannot drop the rocket to come home.', cabin);
   }
-  if (st.dv > 13000 && !kit.dish && !plane && !design.some(d => d.side?.whip || d.side?.dish || d.side?.lamp)) say('No antenna. The radio only reaches near Earth.');
+  if (st.dv > 13000 && !kit.dish && !design.some(d => d.id === 'prow') && !plane && !design.some(d => d.side?.whip || d.side?.dish || d.side?.lamp)) say('No antenna. The radio only reaches near Earth.');
   if (st.dv > 9000 && kit.crewed && !kit.sun && !kit.flat && !kit.rtg && !kit.star) say('No solar panels. Batteries run flat on a long trip.', cabin);
   return out;
 }

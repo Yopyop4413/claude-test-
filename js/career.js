@@ -14,10 +14,10 @@ const TECH = [
   { id: 'station', name: 'Living in space', cost: 60, parts: ['coach', 'lab', 'dorm', 'truss'], d: 'The lab doubles every reading.', need: 'dock' },
   { id: 'plane', name: 'Wings', cost: 8, parts: ['cockpit', 'kite', 'wings', 'tail', 'gear', 'delta', 'gull'], d: 'Planes that take off from the runway.' },
   { id: 'nuke', name: 'Nuclear engines', cost: 110, parts: ['petrel'], d: 'Workshop: nuclear engines.', need: 'giant' },
-  { id: 'torch', name: 'Fusion torch', cost: 150, parts: ['condor', 'kingfisher'], d: 'The strongest engine there is, and a jet that turns into a rocket.', need: 'nuke' }
+  { id: 'torch', name: 'Fusion torch', cost: 150, parts: ['condor', 'kingfisher'], d: 'An engine far stronger than the rest, and a jet that turns into a rocket.', need: 'nuke' }
 ];
 TECH.splice(2, 0, { id: 'power', name: 'Solar power', cost: 5, parts: ['sails', 'cell', 'whip', 'stamps', 'cellS'], d: 'Keep cores awake and send readings from further away.' });
-TECH.push({ id: 'far', name: 'Deep space gear', cost: 35, parts: ['dish', 'rtg'], d: 'Radio and power for the far planets.', need: 'power' }, { id: 'rover', name: 'Wheels and mining', cost: 40, parts: ['wheels', 'drill'], d: 'Drive around, and make fuel where you land.', need: 'lander' }, { id: 'stars', name: 'Star drives', cost: 180, parts: ['tern', 'jar', 'cocoon', 'visor', 'lamp', 'godwit', 'jarW'], d: 'Everything a ship needs to cross to another star.', need: 'nuke' });
+TECH.push({ id: 'far', name: 'Deep space gear', cost: 35, parts: ['dish', 'rtg'], d: 'Radio and power for the far planets.', need: 'power' }, { id: 'rover', name: 'Wheels and mining', cost: 40, parts: ['wheels', 'drill'], d: 'Drive around, and make fuel where you land.', need: 'lander' }, { id: 'stars', name: 'Star drives', cost: 180, parts: ['tern', 'jar', 'cocoon', 'visor', 'lamp', 'godwit', 'jarW', 'hushW', 'hush', 'jarX', 'frigate'], d: 'Everything a ship needs to cross to another star.', need: 'nuke' }, { id: 'liner', name: 'Starliners', cost: 170, parts: ['cabins', 'prow', 'deck', 'vatS', 'vat', 'pelican', 'ringX'], d: 'Giant ships that carry hundreds of paying passengers.', need: 'torch' });
 // every building has three levels. Free play, and careers from before there were levels, have them all.
 const BASE = {
   hangar: { cap: [25, 80, Infinity], cost: [0, 35, 140], d: n => `Takeoffs up to ${n} t` },
@@ -36,6 +36,7 @@ function policy(c, id) { const p = c.pol ||= []; if (p.includes(id)) c.pol = p.f
 const trust = (c, d) => { c.rep = Math.max(0, Math.min(100, (c.rep ?? 20) + d)); };
 const FAR = { earth: 1, moon: 3, venus: 5, mars: 6, mercury: 8, jupiter: 8, io: 11, europa: 11, ganymede: 10, saturn: 11, titan: 13, sun: 4, ceres: 8, callisto: 10, enceladus: 13, uranus: 14, neptune: 16, triton: 18, pluto: 18, proxima: 40, proxd: 44, proxb: 50, barnard: 44, barnd: 46, barnb: 46, barnc: 46, barne: 48, trappist: 60, trapb: 62, trapc: 62, trapd: 64, trape: 72, trapf: 66, trapg: 66, traph: 66 };
 const WHERE = { pad: ['on the ground', 0.8], ground: ['on the ground', 6], low: ['low in the air', 2.5], high: ['high in the air', 3.5], near: ['in low space', 5], far: ['in deep space', 5], sample: ['from the soil', 8] };
+const fare = (from, to, n) => Math.round(0.7 * n * Math.max(FAR[BODIES[from].id] || 40, FAR[BODIES[to].id] || 40));      // what passengers pay, by how far they were taken
 const situation = f => f.landed ? (f.body === S.HOME ? 'pad' : 'ground') : f.b.atm && f.alt < f.b.atm ? (f.alt < f.b.H * 2 ? 'low' : 'high') : f.alt < f.b.R * 0.4 ? 'near' : 'far';
 const PAY = v => Math.round(v * 0.6 / 5) * 5;
 const fresh = () => ({ money: 100, points: 0, tech: [], read: {}, taken: [], offers: [], done: 0, n: 0, t: 0, rep: 20, pol: [], lv: { yard: 0, hangar: 0, pad: 0, mission: 0, lab: 0, ships: 0, crew: 0, office: 0 } });
@@ -97,7 +98,7 @@ function met(j, f, walking) {
     case 'air': return after && on && f.landed && f.prone && f.onRunway && f.maxAlt > Math.max(300, j.h * 1e3) && (f.far || 0) >= j.n * 1e3; case 'polar': return after && on && !f.landed && !f.thrusting && o.pe > f.b.floor && isFinite(o.ap) && Math.abs(o.inc - Math.PI / 2) < 0.14;
     case 'alt': return after && on && f.alt > j.n * 1e3; case 'dock': return !!f.mated && f.t >= j.t; case 'fly': return after && on;
     case 'orbit': return after && on && !f.landed && !f.thrusting && o.pe - f.b.R > j.lo * 1e3 && o.ap - f.b.R < j.hi * 1e3; case 'home': return after && on && f.landed && f.got.includes('orbit') && f.secs.some(s => s.items.some(i => PARTS[i.id].seats));
-    case 'round': return after && on && !f.landed && !f.thrusting && isFinite(o.ap) && o.ap < f.b.soi && o.pe > f.b.floor; case 'drop': return after && on && f.landed && f.secs.some(s => s.cargo); case 'walk': return on && !!walking; case 'drive': return after && on && f.landed && Math.abs(f.odo) >= 1000; case 'mine': return after && on && f.made >= 10;
+    case 'round': return after && on && !f.landed && !f.thrusting && isFinite(o.ap) && o.ap < f.b.soi && o.pe > f.b.floor; case 'ferry': return after && (f.ferried?.[idx(j.w)] || 0) >= j.n; case 'drop': return after && on && f.landed && f.secs.some(s => s.cargo); case 'walk': return on && !!walking; case 'drive': return after && on && f.landed && Math.abs(f.odo) >= 1000; case 'mine': return after && on && f.made >= 10;
   }
 }
 const orbits = s => { const o = S.orbit(s, BODIES[s.body].mu); return o.pe > BODIES[s.body].floor && isFinite(o.ap) && o.ap < (BODIES[s.body].soi || Infinity); };
@@ -115,6 +116,6 @@ const recruit = (list, job) => { const R = a => a[Math.floor(Math.random() * a.l
 const stars = q => [2, 8, 16, 32, 64].filter(n => q.xp >= n).length;
 const skills = list => { const s = {}; for (const q of list) s[q.job] = Math.max(s[q.job] || 0, 1 + stars(q)); return s; };
 const earned = f => 1 + (f.got.includes('orbit') ? 2 : 0) + BODIES.reduce((a, b) => a + (f.been['V' + b.i] && b.i !== S.HOME ? Math.ceil(FAR[b.id] / 2) : 0) + (f.been['L' + b.i] && b.i !== S.HOME ? FAR[b.id] : 0), 0);
-const api = { extras, snapPay, FAR, BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, fallen, share, fished, the, idx };
+const api = { fare, extras, snapPay, FAR, BASE, POLICY, level, levels, cap, says, nextCost, upgrade, on, left, policy, trust, bank, unsent, JOBS, DOES, recruit, stars, skills, earned, TECH, START, fresh, unlocked, canMake, locked, research, situation, worth, read, offers, take, drop, check, salvage, fallen, share, fished, the, idx };
 if (typeof module !== 'undefined') module.exports = api; root.Career = api;
 })(typeof window !== 'undefined' ? window : globalThis);
