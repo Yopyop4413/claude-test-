@@ -102,6 +102,6 @@ function check(c, f, walking, fleet) {
   }
   if (out.length) offers(c); return out;
 }
-const api = { PAYS, earn, earns, CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay, LEVELS, posts, level, most, beds, title, feed, lasts, wants, near, worth, settle, leave, supply, goal, fresh, upkeep };
+const api = { site, flat, PAYS, earn, earns, CLIENTS, PLANS, BUY, SIZES, WORTH, client, plan, has, size, found, offers, price, salvage, share, fished, cover, buy, borrow, ready, begin, take, drop, owned, rent, check, pay, LEVELS, posts, level, most, beds, title, feed, lasts, wants, near, worth, settle, leave, supply, goal, fresh, upkeep };
 if (typeof module !== 'undefined') module.exports = api; root.Firm = api;
 })(typeof window !== 'undefined' ? window : globalThis);
