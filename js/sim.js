@@ -368,7 +368,9 @@ const PARTS = {};
   { id: 'ringX', name: 'Liner split ring', kind: 'ring', h: 1.6, r: 7, dry: 6, d: 'Separates everything below it. Fits starliner parts.' },
   { id: 'cabins', name: 'Cabin deck', kind: 'cargo', h: 5.2, r: 4.2, dry: 13, guests: 24, volt: 600, draw: 0.08, c: 14, d: 'Cabins for 24 passengers. Fits barrel tanks, for a smaller liner.' },
   { id: 'hushW', name: 'Sleeping cabin', kind: 'cargo', h: 5.2, r: 4.2, dry: 14, beds: 30, volt: 600, draw: 0.08, c: 22, d: '30 cold beds for trips between stars. Fits barrel tanks.' },
-  // space rocks: never built, only found (see findRock in main.js)
+  // Wormholes. The borer follows the recipe of Morris, Thorne and Yurtsever (1988): catch a wormhole of the quantum foam, blow it up, and hold it open with negative energy from Casimir plates. Both mouths are born side by side; one has to be carried to where it should lead.
+  { id: 'borer', name: 'Nightjar borer', kind: 'cargo', h: 3.4, r: 1.85, dry: 9, c: 900, d: 'Opens one wormhole. It catches a speck of a wormhole, blows it up and props it open with negative energy. One mouth stays where you made it. The other rides with you, all 60 t of it, until you set it down. Needs lots of power.' },
+  { id: 'mouth', name: 'Wormhole mouth', kind: 'rock', h: 60, r: 30, dry: 60, rock: 1, hole: 1, d: 'One end of a wormhole. It has weight and falls around a world like anything else.' },
   { id: 'rockS', name: 'Small rock', kind: 'rock', h: 7, r: 3.2, dry: 120, rock: 1, d: 'A rock the size of a bus.' }, { id: 'rockM', name: 'Rock', kind: 'rock', h: 11, r: 5.2, dry: 500, rock: 1, d: 'A rock the size of a house.' }, { id: 'rockL', name: 'Big rock', kind: 'rock', h: 17, r: 8, dry: 1800, rock: 1, d: 'A rock the size of a church.' },
   // the working end of each satellite that rides in a cargo hold
   { id: 'xfar', name: 'Long ear dish', kind: 'gadget', h: 0.9, r: 1.1, dry: 0.3, d: '' }, { id: 'xpower', name: 'Sunflower lens', kind: 'gadget', h: 0.5, r: 1.1, dry: 0.3, d: '' }, { id: 'xmap', name: 'Map maker radar', kind: 'gadget', h: 0.6, r: 1.1, dry: 0.2, d: '' }, { id: 'xsky', name: 'Weather eye lens', kind: 'gadget', h: 0.7, r: 1.1, dry: 0.2, d: '' },
@@ -513,6 +515,7 @@ function latch(port, their, a = 0) {
 }
 const kDry = s => KB(s).dry + (s.kx || 0), kMass = s => s.kn && !s.kgone ? s.kn * (kDry(s) + s.kf) : 0;
 const secMass = s => s.dry + s.fuel + kMass(s);
+const BORE = { T: 600, use: 2.5, m: 60, out: 400, reach: 150 };      // seconds of boring at full power, power it draws, tonnes a mouth weighs, how far out of the far mouth you appear, and how close counts as going in
 const massOf = secs => secs.reduce((m, s) => m + secMass(s), 0);
 function comOf(secs) {
   let m = 0, y = 0;
@@ -740,7 +743,7 @@ function where(rec, t) {
 function kitOf(secs) {
   const n = {}; for (const s of secs) for (const i of s.items) { n[i.id] = (n[i.id] || 0) + 1; for (const k in i.side) n[k] = (n[k] || 0) + i.side[k]; }
   const sum = (t, q) => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0) + every(p => p[q] || 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
-  return { cap: sum(VOLT, 'volt'), use: sum(DRAW, 'draw'), sun: (n.sails || 0) + 8 * (n.truss || 0) + 2 * (n.annex || 0), flat: n.stamps || 0, rtg: (n.rtg || 0) + 10 * (n.prow || 0) + 45 * (n.millX || 0), probe: (n.probe || 0) + (n.chick || 0) + (n.annex || 0) + (n.prow || 0), guests: every(p => p.guests || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: (n.drill || 0) + 12 * (n.millX || 0), millX: n.millX || 0, hose: n.hose || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp || n.prow), star: every(p => p.star && p.F ? 1 : 0), beds: every(p => p.beds || 0), visor: (n.visor || 0) + (n.prow || 0), reach: n.lamp || n.prow ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
+  return { cap: sum(VOLT, 'volt'), use: sum(DRAW, 'draw'), sun: (n.sails || 0) + 8 * (n.truss || 0) + 2 * (n.annex || 0), flat: n.stamps || 0, rtg: (n.rtg || 0) + 10 * (n.prow || 0) + 45 * (n.millX || 0), probe: (n.probe || 0) + (n.chick || 0) + (n.annex || 0) + (n.prow || 0), guests: every(p => p.guests || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, borer: n.borer || 0, drills: (n.drill || 0) + 12 * (n.millX || 0), millX: n.millX || 0, hose: n.hose || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp || n.prow), star: every(p => p.star && p.F ? 1 : 0), beds: every(p => p.beds || 0), visor: (n.visor || 0) + (n.prow || 0), reach: n.lamp || n.prow ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
 }
 // Radio: is there a clear line home, straight or through one relay ship? Earth has stations all round.
 const gpos = (i, t) => add(xyz(absPos(BODIES[i], t)), BODIES[BODIES[i].star].gal), away = (body, q, t) => add(gpos(body, t), xyz(q));
@@ -794,12 +797,27 @@ class Flight {
   get napping() { return !!(this.auto || this.then) && !this.kit.crewed && this.warp >= 3 && !this.thrusting && !this.puffing; }
   // speed every engine still aboard can add
   get punch() { return this.secs.reduce((a, s, i) => a + (!s.mate && s.F && s.fuel > 0 ? burns(s, massOf(this.secs.slice(i))).reduce((q, b) => q + b.dv, 0) : 0), 0); }
+  // The wormhole borer. twin: the far mouth is aboard (its pair's name, once main.js has named it); pairs: how many this ship has opened.
+  whyNotBore() { const o = this.orb; return !this.kit.borer ? 'No borer on board.' : this.twin ? 'Set down the mouth you carry first.' : (this.pairs || 0) >= this.kit.borer ? 'Each borer opens one wormhole. This one is spent.' : !this.launched || this.landed || this.trip ? 'Open it in space, in a steady orbit.' : !(o.pe > this.b.floor && o.e < 1) ? 'Get into a steady orbit first.' : this.lvl > 0 ? 'Cut the engine first.' : this.flat ? 'The batteries are flat.' : ''; }
+  whyNotSet() { const o = this.orb; return !this.twin ? 'You carry no mouth.' : this.landed || this.trip ? 'Set it down in space, in a steady orbit.' : !(o.pe > this.b.floor && o.e < 1) ? 'Get into a steady orbit first. The mouth will stay in it.' : ''; }
+  boreOn(run, dt) {
+    if (this.boring) { if (this.whyNotBore()) this.boring = false; else { this.bore = (this.bore || 0) + run * dt / BORE.T; if (this.bore >= 1) { this.boring = false; this.bore = 0; this.pairs = (this.pairs || 0) + 1; this.twin = 'new'; this.ballast(BORE.m); this.events.push({ type: 'bored' }); } } }
+    if (this.twin && !this.kit.borer) { this.events.push({ type: 'pinch', pair: this.twin }); this.twin = null; }      // the borer went with a dropped stage, and the mouth with it
+  }
+  ballast(m) { const s = this.secs.find(s => !s.mate && s.items.some(i => i.id === 'borer')); if (s) s.dry = Math.max(0.1, s.dry + m); }      // a mouth has weight, and the ship carries it
+  setMouth() { if (this.whyNotSet()) return null; const pair = this.twin; this.twin = null; this.ballast(-BORE.m); this.rail = null; return pair; }
+  // Through a wormhole: out of the other mouth `q` (as where() gives it), keeping the speed you had past the near one, `near`
+  thread(near, q) {
+    const rel = add(this.vel, vxyz(near), -1), out = len(rel) > 0.5 ? unit(rel) : this.nose; if (this.auto) this.setAuto(null); this.body = q.body; this.pos = add(xyz(q), out, BORE.out); this.vel = add(vxyz(q), rel); this.rail = null; this.node = null; this.tgt = this.tport = null; this.warp = 0; this.thr = this.lvl = 0; this.threaded = this.t + 20;
+    const W = this.b; this.been['V' + W.star] = this.been['V' + this.body] = true; this.maxAlt = Math.max(this.maxAlt, 1e9); this.events.push({ type: 'thread', to: this.body });
+  }
   // electricity, and the mill that lives off it
   power(dt) {
-    this.tend(dt); const k = this.kit; this.wear(dt); if (this.free || !this.launched || this.trip || this.rules?.fuel) { this.pow = k.cap; this.net = 0; return; }
+    this.tend(dt); const k = this.kit; this.wear(dt); if (this.free || !this.launched || this.trip || this.rules?.fuel) { this.pow = k.cap; this.net = 0; if (this.launched && !this.trip) this.boreOn(1, dt); return; }
     let sun = 0; if (k.sun || k.flat) { const d = len(add(xyz(absPos(this.b, this.t)), this.pos)); sun = Math.min(25, BODIES[this.b.star].lum * (1.496e11 / d) ** 2) * (0.25 * k.sun * (dt > 900 ? 0.55 : this.sunlit && !this.shell && (!this.inAir || this.landed) ? 1 : 0) + 0.03 * k.flat * (dt > 900 ? 0.55 : this.sunlit ? 1 : 0)); }
-    const dig = this.drilling && (this.landed || k.rock > 0) && k.drills > 0, gen = this.fault?.k === 'volt' ? 0 : sun + 0.12 * k.rtg + 1.5 * aids(this, 'power') + 0.3 * k.star + (this.lvl > 0 ? 1 : 0), use = k.use * (this.napping ? 0.1 : 1) + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
+    const dig = this.drilling && (this.landed || k.rock > 0) && k.drills > 0, gen = this.fault?.k === 'volt' ? 0 : sun + 0.12 * k.rtg + 1.5 * aids(this, 'power') + 0.3 * k.star + (this.lvl > 0 ? 1 : 0), use = k.use * (this.napping ? 0.1 : 1) + (dig ? 0.4 * k.drills : 0) + (this.boring ? BORE.use : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
     if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of tanksOf(this.secs)) if (!s.star) { const q = Math.min(n, s.cap - s.n); s.add(q); n -= q; this.made += q; } if (k.millX && n > 1e-9) { let m = n * 0.1; for (const s of tanksOf(this.secs)) if (s.star) { const q = Math.min(m, s.cap - s.n); s.add(q); m -= q; } n = m * 10; } resum(this.secs); if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && (this.body !== HOME || k.rock)) this.goal('mine'); }
+    this.boreOn(run, dt);
     this.net = gen - use; this.pow = clamp(this.pow + this.net * dt, 0, k.cap);
     if (this.pow <= 0 && !this.flat) { this.flat = true; this.drilling = false; this.events.push({ type: 'say', text: k.crewed ? 'Batteries are flat. No radio until they charge.' : 'Batteries are flat. The core has gone to sleep.' }); } else if (this.flat && this.pow > k.cap * 0.03) { this.flat = false; this.sas = 'hold'; this.holdDir = [...this.nose]; this.events.push({ type: 'say', text: 'Power is back.' }); }
   }
@@ -1714,6 +1732,6 @@ class Flight {
   }
 }
 const reach = (slot, h) => { const b = BASEY[slot]?.(h) || 0, k = Math.max(h / 2, 2); return [Math.round((-k - b) * 10) / 10, Math.round((k - b) * 10) / 10]; };      // how far down and up a side part can slide on a part this tall
-const api = { aero, reach, airOn, wingOn, stand, soundAt, airAt, sats, mapped, flatUnder, aids, inOrbit, every, fuelCost, burnOf, valueOf, cover, room, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, LANDING, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
+const api = { BORE, aero, reach, airOn, wingOn, stand, soundAt, airAt, sats, mapped, flatUnder, aids, inOrbit, every, fuelCost, burnOf, valueOf, cover, room, turnOf, splitAt, across, members, stationName, isStation, liftTo, tanksOf, aboard, BASEY, dot, cross3, len, mul, add, unit, angle, turnZ, spinAbout, square, toward, east, xyz, vxyz, state, RUNWAY, HANGAR, LANDING, dirAt, siteOf, isPlane, gearH, tilted, noseOf, G0, TAU, clamp, wrap, BODIES, ORDER, STARS, FAST, LY, LIGHT, skyTo, carry, starOf, starGap, HOME, PAD, relPos, absPos, noise, hash, rawHeight, height, groundAt, airAt, soundAt, kepler, orbit, leg, cross, predict, PARTS, ETYPE, makePart, cost, priceOf, where, strip, assemble, goHome, massOf, comOf, bottomOf, topOf, stats, problems, fatal, aero, burns, sideId, KB, LOADS, packed, portsOf, portDir, inFrame, atOf, joined, reroot, own, crown, shellIn, WARPS, GOALS, kitOf, link, Flight };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

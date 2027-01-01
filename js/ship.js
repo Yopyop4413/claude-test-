@@ -51,6 +51,7 @@ const nameMap = tex(sheet(128, 1024, g => { g.translate(64, 512); g.rotate(-PI /
 
 let lit = null; const all = [], mat = (color, roughness, metalness, o = {}) => { const m = new T.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true, ...o }); all.push(m); return m; };
 const nv = k => new T.Vector2(k, k), painted = { map: paintMap, normalMap: paintBump, roughnessMap: paintRough, normalScale: nv(0.55) }, brushed = { normalMap: brushBump, normalScale: nv(0.5) };
+const HOLE = {};
 const P = {
   white: mat('#e2ddd1', 0.72, 0.03, painted), black: mat('#2b2c2f', 0.74, 0.05, painted), red: mat('#8f2f2c', 0.7, 0.03, painted), blue: mat('#304b7c', 0.7, 0.03, painted),
   rib: mat('#d0ccc1', 0.68, 0.1, { map: ribMap, normalMap: ribBump }), ribK: mat('#3b3e44', 0.55, 0.35, { map: ribMap, normalMap: ribBump }),
@@ -321,6 +322,14 @@ function raw(id, p, add, plain) {
       const b = -H + h * 0.1, t = H - h * 0.15, q = []; for (let i = 0; i <= 12; i++) q.push([r * Math.max(0.05, 1 - (i / 12) ** 2.1 * 0.95), t + (H - t) * i / 12]);
       add(rev([[0, b], [r, b, 0.6], [r, b + 0.5], [r, t - 0.4], [r, t, 0.75]], P.white), rev([...q, [0, H]], P.white), rev([[r + 0.012, b + 0.05], [r + 0.012, b + 1.5]], P.ribK), rev([[r + 0.012, 1.2], [r + 0.012, 2.4]], P.ribK), rev([[r + 0.012, t - 0.9], [r + 0.012, t - 0.3]], P.blue)); for (const y of [b + 1.5, 1.2, 2.4, t]) flange(add, r, y);
       add(box(0.16, (t - b) * 0.96, 0.22, P.rib, 0, (b + t) / 2, r + 0.03), rod([0.35, b, r], [0.35, t, r], 0.05, P.steel), rev([[r * 0.96, b - 0.35, 0.4], [r, b, 0.6]], P.dark), rev([[r * 0.96, b - 0.35, 0.5], [0, b - 0.3]], P.pit)); engine(add, 0, 0, b + 0.1, r * 0.72, b + 0.1 + H); break;
+    }
+    case 'borer': {                        // a ring of Casimir plate stacks round a cold core, and the blue of the field between them
+      add(drum(r, r, h, P.white)); flange(add, r, H - 0.05); flange(add, r, -H + 0.05); add(drum(r + 0.03, r + 0.03, 0.5, P.dark, 0), drum(r + 0.06, r + 0.06, 0.16, HOLE.glow ||= new T.MeshBasicMaterial({ color: '#7fb6ff' }), 0, { clean: true }));
+      for (let i = 0; i < 8; i++) { const a = i * PI / 4; for (let j = 0; j < 5; j++) add(on(box(0.62, 0.05, 0.3, P.steel), r + 0.16, a, 0.55 + j * 0.11), on(box(0.62, 0.05, 0.3, P.steel), r + 0.16, a, -0.55 - j * 0.11)); add(on(box(0.12, 2.3, 0.1, P.dark), r + 0.05, a + PI / 8, 0)); } add(rev([[r + 0.012, 1.25], [r + 0.012, 1.45]], P.red)); break;
+    }
+    case 'mouth': {                        // a wormhole's mouth is a ball, not a ring: all round it you look through at the sky of the other end, with a bright rim where light bends about it
+      const sky = HOLE.sky ||= new T.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 512); f.addColorStop(0, '#0b1030'); f.addColorStop(0.5, '#1a1440'); f.addColorStop(1, '#071a2c'); g.fillStyle = f; g.fillRect(0, 0, 1024, 512); let s = 7; const R = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 900; i++) { const b = R(); g.fillStyle = `rgba(${200 + 55 * R() | 0},${210 + 45 * R() | 0},255,${0.35 + 0.65 * b})`; const z = b > 0.97 ? 2.6 : b > 0.8 ? 1.5 : 0.9; g.fillRect(R() * 1024, R() * 512, z, z); } for (const [x, y, w, col] of [[300, 200, 240, '120,90,220'], [760, 330, 200, '60,130,220']]) { const n = g.createRadialGradient(x, y, 0, x, y, w); n.addColorStop(0, `rgba(${col},.45)`); n.addColorStop(1, `rgba(${col},0)`); g.fillStyle = n; g.fillRect(x - w, y - w, 2 * w, 2 * w); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })() });
+      const ball = new T.Mesh(new T.SphereGeometry(r, 48, 32), sky), rim = new T.Mesh(new T.SphereGeometry(r * 1.06, 48, 32), HOLE.rim ||= new T.MeshBasicMaterial({ color: '#9cc8ff', transparent: true, opacity: 0.32, side: T.BackSide, blending: T.AdditiveBlending, depthWrite: false })), far = new T.Mesh(new T.SphereGeometry(r * 1.22, 48, 32), HOLE.far ||= new T.MeshBasicMaterial({ color: '#5f8fe0', transparent: true, opacity: 0.12, side: T.BackSide, blending: T.AdditiveBlending, depthWrite: false })); add(ball, rim, far); break;
     }
     default: {
       const c = p.colour ? tint(p.colour) : P.white;
