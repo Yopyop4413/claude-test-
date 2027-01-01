@@ -1,0 +1,75 @@
+// The Starline: ships of your own design that fly a timetable between Earth and your bases, with people, crates and satellites. No browser code, so tests can run it.
+(function (root) {
+'use strict';
+const S = root.Sim || require('./sim.js'), C = root.Career || require('./career.js'), F = root.Firm || require('./firm.js'), P = root.Plan || require('./plan.js'), { BODIES, PARTS, LOADS, HOME } = S;
+const DAY = 86400, STAY = 5 * DAY, TURN = DAY, MOST = 8, PART = 1 / 3, /* regular service pays a third of a special trip */ ROOMS = [10, 30, 60, 100], EVERY = [0, 7, 30, 90, 180, 365], body = w => BODIES.find(b => b.id === w), crate = role => Object.values(LOADS).find(q => q.role === role), lines = c => c.lines ||= [];
+// one way, in days: half an ellipse round the Sun, or the fast way with a drive that can push for days
+function days(w, quick) {
+  const b = body(w), E = BODIES[HOME]; if (b.i === HOME) return 0.2; if (b.parent === HOME) return quick ? 1.5 : 3.5;
+  const p = b.parent ? BODIES[b.parent] : b, a = (E.a + p.a) / 2, t = Math.PI * Math.sqrt(a ** 3 / BODIES[0].mu) / DAY; return quick ? Math.min(t, 8 * t ** 0.56) : t;
+}
+const places = BODIES.filter(b => b.parent >= 0 && !b.star).map(b => b.id);          // timetables are for worlds around the Sun
+// can this design fly the trip, there and back, and what does one flight cost?
+function look(d0, w, land) {
+  const d = P.clean(d0), b = body(w), no = why => ({ ok: false, why }); if (!d.length) return no('Pick a ship.'); if (!b || b.star || b.parent < 0) return no('Timetables only work for worlds around the Sun.');
+  const secs = S.assemble(d), own = S.own(secs), kit = S.kitOf(own), st = S.stats(d).stages, top = own[own.length - 1], quick = d.some(q => PARTS[q.id].quick), mill = kit.millX > 0 && land, chutes = d.some(q => PARTS[q.id].chutes || q.side?.chutes);
+  if (own.some(s => s.gear) || d.some(q => q.side?.gear)) return no('Planes can’t fly a line.'); if (!kit.crewed && !kit.probe) return no('It has nobody and nothing to steer it.'); if (!st.length || !(st[0].sea >= 1.05)) return no('It is too heavy to lift off.');
+  if (land && b.gas) return no('There is no ground there.'); if (land && !top.items.some(i => i.side?.legs)) return no('The part that lands needs legs.');
+  const legs = P.trip(w, { land, back: true }), cut = legs.findIndex(l => l.k === 'off'), there = P.fit(d, mill ? legs.slice(0, cut) : legs); if (there.short > 1) return no(`It runs out of fuel. It needs ${Math.round(there.short).toLocaleString('en-US')} m/s more${land ? ', or a Liner fuel mill to fill up there' : ''}.`);
+  if (there.legs.some(l => l.weak && l.weak < 1)) return no('Its engine is too weak to land there.');
+  const end = st[st.length - 1].dv, rest = legs.slice(cut).reduce((a, l) => a + l.dv, 0); if (mill && rest > end) return no('Even with full tanks, it can’t get home from there.');
+  if (!chutes && (mill ? end - rest : there.spare) < 500) return no('It has no fuel or parachute left to land on Earth.');
+  const all = S.valueOf(own), kept = own.filter(s => s === top || s.home).reduce((a, s) => a + S.valueOf([s.khome ? s : { ...s, kgone: true }]), 0), need = there.need, burn = S.burnOf(d) * Math.min(1, need / Math.max(1, need + there.spare));
+  const bay = d.reduce((a, q) => a + (PARTS[q.id].bay || 0), 0);
+  return { ok: true, quick, mill, days: days(w, quick), people: kit.guests, seats: kit.seats, bay, price: S.priceOf(d), worth: all, flight: +(burn + S.priceOf(d) * 0.01 + Math.max(0, all - kept)).toFixed(1), lost: all - kept > 0.05 };
+}
+const way = r => r.way * DAY, round = r => 2 * way(r) + (r.b ? STAY : DAY) + TURN, gap = r => Math.max(r.every * DAY, round(r) / r.n), rooms = p => ROOMS[F.level(p) - 1], post = (c, r) => F.posts(c).find(p => p.id === r.b);
+const riders = (c, r) => { const p = post(c, r); return r.people && p ? Math.round(Math.min(r.cap, rooms(p)) * Math.min(1, gap(r) / (7 * DAY))) : 0; };
+function open(c, o, t) {                     // o: d, name, w, b, every, people, crates, sat, want
+  if (lines(c).length >= MOST) return { why: `${MOST} lines is the most you can run.` }; const p = o.b ? F.posts(c).find(q => q.id === o.b) : null, w = p ? p.w : o.w, q = look(o.d, w, !!p); if (!q.ok) return q; if (!p && !o.sat) return { why: 'Pick a satellite to carry, or a base to fly to.' };
+  if (o.sat && q.bay < crate(o.sat).n) return { why: 'It needs a cargo hold to carry satellites.' }; if (p && !o.sat && !(o.people && q.people) && !(o.crates && q.bay)) return { why: 'It has no room for passengers or crates. Add a Passenger deck or a cargo hold.' };
+  const cost = F.price(c, q.price); if (c.money < cost) return { why: `It costs $${Math.round(cost)}M and you have $${Math.round(c.money)}M.` };
+  const r = { id: 'l' + ++c.n, d: P.clean(o.d), ship: o.name, name: `${p ? p.name : C.the(body(w))} line`, w, b: p?.id || null, n: 1, every: o.every || 0, people: !!p && !!o.people, crates: !!p && !!o.crates, sat: o.sat || null, want: o.want || 1, cap: q.people, seats: q.seats, bay: q.bay, way: q.days, cost: q.flight, worth: q.worth, on: true, why: '', next: t, free: t, out: [], up: [], back: [], stay: 0, runs: 0, made: 0 };
+  F.pay(c, -cost, `Ship for the ${r.name}`); if (c.lineT === undefined) c.lineT = t; lines(c).push(r); return { r };
+}
+const grow = (c, r) => { const q = F.price(c, look(r.d, r.w, !!r.b).price || 0); if (!q || c.money < q || r.n >= 6) return false; r.n++; F.pay(c, -q, `Ship for the ${r.name}`); return true; };
+function shut(c, r) { if (r.out.length) return 0; const v = +(r.worth * (1 - 0.1 * F.has(c, 'shop')) * r.n).toFixed(1); c.lines = lines(c).filter(q => q !== r); F.pay(c, v, `Sold the ships of the ${r.name}`); return v; }
+const travel = c => lines(c).flatMap(r => [...r.up, ...r.out.flatMap(f => f.crew)]);            // couriers with a ticket, or on their way
+const rest = (c, t) => { const d = t - (c.lineT ?? t); if (d > 0) for (const r of lines(c)) { r.next += d; r.free += d; for (const f of r.out) f.t += d; } c.lineT = t; };      // the whole timetable waits
+// what happens next on a line, and when
+function next(r) {
+  let best = null; for (const f of r.out) { const t = f.t + (f.k === 0 ? way(r) : f.k === 1 ? way(r) + (r.b ? STAY : DAY) : 2 * way(r) + (r.b ? STAY : DAY)); if (!best || t < best.t) best = { t, f, k: f.k + 1 }; }
+  if (r.on && r.out.length < r.n) { const t = Math.max(r.next, r.free); if (!best || t < best.t) best = { t, k: 0 }; } return best;
+}
+// Bring every line up to time t. have(kind, world) says how many of those satellites still work there.
+function run(c, t, have = () => 0) {
+  const out = [], all = lines(c); if (!all.length) { c.lineT = t; return out; } let from = c.lineT ?? t; if (t < from) return out;
+  const hold = t - from - 730 * DAY; if (hold > 0) { for (const r of all) { r.next += hold; r.free += hold; for (const f of r.out) f.t += hold; } from += hold; }        // nobody runs a timetable for centuries: after a very long time away they pick it up again
+  const sent = {}; for (let i = 0; i < 2e4; i++) {
+    let e = null; for (const r of all) { const q = next(r); if (q && q.t <= t && (!e || q.t < e.t)) e = { ...q, r }; } if (!e) break; const { r, f } = e, p = post(c, r), at = Math.max(e.t, 0), home = F.price(c, r.cost);
+    const gain = (n, text) => { r.made = +(r.made + n).toFixed(1); return n > 0 ? F.earn(c, n, text, true) : F.pay(c, n, text, true); }, say = (k, o) => out.push({ k, r, p, t: at, ...o });
+    if (r.b && !p && r.on) { r.on = false; r.why = 'The base is closed.'; say('stop'); if (e.k === 0) continue; }
+    if (e.k === 0) {                           // off they go
+      if (!r.b && have(r.sat, r.w) + (sent[r.sat + r.w] || 0) + r.out.length * 1 >= r.want) { r.next = at + DAY; r.why = 'All satellites are up.'; continue; }
+      if (c.money < home) { if (r.why !== 'money') say('money'); r.why = 'money'; r.next = at + DAY; continue; }
+      r.why = ''; gain(-home, `${r.name}, flights`); const beds = p ? F.beds(p) - p.who.length + r.back.length : 0, crew = r.up.slice(0, Math.max(0, Math.min(r.seats, beds))); r.up = r.up.filter(q => !crew.includes(q)); r.out.push({ t: at, k: 0, n: riders(c, r), crew }); r.next = at + gap(r);
+    } else if (e.k === 1) {                    // at the far end
+      f.k = 1; if (p) F.feed(c, at); let room = r.bay;
+      if (r.sat && have(r.sat, r.w) + (sent[r.sat + r.w] || 0) < r.want && room >= crate(r.sat).n) { const k = F.price(c, crate(r.sat).c); if (c.money >= k) { gain(-k, `${r.name}, satellites`); room -= crate(r.sat).n; sent[r.sat + r.w] = (sent[r.sat + r.w] || 0) + 1; say('sat', { kind: r.sat, i: have(r.sat, r.w) + sent[r.sat + r.w] - 1 }); } }
+      if (p) {
+        if (r.crates) { const l = F.level(p); let n = 0, v = 0; while (n < room && F.wants(p)) { v += Math.round(F.worth(p) * PART) - LOADS.crate.c; p.food += 1; p.got++; n++; } if (n) { gain(v, `${r.name}, crates`); p.low = 0; if (F.level(p) > l) say('grew', { title: F.title(p) }); } f.crates = n; }
+        if (f.n) { gain(Math.round(C.fare(HOME, body(r.w).i, f.n) * PART), `${r.name}, passengers`); } const back = r.stay; r.stay = f.n; f.n = Math.min(back, r.cap);
+        const in0 = f.crew.slice(0, Math.max(0, F.beds(p) - p.who.length + r.back.filter(q => p.who.includes(q)).length)); let free = r.seats; for (const q of in0) p.who.push(q); const left = f.crew.filter(q => !in0.includes(q)); free -= left.length;
+        const go = r.back.filter(q => p.who.includes(q)).slice(0, Math.max(0, Math.min(free, p.who.length - 1))); for (const q of go) F.leave(c, p, q); r.back = r.back.filter(q => !go.includes(q) && p.who.includes(q)); f.crew = [...left, ...go]; if (in0.length) say('moved', { who: in0 }); if (go.length) say('boards', { who: go });
+      }
+    } else if (e.k === 2) f.k = 2;
+    else {                                     // home again
+      r.out = r.out.filter(q => q !== f); r.free = at + TURN; r.runs++; if (f.n && p) gain(Math.round(C.fare(body(r.w).i, HOME, f.n) * PART), `${r.name}, passengers`); if (f.crew.length) say('home', { who: f.crew });
+    }
+  }
+  c.lineT = t; return out;
+}
+const soon = c => lines(c).map(next).filter(Boolean).reduce((a, q) => Math.min(a, q.t), Infinity), there = c => lines(c).filter(r => r.b && r.out.some(f => f.k === 1));
+const api = { DAY, EVERY, MOST, ROOMS, days, places, look, lines, open, grow, shut, travel, rest, next, run, soon, there, gap, round, rooms, riders, post };
+if (typeof module !== 'undefined') module.exports = api; root.Line = api;
+})(typeof window !== 'undefined' ? window : globalThis);

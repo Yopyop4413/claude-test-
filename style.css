@@ -265,3 +265,5 @@ dialog.card{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0
 @media(max-height:560px) and (min-width:560px){#tunnel{left:auto;right:8px;top:56px;bottom:8px;width:290px;height:auto}}
 #burn .row:has(.big){flex-wrap:wrap;gap:0 8px}
 #acts [data-a=ride] small, #acts [data-a=alight] small { display: block; margin-top: 2px; }  #acts [data-a=alight] small { color: rgba(255, 255, 255, .85); }
+
+.newline{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.newline select,.ride select{min-width:0;width:100%}.ride{margin-top:8px;gap:8px;flex-wrap:wrap}.ride select{width:auto;max-width:100%;flex:1 1 130px}.lines>div{align-items:flex-start}.lines>div>.row{flex-wrap:wrap;justify-content:flex-end;max-width:210px}@media(max-width:620px){.newline{grid-template-columns:1fr}.lines>div{flex-wrap:wrap}.lines>div>span:first-child{flex:1 1 100%}.lines>div>.row{max-width:none;justify-content:flex-start}}

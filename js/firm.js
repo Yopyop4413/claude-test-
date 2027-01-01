@@ -32,8 +32,8 @@ const BUY = [
 const SIZES = [[0, 'Garage'], [1500, 'Corner shop'], [6000, 'Depot'], [20000, 'Head office'], [60000, 'Household name']];
 const has = (c, id) => c.buy[id] || 0, size = c => SIZES.filter(s => c.sum >= s[0]).length - 1;
 function found(name, best) { const c = { ...C.fresh(), lv: undefined, money: 250, done: 2, sum: 0, jobs: 0, debt: 0, name, buy: {}, fans: { [best]: 2 }, did: [], plan: null, book: [], tech: C.TECH.map(t => t.id).filter(k => k !== 'stars'), slots: 4 }; note(c, 250, 'Your savings'); offers(c); return c; }
-function note(c, n, text) { if (Math.abs(n) < 0.05) return; c.book.unshift({ n: +n.toFixed(1), text }); c.book.length = Math.min(c.book.length, 14); }
-function pay(c, n, text) { c.money = +(c.money + n).toFixed(1); note(c, n, text); }
+function note(c, n, text, add) { if (Math.abs(n) < 0.05) return; const o = add && c.book.find(q => q.text === text); if (o) { o.n = +(o.n + n).toFixed(1); return; } c.book.unshift({ n: +n.toFixed(1), text }); c.book.length = Math.min(c.book.length, 14); }
+function pay(c, n, text, add) { c.money = +(c.money + n).toFixed(1); note(c, n, text, add); }        // add: one running line in the books, for things that happen again and again
 function offers(c) {                    // every offer gets its customer, and good customers pay more
   c.slots = 4 + has(c, 'ads'); C.offers(c); for (const j of c.offers) if (!j.who0) { j.who0 = whose(j.k); j.pay = Math.round(j.pay * (1 + 0.05 * has(c, 'ads') + 0.08 * (c.fans[j.who0] || 0)) / 5) * 5; } return c.offers;
 }
@@ -58,7 +58,7 @@ const lasts = p => p.food * DAYS / p.who.length, wants = p => Math.max(0, Math.r
 const near = (c, w, u, d = Infinity) => posts(c).filter(p => p.w === w).map(p => ({ p, d: Math.min(gap(p.u, u, w), gap(p.pad, u, w)) })).filter(q => q.d <= d).sort((a, b) => a.d - b.d)[0] || null;
 // what they pay for the next crate: half as much again if the shelves are empty, less if you leave it far away
 const worth = (p, d = 0) => !wants(p) ? 0 : Math.round(150 * rate(p.w) * (p.food < 0.5 ? 1.5 : 1) * (d < 1e4 ? 1 : Math.max(0.5, 1 - (d - 1e4) / 4e5)));
-function earn(c, n, text) { const was = size(c), r = { got: n, back: 0, grew: null }; pay(c, n, text); c.sum += n; if (c.debt > 0) { r.back = Math.min(c.debt, Math.round(n / 2)); c.debt -= r.back; pay(c, -r.back, 'Paid back to the bank'); } if (size(c) > was) r.grew = SIZES[size(c)][1]; return r; }
+function earn(c, n, text, add) { const was = size(c), r = { got: n, back: 0, grew: null }; pay(c, n, text, add); c.sum += n; if (c.debt > 0) { r.back = Math.min(c.debt, Math.round(n / 2)); c.debt -= r.back; pay(c, -r.back, 'Paid back to the bank', add); } if (size(c) > was) r.grew = SIZES[size(c)][1]; return r; }
 // flat ground close by, for ships to come down on
 function flat(w, u, ship) {
   const b = BODIES[idx(w)], E = S.east(u), N = S.cross3(E, u), at = (o, x, z) => S.unit(S.add(S.add(o, E, x / b.R), N, z / b.R)); let best = null;
@@ -87,7 +87,7 @@ const PAYS = { relay: 4, far: 6, power: 4, map: 5, sky: 6, gaze: 9, mend: 4 }, e
 const orbits = s => { const b = BODIES[s.body], o = S.orbit(s, b.mu); return !s.landed && !s.trip && o.pe > b.floor && isFinite(o.ap) && o.ap < (b.soi || Infinity); };
 const things = s => s.secs.flatMap(q => q.items), drills = s => things(s).some(i => i.id === 'drill' || i.id === 'millX' || i.side?.drill);
 function owned(fleet) {
-  const n = { sat: 0, hub: 0, mine: 0, pay: 0 }, each = []; for (const r of fleet) { const s = r.s; if (s.placed || s.lost || s.dead) continue; if ((s.role || r.name.startsWith('Pocket satellite')) && orbits(s)) { n.sat++; each.push(earns(s)); } else if (s.landed && s.body !== HOME && drills(s)) n.mine++; else if (S.isStation(r) && orbits(s) && s.secs.some(q => q.mate)) n.hub++; } n.pay = each.sort((a, b) => b - a).slice(0, WORTH.sat[1]).reduce((a, b) => a + b, 0); return n;
+  const n = { sat: 0, hub: 0, mine: 0, pay: 0 }, each = []; for (const r of fleet) { const s = r.s; if (s.placed || s.lost || s.dead || s.line) continue; if ((s.role || r.name.startsWith('Pocket satellite')) && orbits(s)) { n.sat++; each.push(earns(s)); } else if (s.landed && s.body !== HOME && drills(s)) n.mine++; else if (S.isStation(r) && orbits(s) && s.secs.some(q => q.mate)) n.hub++; } n.pay = each.sort((a, b) => b - a).slice(0, WORTH.sat[1]).reduce((a, b) => a + b, 0); return n;
 }
 const rent = n => Object.entries(WORTH).reduce((a, [k, [v, top]]) => a + (k === 'sat' ? n.pay : v * Math.min(top, n[k])), 0);
 // contracts done by this flight: [{ j, got, rent, bonus, next, grew }]
