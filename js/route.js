@@ -2,7 +2,7 @@
 // and gravity. The burns are ordinary planned burns, so the flight director and the autopilot follow them. No browser code.
 (function (root) {
 'use strict';
-const S = root.Sim || require('./sim.js'), { BODIES, HOME, TAU, WARPS, clamp, xyz, vxyz, state, add, mul, dot, len, unit, cross3, kepler, orbit, relPos } = S;
+const S = root.Sim || require('./sim.js'), { BODIES, PARTS, HOME, TAU, WARPS, clamp, xyz, vxyz, state, add, mul, dot, len, unit, cross3, kepler, orbit, relPos } = S;
 
 // ---------- Orbits between two points ----------
 // Lambert's problem with universal variables: the speeds that link r1 to r2 in a given time, going round the way h points
@@ -34,6 +34,17 @@ function goal(f, c) {
 const brake = (c, v, g) => g.entry ? 0 : Math.sqrt(v * v + 2 * c.mu / g.pe) - Math.sqrt(c.mu * (2 / g.pe - 2 / (g.pe + g.ap)));
 const can = (f, i) => i !== f.body && BODIES[i].parent >= 0 && BODIES[i].star === f.b.star && !f.trip;
 
+// A Shearwater has speed to spare: with one on board we go the fast way, as long as leaving and stopping each take no more than `each`.
+// a long, hard burn low over a world starts well before the middle of it, when the nose still points partly down: does the ship stay clear of the ground?
+function clears(f) {
+  const n = f.node, T = f.burnTime(n.dv), m = f.b.mu, N = 160, dt = T / N; let s = kepler(state(f.pos, f.vel), n.t - T / 2 - f.t, m), p = xyz(s), v = vxyz(s), left = len(n.b), dir = unit(n.b); const a = left / T;
+  for (let i = 0; i < N * 2; i++) { const r = len(p); if (r < f.b.floor - 3e3) return false; v = add(v, p, -m / r ** 3 * dt); if (i < N) v = add(v, dir, a * dt); p = add(p, v, dt); } return true;
+}
+function haste(f) {
+  const i = f.secs.findIndex(s => !s.mate && s.F && s.fuel > 0 && s.items.some(i => PARTS[i.id].quick)); if (i < 0) return 0;
+  return Math.min(dv(f) * 0.22, Math.min(5 * 9.81, f.secs[i].F / S.massOf(f.secs.slice(i))) * 450);
+}
+
 // ---------- Burns ----------
 function put(f, t, d) {                  // plan a burn from a change of speed in plain axes
   const L = f.path(1)[0], p = kepler(L.s, t - L.t0, BODIES[L.body].mu), w = unit(vxyz(p)), n = unit(cross3(xyz(p), w)); return f.planNode(t, dot(d, w), dot(d, cross3(w, n)), dot(d, n));
@@ -49,14 +60,15 @@ function tune(want, pe) {
 // from an orbit here to something that goes round the same world
 function transfer(f, c, fix) {
   const b = f.b, mu = b.mu, o = f.orb, now = f.t, g = goal(f, c), H = unit(o.h), s0 = state(f.pos, f.vel), r = len(f.pos), TH = Math.PI * Math.sqrt(((r + c.a) / 2) ** 3 / mu), P = TAU / Math.abs(c.n);
-  const loop = isFinite(o.T) && o.ap < b.soi, quick = loop && o.T < P / 4 && !fix, dvs = [], lead = quick ? 240 : Math.max(180, Math.min(TH, loop ? o.T : TH) * 0.03);
-  const at = t => kepler(s0, t - now, mu), cost = (t, d) => {
+  const loop = isFinite(o.T) && o.ap < b.soi, quick = loop && o.T < P / 4 && !fix, dvs = [], lead = quick ? 240 : Math.max(180, Math.min(TH, loop ? o.T : TH) * (b.parent < 0 && haste(f) ? 0.001 : 0.03));
+  const each = b.parent < 0 ? haste(f) : 0, at = t => kepler(s0, t - now, mu), cost = (t, d) => {
     if (t < now + 120 || d < TH * 0.05) return 1e18; const p = at(t), q = relPos(c, t + d), L = lambert(xyz(p), xyz(q), d, mu, H); if (!L) return 1e18; const e = orbit(state(xyz(p), L.v1), mu); if (e.pe < b.floor && (dot(xyz(p), L.v1) < 0)) return 1e18;
-    return len(add(L.v1, vxyz(p), -1)) + brake(c, len(add(L.v2, vxyz(q), -1)), g) + (quick ? (t - now) / 86400 * 40 : (t - now) / TH * 90);
+    const v1 = len(add(L.v1, vxyz(p), -1)), v2 = brake(c, len(add(L.v2, vxyz(q), -1)), g); if (each && v1 < each && v2 < each * 1.4) return (t + d - now) / 86400 + (v1 + v2) * 0.2 - 1e7;
+    return v1 + v2 + (quick ? (t - now) / 86400 * 40 : (t - now) / TH * 90);
   };
   let best = [1e18]; const look = (t, d) => { const k = cost(t, d); if (k < best[0]) best = [k, t, d]; };
   if (quick) { const days = Math.min(16, Math.ceil(P / 2 / 86400) + 1), gap = Math.max(o.T, Math.min(86400, P / 16)); for (let k = 0; k < days; k++) for (let i = 0; i < 20; i++) for (let j = 0; j < 9; j++) look(now + lead + k * gap + o.T * i / 20, TH * (0.55 + j * 0.1)); }
-  else { const span = loop ? Math.min(o.T, TH * 3) : TH * 0.4; for (let i = 0; i < 26; i++) for (let j = 0; j < 40; j++) look(now + lead + span * (i / 26) ** 2, TH * (0.06 + j * 0.05)); }
+  else { const span = loop ? Math.min(o.T, TH * 3) : TH * 0.4; for (let i = 0; i < 26; i++) for (let j = 0; j < 40; j++) look(now + lead + span * (i / 26) ** 2, TH * (0.06 + j * 0.05)); if (each) for (let j = 0; j < 120; j++) look(now + lead, TH * (0.05 + j * 0.005)); }
   if (best[0] > 1e17) return null;
   for (let i = 0, a = quick ? o.T / 40 : TH * 0.01, d = TH * 0.03; i < 40; i++) { const was = best[0]; look(best[1] + a, best[2]); look(best[1] - a, best[2]); look(best[1], best[2] + d); look(best[1], best[2] - d); if (best[0] === was) { a *= 0.55; d *= 0.55; } }
   const [, t, d] = best, p = at(t), q = relPos(c, t + d), hc = spin(c, t + d); let inf = null;
@@ -68,11 +80,12 @@ function transfer(f, c, fix) {
   f.owe = brake(c, len(inf), g); return f.node && { miss };
 }
 // away from this world, to another one that goes round the same thing. From a moon, `b` is its planet: we go straight past it.
-function eject(f, c, b = f.b, late = 0) {
-  const moon = b !== f.b ? f.b : null, P = BODIES[b.parent], o = f.orb, now = f.t, g = goal(f, c), TH = Math.PI * Math.sqrt(((b.a + c.a) / 2) ** 3 / P.mu), syn = TAU / Math.abs(b.n - c.n), r0 = moon ? moon.a : o.pe, slow = 86400 * Math.max(1, TH / 86400 / 260), H = moon ? spin(moon, now) : unit(o.h), v0 = moon ? Math.sqrt(b.mu / r0) : Math.sqrt(b.mu * (2 / r0 - 1 / o.a));
-  const cost = (t, d) => { if (t < now + 300 || d < TH * 0.2) return 1e18; const p = relPos(b, t), q = relPos(c, t + d), L = lambert(xyz(p), xyz(q), d, P.mu, spin(b, t)); if (!L) return 1e18; const w = add(L.v1, vxyz(p), -1), v = len(w), vp = Math.sqrt(v * v + 2 * b.mu / r0), tip = dot(w, H) / v; return Math.sqrt(Math.max(0, vp * vp + v0 * v0 - 2 * vp * v0 * Math.sqrt(1 - tip * tip))) + brake(c, len(add(L.v2, vxyz(q), -1)), g) + (t - now) / slow; };
+function eject(f, c, b = f.b, late = 0, ease = 1) {
+  const moon = b !== f.b ? f.b : null, P = BODIES[b.parent], o = f.orb, now = f.t, g = goal(f, c), TH = Math.PI * Math.sqrt(((b.a + c.a) / 2) ** 3 / P.mu), syn = TAU / Math.abs(b.n - c.n), r0 = moon ? moon.a : o.pe, slow = 86400 * Math.max(1, TH / 86400 / 260), H = moon ? spin(moon, now) : unit(o.h), v0 = moon ? Math.sqrt(b.mu / r0) : Math.sqrt(b.mu * (2 / r0 - 1 / o.a)), each = haste(f) * ease;
+  const cost = (t, d) => { if (t < now + 300 || d < TH * (each ? 0.01 : 0.2)) return 1e18; const p = relPos(b, t), q = relPos(c, t + d), L = lambert(xyz(p), xyz(q), d, P.mu, spin(b, t)); if (!L) return 1e18; const w = add(L.v1, vxyz(p), -1), v = len(w), vp = Math.sqrt(v * v + 2 * b.mu / r0), tip = dot(w, H) / v, v1 = Math.sqrt(Math.max(0, vp * vp + v0 * v0 - 2 * vp * v0 * Math.sqrt(1 - tip * tip))), v2 = brake(c, len(add(L.v2, vxyz(q), -1)), g); if (each && v1 < each && v2 < each) return (t + d - now) / 86400 + (v1 + v2) * 0.002 - 1e7; return v1 + v2 + (t - now) / slow; };
   let best = [1e18]; const look = (t, d) => { const k = cost(t, d); if (k < best[0]) best = [k, t, d]; }, lead = (moon ? TAU / Math.abs(moon.n) : o.T) + 600 + late * 86400;
   for (let i = 0; i < 100; i++) for (let j = 0; j < 26; j++) look(now + lead + syn * 1.02 * i / 100, TH * (0.4 + j * 0.045));
+  if (each) for (let i = 0; i < 60; i++) for (let j = 0; j < 60; j++) look(now + lead + syn * 1.02 * (i / 60) ** 2, TH * (0.01 + 0.4 * (j / 60) ** 1.5));
   if (best[0] > 1e17) return null;
   for (let i = 0, a = syn / 200, d = TH * 0.02; i < 40; i++) { const was = best[0]; if (best[1] - a > now + lead) look(best[1] - a, best[2]); look(best[1] + a, best[2]); look(best[1], best[2] + d); look(best[1], best[2] - d); if (best[0] === was) { a *= 0.55; d *= 0.55; } }
   const [, t, d] = best, end = t + d, p = relPos(b, t), q = relPos(c, end), hp = spin(b, t), hc = spin(c, end), L = lambert(xyz(p), xyz(q), d, P.mu, hp), first = add(L.v1, vxyz(p), -1), inf = add(L.v2, vxyz(q), -1), v = len(inf);
@@ -89,6 +102,7 @@ function eject(f, c, b = f.b, late = 0) {
     const e = into(f, c.i); return e ? e.k.pe : null;
   });
   if (miss > 1e98 && late < 9 && f.nodePath(n + 1)[n]?.body !== P.i) return eject(f, c, b, late + 1.5);      // something is in the way: try a little later
+  if (each && f.node && ease > 0.05 && !clears(f)) return eject(f, c, b, late, ease > 0.15 ? ease * 0.7 : 0);
   f.owe = brake(c, v, g); return f.node && { miss };
 }
 // the best place on this orbit to burn for a given way out, near time t
@@ -114,7 +128,7 @@ function arrive(f, c, last) {
   }
   if (g.entry && o.pe < c.R + 90e3) return { k: 'home' };
   if (!inb) { put(f, f.t + 90, mul(unit(f.vel), Math.min(-20, Math.sqrt(2 * mu / len(f.pos)) * 0.93 - len(f.vel)))); return { k: 'stop' }; }
-  const v = Math.sqrt(mu * (2 / o.pe - 1 / o.a)); f.planNode(f.t + Math.max(to, 30), Math.sqrt(mu * (2 / o.pe - 2 / (o.pe + Math.max(o.pe, g.ap)))) - v, 0); return { k: 'stop' };
+  const v = Math.sqrt(mu * (2 / o.pe - 1 / o.a)); f.planNode(f.t + Math.max(to, 30), Math.sqrt(mu * (2 / o.pe - 2 / (o.pe + Math.max(o.pe, g.ap)))) - v, 0); return { k: f.node ? 'stop' : 'coast' };      // no burn: a moon is in the way first, so go past it and look again
 }
 
 // ---------- One step at a time ----------
@@ -137,7 +151,7 @@ function next(f) {
   }
   if (c.parent < 0) return { k: 'lost' };
   const up = line.indexOf(c.parent), P = BODIES[c.parent], over = up < 0 && P.parent >= 0 ? line.indexOf(P.parent) : -1, sib = up > 0 ? BODIES[line[up - 1]] : over > 0 ? BODIES[line[over - 1]] : null; f.via = sib ? sib.i : c.parent;
-  if (o.e >= 1 || f.path(1)[0].type === 'exit') { if (out) return { k: 'leave' }; return arrive(f, c, false); }
+  if (o.e >= 1 || f.path(1)[0].type === 'exit') { if (out) return { k: 'leave' }; if (o.e > 3 && o.pe > c.floor + 4e3 && f.at === f.body) return { k: 'coast' }; return arrive(f, c, false); }      // a moon we only happen to meet: fly on
   if (o.ap > c.soi * 0.15 && o.ap > c.R * 6 && c.parent === c.star) { const a = arrive(f, c, false); if (a.k !== 'done') return a; }
   const q = sib ? eject(f, sib, over > 0 ? P : c) : back(f); f.past = over > 0 ? P.i : null; if (!q) { f.node = null; return { k: 'lost' }; } return { k: 'go' };
 }

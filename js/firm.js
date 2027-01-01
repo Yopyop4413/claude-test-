@@ -85,7 +85,7 @@ const upkeep = (c, t) => feed(c, t).reduce((a, p) => a + (p.food > 0 ? 15 * leve
 const WORTH = { sat: [4, 10, 'Satellites'], hub: [25, 4, 'Stations'], mine: [18, 6, 'Mines on other worlds'] };
 const PAYS = { relay: 4, far: 6, power: 4, map: 5, sky: 6, gaze: 9, mend: 4 }, earns = s => s.role === 'card' ? C.snapPay(s.body) : PAYS[s.role] || 4;
 const orbits = s => { const b = BODIES[s.body], o = S.orbit(s, b.mu); return !s.landed && !s.trip && o.pe > b.floor && isFinite(o.ap) && o.ap < (b.soi || Infinity); };
-const things = s => s.secs.flatMap(q => q.items), drills = s => things(s).some(i => i.id === 'drill' || i.side?.drill);
+const things = s => s.secs.flatMap(q => q.items), drills = s => things(s).some(i => i.id === 'drill' || i.id === 'millX' || i.side?.drill);
 function owned(fleet) {
   const n = { sat: 0, hub: 0, mine: 0, pay: 0 }, each = []; for (const r of fleet) { const s = r.s; if (s.placed || s.lost || s.dead) continue; if ((s.role || r.name.startsWith('Pocket satellite')) && orbits(s)) { n.sat++; each.push(earns(s)); } else if (s.landed && s.body !== HOME && drills(s)) n.mine++; else if (S.isStation(r) && orbits(s) && s.secs.some(q => q.mate)) n.hub++; } n.pay = each.sort((a, b) => b - a).slice(0, WORTH.sat[1]).reduce((a, b) => a + b, 0); return n;
 }

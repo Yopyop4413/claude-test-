@@ -216,7 +216,8 @@ function leg(bi, t0, s) {
     const d = Math.max(0, k.since(ex) - k.tp);
     if (t0 + d < L.tEnd) { L.type = 'exit'; L.tEnd = t0 + d; L.next = b.parent; }
   }
-  const N = 240, dt = (L.tEnd - t0) / N, near = b.kids.filter(c => k.ap > c.a - c.soi && k.pe < c.a + c.soi);
+  const near = b.kids.filter(c => k.ap > c.a - c.soi && k.pe < c.a + c.soi), out = k.a < 0 && near.length ? Math.max(0, k.since(Math.max(...near.map(c => c.a * 1.06 + c.soi * 1.1))) - k.tp) : Infinity;      // on the way out for good: look as far as the last world it can meet
+  const N = 240, dt = Math.min(L.tEnd - t0, out) / N;
   if (near.length && isFinite(dt) && dt > 0) {
     for (const c of near) {
       const D = t => { const p = kepler(s, t - t0, b.mu), q = relPos(c, t); return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); };
@@ -361,6 +362,9 @@ const PARTS = {};
   { id: 'jarX', name: 'Star cistern', kind: 'tank', h: 16, r: 7, dry: 26, fuel: 900, star: true, c: 380, d: '900 t of frozen fusion fuel. Only star drives can burn it.' },
   { id: 'pelican', name: 'Pelican', kind: 'engine', h: 14, r: 7, dry: 95, F: 240000, isp: 4000, sl: 3600, minT: 0.02, soft: true, c: 260, d: 'Seven fusion torches in one mount. Lifts a whole starliner off the ground and sets it down again, and eases itself off at 5 g.' },
   { id: 'frigate', name: 'Frigate star drive', kind: 'engine', h: 18, r: 7, dry: 190, F: 5000, isp: 1.53e6, sl: 3e5, minT: 0.1, star: true, c: 620, d: 'The biggest star drive. Pushes a whole starliner to another star. Burns only fusion fuel.' },
+  { id: 'vatL', name: 'Long liner tank', kind: 'tank', h: 45, r: 7, dry: 118, fuel: 5600, d: '5,600 t of propellant in one piece, for lifting the heaviest starliners.' },
+  { id: 'shear', name: 'Shearwater drive', kind: 'engine', h: 16, r: 7, dry: 210, F: 160000, isp: 16000, sl: 4800, minT: 0.02, soft: true, star: true, quick: true, cross: 8000, c: 780, d: 'Takes a whole starliner to other planets and other stars. Near planets it pushes hard and flies the fast way. Between stars it burns thin and long. Weaker in thick air, but it can still lift off from Earth and land there. Burns only fusion fuel.' },
+  { id: 'millX', name: 'Liner fuel mill', kind: 'cargo', h: 8, r: 7, dry: 70, volt: 2000, c: 90, d: 'Twelve Auger mills in one deck, with their own reactor. Land, and it fills your tanks. Fusion fuel too, at a tenth of the speed, so you can fly home again.' },
   { id: 'ringX', name: 'Liner split ring', kind: 'ring', h: 1.6, r: 7, dry: 6, d: 'Separates everything below it. Fits starliner parts.' },
   { id: 'cabins', name: 'Cabin deck', kind: 'cargo', h: 5.2, r: 4.2, dry: 13, guests: 24, volt: 600, draw: 0.08, c: 14, d: 'Cabins for 24 passengers. Fits barrel tanks, for a smaller liner.' },
   { id: 'hushW', name: 'Sleeping cabin', kind: 'cargo', h: 5.2, r: 4.2, dry: 14, beds: 30, volt: 600, draw: 0.08, c: 22, d: '30 cold beds for trips between stars. Fits barrel tanks.' },
@@ -662,8 +666,8 @@ function problems(design, bay) {
   if (assemble(design, true).some(s => { const e = s.items.findIndex(p => PARTS[p.id].kind === 'engine'); return !s.mate && e >= 0 && e < s.items.length - 1; })) out.push('An engine is firing into the part below it. Add a Split ring.');
   if (loose(design)) out.push('Needs its docked ships on the top stage. Move the part that holds them above the last Split ring.');
   if (design.some((d, i) => i && d.t?.dock?.top)) out.push(`Needs the ${PARTS.port.name} with a ship on it at the very top.`);
-  if (secs.some(s => s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel) && s.items.some(i => PARTS[i.id].F && !PARTS[i.id].star))) out.push('Needs a Split ring: fusion fuel shares a stage with an engine that cannot burn it. Only a Tern or Godwit can.');
-  if (secs.some(s => s.items.some(i => PARTS[i.id].star && PARTS[i.id].F) && s.items.some(i => PARTS[i.id].fuel && !PARTS[i.id].star))) out.push('Needs fusion fuel only: a star drive cannot burn what is in the ordinary tanks of its stage. Use a Star jar or Star barrel.');
+  if (secs.some(s => s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel) && s.items.some(i => PARTS[i.id].F && !PARTS[i.id].star))) out.push('Needs a Split ring: fusion fuel shares a stage with an engine that cannot burn it. Only a star drive can.');
+  if (secs.some(s => s.items.some(i => PARTS[i.id].star && PARTS[i.id].F) && s.items.some(i => PARTS[i.id].fuel && !PARTS[i.id].star))) out.push('Needs fusion fuel only: a star drive cannot burn what is in the ordinary tanks of its stage. Use a Star jar, barrel or cistern.');
   const clam = design.findIndex(d => PARTS[d.id].clam); if (clam === 0) out.push('The fairing has nothing above it to cover.'); if (design.filter(d => PARTS[d.id].clam).length > 1) out.push('One Clamshell base is enough. Only the top one makes a fairing.');
   if (clam > 0 && design.slice(0, clam).some(d => ['kettles', 'wings', 'delta', 'tail', 'gear'].some(k => d.side?.[k]))) out.push('Boosters and wings do not fit inside a fairing.');
   const K = kitOf(all); if (K.probe && !K.crewed && !K.sun && !K.flat && !K.rtg && !K.star) out.push(`No crew and no power source: its battery lasts ${Math.round(K.cap / K.use / 60)} minutes. Add Sunflower panels.`);
@@ -736,7 +740,7 @@ function where(rec, t) {
 function kitOf(secs) {
   const n = {}; for (const s of secs) for (const i of s.items) { n[i.id] = (n[i.id] || 0) + 1; for (const k in i.side) n[k] = (n[k] || 0) + i.side[k]; }
   const sum = (t, q) => Object.keys(t).reduce((a, k) => a + (n[k] || 0) * t[k], 0) + every(p => p[q] || 0), every = f => secs.reduce((a, s) => a + s.items.reduce((q, i) => q + f(PARTS[i.id]), 0), 0);
-  return { cap: sum(VOLT, 'volt'), use: sum(DRAW, 'draw'), sun: (n.sails || 0) + 8 * (n.truss || 0) + 2 * (n.annex || 0), flat: n.stamps || 0, rtg: (n.rtg || 0) + 10 * (n.prow || 0), probe: (n.probe || 0) + (n.chick || 0) + (n.annex || 0) + (n.prow || 0), guests: every(p => p.guests || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: n.drill || 0, hose: n.hose || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp || n.prow), star: every(p => p.star && p.F ? 1 : 0), beds: every(p => p.beds || 0), visor: (n.visor || 0) + (n.prow || 0), reach: n.lamp || n.prow ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
+  return { cap: sum(VOLT, 'volt'), use: sum(DRAW, 'draw'), sun: (n.sails || 0) + 8 * (n.truss || 0) + 2 * (n.annex || 0), flat: n.stamps || 0, rtg: (n.rtg || 0) + 10 * (n.prow || 0) + 45 * (n.millX || 0), probe: (n.probe || 0) + (n.chick || 0) + (n.annex || 0) + (n.prow || 0), guests: every(p => p.guests || 0), crewed: every(p => p.seats ? 1 : 0), seats: every(p => p.seats || 0), rock: every(p => p.rock || 0), gear: n.gear || 0, drills: (n.drill || 0) + 12 * (n.millX || 0), millX: n.millX || 0, hose: n.hose || 0, wheels: n.wheels || 0, lab: n.lab || 0, relay: !!(n.whip || n.dish || n.lamp || n.prow), star: every(p => p.star && p.F ? 1 : 0), beds: every(p => p.beds || 0), visor: (n.visor || 0) + (n.prow || 0), reach: n.lamp || n.prow ? 1e18 : n.dish ? 7e12 : n.whip ? 5e9 : 1e8 };
 }
 // Radio: is there a clear line home, straight or through one relay ship? Earth has stations all round.
 const gpos = (i, t) => add(xyz(absPos(BODIES[i], t)), BODIES[BODIES[i].star].gal), away = (body, q, t) => add(gpos(body, t), xyz(q));
@@ -795,7 +799,7 @@ class Flight {
     this.tend(dt); const k = this.kit; this.wear(dt); if (this.free || !this.launched || this.trip || this.rules?.fuel) { this.pow = k.cap; this.net = 0; return; }
     let sun = 0; if (k.sun || k.flat) { const d = len(add(xyz(absPos(this.b, this.t)), this.pos)); sun = Math.min(25, BODIES[this.b.star].lum * (1.496e11 / d) ** 2) * (0.25 * k.sun * (dt > 900 ? 0.55 : this.sunlit && !this.shell && (!this.inAir || this.landed) ? 1 : 0) + 0.03 * k.flat * (dt > 900 ? 0.55 : this.sunlit ? 1 : 0)); }
     const dig = this.drilling && (this.landed || k.rock > 0) && k.drills > 0, gen = this.fault?.k === 'volt' ? 0 : sun + 0.12 * k.rtg + 1.5 * aids(this, 'power') + 0.3 * k.star + (this.lvl > 0 ? 1 : 0), use = k.use * (this.napping ? 0.1 : 1) + (dig ? 0.4 * k.drills : 0) + (Math.abs(this.roll) > 0.1 ? 0.3 : 0), run = Math.min(1, (this.pow + gen * dt) / (use * dt || 1));
-    if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of tanksOf(this.secs)) if (!s.star) { const q = Math.min(n, s.cap - s.n); s.add(q); n -= q; this.made += q; } resum(this.secs); if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && (this.body !== HOME || k.rock)) this.goal('mine'); }
+    if (dig) { let n = 0.02 * k.drills * (1 + 0.2 * (this.skill.engineer || 0)) * run * dt; for (const s of tanksOf(this.secs)) if (!s.star) { const q = Math.min(n, s.cap - s.n); s.add(q); n -= q; this.made += q; } if (k.millX && n > 1e-9) { let m = n * 0.1; for (const s of tanksOf(this.secs)) if (s.star) { const q = Math.min(m, s.cap - s.n); s.add(q); m -= q; } n = m * 10; } resum(this.secs); if (n > 1e-6) { this.drilling = false; this.events.push({ type: 'say', text: 'Tanks are full. The mill has stopped.' }); } if (this.made > 0.5 && (this.body !== HOME || k.rock)) this.goal('mine'); }
     this.net = gen - use; this.pow = clamp(this.pow + this.net * dt, 0, k.cap);
     if (this.pow <= 0 && !this.flat) { this.flat = true; this.drilling = false; this.events.push({ type: 'say', text: k.crewed ? 'Batteries are flat. No radio until they charge.' : 'Batteries are flat. The core has gone to sleep.' }); } else if (this.flat && this.pow > k.cap * 0.03) { this.flat = false; this.sas = 'hold'; this.holdDir = [...this.nose]; this.events.push({ type: 'say', text: 'Power is back.' }); }
   }
@@ -1200,12 +1204,12 @@ class Flight {
   // ---------- Between stars ----------
   // What stands in the way of crossing to world `to`, and how it would go. keep: save as much speed again for the way home.
   crossing(to, keep) {
-    const s = this.secs[0], K = this.kit, W = BODIES[to], from = this.b.star, o = this.orb, D = len(starGap(from, W.star)), n = s.items.filter(i => PARTS[i.id].star && PARTS[i.id].F), F = n.reduce((a, i) => a + PARTS[i.id].F * clamp(i.t?.lim ?? 1, 0.4, 1), 0), ve = PARTS.tern.isp * G0, need = [];
+    const s = this.secs[0], K = this.kit, W = BODIES[to], from = this.b.star, o = this.orb, D = len(starGap(from, W.star)), n = s.items.filter(i => PARTS[i.id].star && PARTS[i.id].F), F = n.reduce((a, i) => a + (PARTS[i.id].cross || PARTS[i.id].F) * clamp(i.t?.lim ?? 1, 0.4, 1), 0), ve = PARTS.tern.isp * G0, part = n.some(i => PARTS[i.id].quick) ? 0.85 : 0.98, need = [];
     const ask = (ok, t, fix) => need.push({ ok: !!ok, t, fix });
-    ask(F, 'Star drive at the bottom', K.star ? 'Drop the stages below it first.' : 'Add a Tern, a Godwit or a Frigate.'); ask(s.fuel > 0.05 && s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel), 'Fusion fuel', 'Add Star jars, barrels or cisterns to the same stage.');
+    ask(F, 'Star drive at the bottom', K.star ? 'Drop the stages below it first.' : 'Add a Tern, Godwit, Frigate or Shearwater.'); ask(s.fuel > 0.05 && s.items.some(i => PARTS[i.id].star && PARTS[i.id].fuel), 'Fusion fuel', 'Add Star jars, barrels or cisterns to the same stage.');
     ask(K.visor, 'Bow plate against dust', 'Put a Bow plate on the nose.'); const z = this.crew.length + Math.min(this.guests || 0, K.guests); ask(K.beds >= z, z ? `Cold beds for ${z}` : 'No crew, no beds needed', z > 12 ? 'Add a Sleeping deck, or let some passengers off.' : 'Add a Dormouse bay. Each one sleeps four.');
     ask(this.launched && this.canRail() && (o.pe > this.b.floor || o.e >= 1), 'A safe orbit to leave from', 'Get into orbit and cut the engine.');
-    const m0 = this.mass, md = F / ve, v = ve * Math.log(m0 / (m0 - s.fuel * 0.98)) / (keep ? 4 : 2), P = F && D ? this.course0(D, m0, v, ve, md) : null; return { need, ok: need.every(q => q.ok) && W.star !== from && W.parent === W.star && !!P, D, ...P };
+    const m0 = this.mass, md = F / ve, v = ve * Math.log(m0 / (m0 - s.fuel * part)) / (keep ? 4 : 2), P = F && D ? this.course0(D, m0, v, ve, md) : null; return { need, ok: need.every(q => q.ok) && W.star !== from && W.parent === W.star && !!P, D, ...P };
   }
   course0(D, m0, v, ve, md) {          // speed up, coast, brake: worked out exactly from the rocket equation. Speeds stay so far below light that relativity is under 1%.
     if (!(v > 0)) return null; const m1 = m0 * Math.exp(-v / ve), m2 = m1 * Math.exp(-v / ve), ta = (m0 - m1) / md, tb = (m1 - m2) / md, xa = ve * (ta - m1 / md * Math.log(m0 / m1)), xb = ve * (m1 / md * Math.log(m1 / m2) - tb); if (xa + xb > D) return null;
@@ -1430,8 +1434,8 @@ class Flight {
         }
         const pull = Math.min(full, 3.8 * G0), hold = Math.acos(clamp((g - h2 / this.r + 0.2 * (pull - g)) / Math.max(pull, 0.1), 0, 1)) + clamp((pull / g - 2.2) / 0.4, 0, 1) * 2;      // never lean so far that the engine cannot hold the ship up
         const a = Math.min(rel < 250 ? 9 : hold, 1.3 * Math.pow(clamp((rel - 250 - (b.rho0 > 5 ? b.H * Math.log(b.rho0 / 0.6) : 0)) / 62e3, 0, 1), 0.54 + (s.soft || this.rules?.fuel ? 0.6 * clamp((1.7 - pull / g) / 0.4, 0, 1) : 0))); let d = add(mul(u, Math.cos(a)), H, Math.sin(a));
-        const tip = this.launched && this.air.v > 15 && this.q > 0.1 ? Math.min(-this.tipping(this.q), 1.2) : 0;      // never lean out of the wind further than the engines can pull back
-        if (this.q > 2 || tip > 0.4) d = toward(unit(w), d, Math.min(this.q > 2 ? clamp(2.2 / this.q, Math.min(0.04, 4 / this.q), 0.3) : 3, tip > 0.4 ? Math.max(0.03, 0.6 * this.turnPower() / tip) : 3));
+        const tip = this.launched && this.air.v > 15 && this.q > 0.1 ? Math.min(-this.tipping(this.q), 1.2) : 0, loose = tip > 0.4 || tip > this.turnPower() * 3;      // never lean out of the wind further than the engines can pull back
+        if (this.q > 2 || loose) d = toward(unit(w), d, Math.min(this.q > 2 ? clamp(2.2 / this.q, Math.min(0.04, 4 / this.q), 0.3) : 3, loose ? Math.max(0.03, 0.6 * this.turnPower() / tip) : 3));
         this.sas = 'hold'; this.braking = false; this.holdDir = d;
         if (this.q > 28 && !this.solids) this.thr = 0.72; if (full * this.thr > 4.5 * g) this.thr = clamp(4.5 * g / full, s.minT, 1);      // small worlds need a gentle climb
         const soup = this.rho() > 5 ? 20 : 70; if (this.q > soup) this.thr = Math.min(this.thr, clamp(g * (1 + 3.5 * clamp((soup * 1.7 - this.q) / soup / 0.7, 0, 1)) / full, s.minT, 1));      // and thick air needs a slow one
@@ -1689,7 +1693,7 @@ class Flight {
     if (pad) { const e = this.toPad(), l0 = len(e), loose = b.atm || !s.soft || this.autoStep === 3 ? 0 : clamp((agl - 1500) * 0.02, 0, l0 * 0.98), l = l0 - loose; if (l < (this.autoStep === 3 ? 60 : torch && b.atm > 3e5 ? 2e6 : 3e5) && l > 1 && vs * vs / (2 * Math.max(0.5, full * 0.8 - g)) < agl * 0.6) { const go = Math.min(l * 0.1, Math.sqrt(l * clamp(full - g, 0.5, 12) * 0.35), Math.max(1.5, agl * 0.07), torch ? Math.max(260, (this.alt - 45e3) * 0.015) : 260); flow = add(flow, e, -go / l0);
       if (!b.atm && l > 50 && vs * vs / (2 * Math.max(0.5, full * 0.8 - g)) < agl * 0.3 && this.autoStep < 3 && this.punch > g * l / go * 1.5 + 600) far = l / go * 1.25 + 3; } }      // over to the pad on the way down
     const side = len(flow), back = side > 1e-6 ? mul(flow, -1 / side) : east(u);
-    const heavy = g > 5 && !b.atm;                             // big worlds without air: brake early, and keep the last burn lit
+    const heavy = g > 5 && !b.atm, gentle = s.soft && !b.atm && g < 2;                             // big worlds without air: brake early, and keep the last burn lit
     const sway = s.soft && vs < -20 && this.autoStep === 2 && side < 15; if (!sway) this.sway = true; else if (side < 6) this.sway = false;      // once it corrects a drift, it finishes the job
     const must = !far && vs < -8 && side < -vs * 0.7 && vs * vs / (2 * Math.max(0.2, full * 0.8 - g)) - vs * (1 - this.lvl) > agl * 0.45;      // stopping comes before tidying up a drift
     const fallen = torch && vs < -300 ? Math.min(3e6, vs * vs / (2 * Math.max(1, full * 0.9 - Math.max(0, g - h2 / this.r))) - vs * 30) : 0;      // falling steeply out of the sky: the engine needs this much height to catch the ship, and to turn round first
@@ -1704,7 +1708,7 @@ class Flight {
     if (sink > cap * (this.lvl > 0 ? 0.85 : 1) && stop < gap * (this.lvl > 0 ? 0.5 : 0.72)) { slow(); this.thr = ok ? clamp((g + (sink - cap) * 0.4 + sink * 0.03) / full, 0, 1) : 0; }
     else if (strong && sink < 1.4) { slow(); this.pace(agl > 60 ? 1 : 0, 1); this.thr = 0; }
     else if (!strong && (agl < 40 || sink < 8 && agl < 200)) { slow(); this.pace(agl > 60 ? 1 : 0, 1); const want = clamp(agl * 0.12, 1.5, 7); this.thr = ok ? clamp((g + (sink - want) * 1.5) / full, 0, 1) : 0; }
-    else if (heavy && strong && this.lvl > 0 || stop > gap * (this.lvl > 0 ? 0.5 : heavy ? 0.5 : 0.72)) { slow(); const push = d => clamp((vs * vs / (2 * d * (heavy ? 0.8 : 1)) + g) / full, heavy && strong ? s.minT : 0, 1); let p = push(gap); if (strong && !s.soft) for (let i = 0; i < 2; i++) p = push(Math.max(gap - sink * Math.max(0, p - this.lvl) / 1.4, gap * 0.3)); this.thr = ok ? p : 0; }      // allow for the time the engine takes to build up
+    else if (heavy && strong && this.lvl > 0 || stop > gap * (this.lvl > 0 ? 0.5 : heavy ? 0.5 : gentle ? 0.55 : 0.72)) { slow(); const push = d => clamp((vs * vs / (2 * d * (heavy ? 0.8 : 1)) + g) / full, heavy && strong ? s.minT : 0, 1); let p = push(gap); if (strong && !s.soft) for (let i = 0; i < 2; i++) p = push(Math.max(gap - sink * Math.max(0, p - this.lvl) / 1.4, gap * 0.3)); this.thr = ok ? p : 0; }      // allow for the time the engine takes to build up
     else { this.thr = 0; const tt = (gap - stop) / Math.max(sink, 1); this.setWarp(this.canRail() && tt > 90 ? 3 : tt > 12 ? 2 : 0); }
     this.floorThr(s, sink);
   }
