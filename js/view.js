@@ -351,7 +351,7 @@ class View {
   neighbours(f, rot, o) {
     const seen = new Set(); this.mark = null; if (!o.yard) for (const rec of f.others) {
       const q = Sim.where(rec, f.t); if (!q || q.body !== f.body) continue; const D = add(rot(xyz(q)), f.pos, -1), d = len(D); if (d > 60e3 && rec.id !== f.tgt) continue;
-      if (rec.id === f.tgt) { const v = vec(D).project(this.cam); this.mark = { x: (v.x + 1) / 2, y: (1 - v.y) / 2, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, d, name: rec.name }; } if (d > 60e3) continue;
+      if (rec.id === f.tgt) { const v = vec(D).project(this.cam); this.mark = { x: (v.x + 1) / 2, y: (1 - v.y) / 2, on: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && !((t, r2) => t > 0 && t < d && r2 - t * t < (f.b.R * 0.999) ** 2)(-dot(f.pos, D) / d, dot(f.pos, f.pos)), d, name: rec.name }; }      /* no marker for a target the world itself hides */ if (d > 60e3) continue;
       seen.add(rec.id); let m = this.near.get(rec.id); if (!m || m.userData.s !== rec.s) { if (m) this.scrap(rec.id); m = new T.Group(); const k = shipMesh(rec.s.secs); k.position.y = -comOf(rec.s.secs); m.add(k); k.add(m.userData.bulbs = Ship.bulbs(rec.s.secs)); m.userData.s = rec.s; this.scene.add(m); this.near.set(rec.id, m); }
       m.position.set(...D); pose(m.quaternion, rot(q.nose), rot(q.roof)); Ship.blink(m.userData.bulbs, rec.s.lamps !== false && !rec.s.flat, this.time + 0.7);
     }

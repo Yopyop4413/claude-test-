@@ -33,7 +33,17 @@ function look(d0, w, land) {
   const need = there.need, burn = S.burnOf(d) * Math.min(1, need / Math.max(1, need + there.spare));
   return { ok: true, quick, mill, days: days(w, quick), people: kit.guests, seats: kit.seats, bay, price: S.priceOf(d), worth: all, flight: +(burn + fixed).toFixed(1), lost };
 }
-const way = r => r.way * DAY, round = r => 2 * way(r) + (r.b ? STAY : DAY) + TURN, gap = r => Math.max(r.every * DAY, round(r) / r.n), rooms = p => ROOMS[F.level(p) - 1], post = (c, r) => F.posts(c).find(p => p.id === r.b);
+// A line takes a wormhole when one mouth is by Earth and the other where the line is going. r.hole: days one way through it; f.w: the way a ship that is out took. Tickets for a trip of a day cost a quarter.
+const way = (r, f) => (f ? f.w ?? r.way : r.hole ?? r.way) * DAY, CHEAP = 0.25, cut = (r, f) => f.w < r.way ? CHEAP : 1, kin = (a, b) => a === b || BODIES[a].parent === b || BODIES[b].parent === a || BODIES[a].parent === BODIES[b].parent && BODIES[a].parent !== BODIES[a].star;
+function shortcuts(c, links) {              // links: [{ a, b, name }], the worlds the two mouths of each open wormhole go round. Returns the lines that changed.
+  const home = i => i === HOME || BODIES[i].parent === HOME, out = [];
+  for (const r of lines(c)) {
+    const w = body(r.w).i; let best = null; for (const l of links) for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) { if (!home(a) || home(w) && !home(b)) continue; const d = b === w ? 0.5 : kin(b, w) ? 2 : BODIES[b].star === BODIES[w].star && far(r.w) ? 40 : 0; if (d && d < r.way && (!best || d < best.d)) best = { d, name: l.name }; }
+    const was = r.hole || null, now = best ? best.d : null; if (was !== now) { if (now) { r.hole = now; r.via = best.name; } else { delete r.hole; delete r.via; } out.push({ r, was, now, name: best?.name }); }
+  }
+  return out;
+}
+const round = r => 2 * way(r) + (r.b ? STAY : DAY) + TURN, gap = r => Math.max(r.every * DAY, round(r) / r.n), rooms = p => ROOMS[F.level(p) - 1], post = (c, r) => F.posts(c).find(p => p.id === r.b);
 const riders = (c, r) => { const p = post(c, r); return r.people && p ? Math.round(Math.min(r.cap, rooms(p)) * Math.min(1, gap(r) / (7 * DAY))) : 0; };
 function open(c, o, t) {                     // o: d, name, w, b, every, people, crates, sat, want
   if (lines(c).length >= MOST) return { why: `${MOST} lines is the most you can run.` }; const p = o.b ? F.posts(c).find(q => q.id === o.b) : null, w = p ? p.w : o.w, q = look(o.d, w, !!p); if (!q.ok) return q; if (!p && !o.sat) return { why: 'Pick a satellite to carry, or a base to fly to.' };
@@ -47,7 +57,7 @@ function shut(c, r) { if (r.out.length) return 0; const v = +(r.worth * (1 - 0.1
 const travel = c => lines(c).flatMap(r => [...r.up, ...r.out.flatMap(f => f.crew)]);            // couriers with a ticket, or on their way
 // what happens next on a line, and when
 function next(r) {
-  let best = null; for (const f of r.out) { const t = f.t + (f.k === 0 ? way(r) : f.k === 1 ? way(r) + (r.b ? STAY : DAY) : 2 * way(r) + (r.b ? STAY : DAY)); if (!best || t < best.t) best = { t, f, k: f.k + 1 }; }
+  let best = null; for (const f of r.out) { const t = f.t + (f.k === 0 ? way(r, f) : f.k === 1 ? way(r, f) + (r.b ? STAY : DAY) : 2 * way(r, f) + (r.b ? STAY : DAY)); if (!best || t < best.t) best = { t, f, k: f.k + 1 }; }
   if (r.on && r.out.length < r.n) { const t = Math.max(r.next, r.free); if (!best || t < best.t) best = { t, k: 0 }; } return best;
 }
 // Every line has a pad of its own: the same number at the space center and at its base. The striped pad at a base is the player's.
@@ -72,24 +82,24 @@ function run(c, t, have = () => 0, frozen = false) {
     if (e.k === 0) {                           // off they go
       if (!r.b && have(r.sat, r.w) + (sent[r.sat + r.w] || 0) + r.out.length * 1 >= r.want) { r.next = at + (r.far ? 365 : 1) * DAY; r.why = 'All satellites are up.'; continue; }
       if (c.money < home) { if (r.why !== 'money') say('money'); r.why = 'money'; r.next = at + (r.far ? 365 : 1) * DAY; continue; }
-      r.why = ''; gain(-home, `${r.name}, flights`); const beds = p ? F.beds(p) - p.who.length + r.back.length : 0, crew = r.up.slice(0, Math.max(0, Math.min(r.seats, beds))); r.up = r.up.filter(q => !crew.includes(q)); r.out.push({ t: at, k: 0, n: riders(c, r), crew }); r.next = at + gap(r);
+      r.why = ''; gain(-home, `${r.name}, flights`); const beds = p ? F.beds(p) - p.who.length + r.back.length : 0, crew = r.up.slice(0, Math.max(0, Math.min(r.seats, beds))); r.up = r.up.filter(q => !crew.includes(q)); r.out.push({ t: at, k: 0, n: riders(c, r), crew, w: r.hole ?? r.way }); r.next = at + gap(r);
     } else if (e.k === 1) {                    // at the far end
       f.k = 1; if (p) F.feed(c, at); let room = r.bay;
       if (r.sat && have(r.sat, r.w) + (sent[r.sat + r.w] || 0) < r.want && room >= crate(r.sat).n) { const k = F.price(c, crate(r.sat).c); if (c.money >= k) { gain(-k, `${r.name}, satellites`); room -= crate(r.sat).n; sent[r.sat + r.w] = (sent[r.sat + r.w] || 0) + 1; say('sat', { kind: r.sat, i: have(r.sat, r.w) + sent[r.sat + r.w] - 1 }); } }
       if (p) {
         if (r.crates) { const l = F.level(p); let n = 0, v = 0; while (n < room && F.wants(p)) { v += Math.round(F.worth(p) * PART) - LOADS.crate.c; p.food += 1; p.got++; n++; } if (n) { gain(v, `${r.name}, crates`); p.low = 0; if (F.level(p) > l) say('grew', { title: F.title(p) }); } f.crates = n; }
-        if (f.n) { gain(Math.round(C.fare(HOME, body(r.w).i, f.n) * PART), `${r.name}, passengers`); } const back = r.stay; r.stay = f.n; f.n = Math.min(back, r.cap);
+        if (f.n) { gain(Math.round(C.fare(HOME, body(r.w).i, f.n) * PART * cut(r, f)), `${r.name}, passengers`); } const back = r.stay; r.stay = f.n; f.n = Math.min(back, r.cap);
         const in0 = f.crew.slice(0, Math.max(0, F.beds(p) - p.who.length + r.back.filter(q => p.who.includes(q)).length)); let free = r.seats; for (const q of in0) p.who.push(q); const left = f.crew.filter(q => !in0.includes(q)); free -= left.length;
         const go = r.back.filter(q => p.who.includes(q)).slice(0, Math.max(0, Math.min(free, p.who.length - 1))); for (const q of go) F.leave(c, p, q); r.back = r.back.filter(q => !go.includes(q) && p.who.includes(q)); f.crew = [...left, ...go]; if (in0.length) say('moved', { who: in0 }); if (go.length) say('boards', { who: go });
       }
     } else if (e.k === 2) f.k = 2;
     else {                                     // home again
-      r.out = r.out.filter(q => q !== f); r.free = at + TURN; r.runs++; if (f.n && p) gain(Math.round(C.fare(body(r.w).i, HOME, f.n) * PART), `${r.name}, passengers`); if (f.crew.length) say('home', { who: f.crew });
+      r.out = r.out.filter(q => q !== f); r.free = at + TURN; r.runs++; if (f.n && p) gain(Math.round(C.fare(body(r.w).i, HOME, f.n) * PART * cut(r, f)), `${r.name}, passengers`); if (f.crew.length) say('home', { who: f.crew });
     }
   }
   c.lineT = t; return out;
 }
 const soon = c => lines(c).map(next).filter(Boolean).reduce((a, q) => Math.min(a, q.t), Infinity), there = c => lines(c).filter(r => r.b && r.out.some(f => f.k === 1));
-const api = { DAY, EVERY, MOST, ROOMS, days, places, look, lines, open, grow, shut, pads, SPOTS, travel, far, oftens, next, run, soon, there, gap, round, rooms, riders, post };
+const api = { DAY, EVERY, MOST, ROOMS, days, places, look, lines, open, grow, shut, pads, SPOTS, shortcuts, CHEAP, travel, far, oftens, next, run, soon, there, gap, round, rooms, riders, post };
 if (typeof module !== 'undefined') module.exports = api; root.Line = api;
 })(typeof window !== 'undefined' ? window : globalThis);
