@@ -128,6 +128,10 @@ function arrive(f, c, last) {
   }
   if (g.entry && o.pe < c.R + 90e3) return { k: 'home' };
   if (!inb) { put(f, f.t + 90, mul(unit(f.vel), Math.min(-20, Math.sqrt(2 * mu / len(f.pos)) * 0.93 - len(f.vel)))); return { k: 'stop' }; }
+  if (o.e < 1 && to > 20 * 86400 && !g.entry) {       // the brakes came up a little short, and the next low pass is months or years away: finish the job now, while we are still close
+    const t = f.t + 90, p = kepler(state(f.pos, f.vel), 90, mu), vel = vxyz(p), top = k => { const e = orbit(state(xyz(p), mul(vel, k)), mu); return e.e < 1 ? e.ap : 1e99; }, want = Math.max(len(xyz(p)) * 1.02, g.ap); let a = 0.2, b = 1;
+    for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (top(m) > want) b = m; else a = m; } const low1 = orbit(state(xyz(p), mul(vel, a)), mu).pe, cost = len(vel) * (1 - a); if (low1 > low && cost < dv(f) * 0.1) { put(f, t, mul(vel, a - 1)); if (f.node) return { k: 'stop' }; }
+  }
   const v = Math.sqrt(mu * (2 / o.pe - 1 / o.a)); f.planNode(f.t + Math.max(to, 30), Math.sqrt(mu * (2 / o.pe - 2 / (o.pe + Math.max(o.pe, g.ap)))) - v, 0); return { k: f.node ? 'stop' : 'coast' };      // no burn: a moon is in the way first, so go past it and look again
 }
 

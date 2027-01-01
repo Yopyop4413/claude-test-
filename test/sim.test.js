@@ -387,6 +387,13 @@ if (what === 'down') {        // the landing autopilot brings anything that can 
   { const f = up(D('chute pod shield'), 3e5, 1, 0); let say = ''; f.setAuto('land'); for (let i = 0; i < 300 && f.auto; i++) { f.advance(1 / 30); for (const e of f.events) if (e.type === 'say') say += e.text; f.events.length = 0; } A(/No engine/.test(say), 'says why it cannot come down'); }
   console.log('landing pad ok');
 }
+if (what === 'swift') {       // the fast drive is fast to every outer world, whatever day you leave: no waiting years for one last little burn
+  const R = require('../js/route.js'), most = { jupiter: 800, saturn: 900, uranus: 1700, neptune: 2300 };
+  for (const w of (process.argv[3] || 'uranus').split(',')) for (const d0 of [0, 150]) {
+    const f = new Flight([{ id: 'prow' }, { id: 'deck' }, { id: 'hush' }, { id: 'millX' }, { id: 'jarX' }, { id: 'jarX', side: { legs: 4 } }, { id: 'shear' }], null, d0 * 86400); f.crew = ['a']; f.place(S.HOME, false); R.set(f, B.findIndex(b => b.id === w)); f.fly = 1; let k, n = 0;
+    while (!f.dead && n++ < 2e6) { if (n % 9 === 0 && (k = R.tick(f)) && ['there', 'home', 'lost'].includes(k)) break; if (f.fly && !f.auto && f.node) f.setAuto('node'); f.advance(1 / 60); } const days = f.t / 86400 - d0; console.log('  ', w, 'from day', d0 + ':', k, Math.round(days), 'days'); A(k === 'there' && f.b.id === w && !f.dead, w); A(days < most[w], w + ' took ' + days);
+  } console.log('swift ok');
+}
 if (what === 'line') {        // the Starline: a timetable that feeds bases, swaps people and puts up satellites, and never loses or doubles any of them
   const F = require('../js/firm.js'), L = require('../js/line.js'), C = require('../js/career.js'), day = 86400, D = [{ id: 'prow' }, { id: 'deck' }, { id: 'holdX' }, { id: 'millX' }, { id: 'jarX' }, { id: 'jarX', side: { legs: 4 } }, { id: 'shear' }], cash = c => c.book.reduce((a, q) => a + q.n, 0);
   for (const [d, w, land, say] of [[[{ id: 'deck' }, { id: 'jarX' }, { id: 'shear' }], 'moon', false, 'steer'], [D.map(q => ({ id: q.id })), 'moon', true, 'legs'], [[{ id: 'pod' }, { id: 'tankS' }, { id: 'finch' }], 'moon', false, 'fuel|heavy'], [D, 'jupiter', true, 'no ground'], [D, 'proxb', true, 'around the Sun'], [[], 'moon', true, 'Pick a ship']]) { const q = L.look(d, w, land); A(!q.ok && new RegExp(say).test(q.why), w + ': ' + JSON.stringify(q)); }
