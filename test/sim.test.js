@@ -517,3 +517,8 @@ if (what === 'liner') {                // starliners: a hundred passengers to th
 if (what === 'tree') {                 // every kind of research has its own place on the lab's wall
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/main.js'), 'utf8'), at = Function('return ' + src.match(/const TREE = (\{[^}]*\})/)[1])(); for (const t of require('../js/career.js').TECH) A(at[t.id], t.id + ' has no place'); A.equal(new Set(Object.values(at).map(String)).size, Object.keys(at).length); console.log('tree ok');
 }
+if (what === 'linercargo') {           // a full cargo deck to the Moon: everything comes out, and the ship still flies home
+  const id = n => B.findIndex(b => b.id === n), f = new Flight([{ id: 'prow' }, { id: 'deck' }, { id: 'holdX', t: { load: { crate: 40, cart: 2, sat: 4 } } }, { id: 'vat', side: { legs: 4 } }, { id: 'pelican' }]); f.crew = ['a']; f.ride(100); const m0 = f.mass; A.equal(f.freight.crate, 40);
+  f.setAuto('ascend'); run(f, f => !f.auto); A(!f.dead && f.orb.pe > f.b.floor); A(f.unload('sat')); A(f.place(id('moon'), true, 0.3)); const spots = []; for (let i = 0; i < 40; i++) { A(f.unload('crate'), 'crate ' + i); const e = f.events.filter(e => e.type === 'crate').at(-1); spots.push(e.u); f.events.length = 0; } A(!f.unload('crate')); A.equal(f.given.moon, 40); A(f.unload('cart')); A(f.mass < m0 - 30);
+  let close = 1e9; for (let i = 0; i < 40; i++) for (let j = 0; j < i; j++) close = Math.min(close, S.angle(spots[i], spots[j]) * f.b.R); A(close > 1.5, 'crates do not land on each other ' + close); f.setAuto('ascend'); run(f, f => !f.auto); A(!f.dead && f.orb.pe > f.b.floor, 'up again ' + f.dead); console.log('linercargo ok', close.toFixed(1));
+}
