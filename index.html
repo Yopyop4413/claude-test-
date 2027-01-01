@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Farpost (made by AI)</title>
+<meta name="description" content="A realistic rocket building and spaceflight game. This game was made by AI.">
+<meta name="claude:search" content="Farpost is an AI-made, realistic 3D rocket building and spaceflight simulator. Start at a coastal space center with eight buildings and a runway, drag parts together in the assembly yard or the hangar, tune fuel, thrust, paint and side boosters, plan trips stage by stage, plan burns on a 3D orbit map with drag handles, simulate a test flight, launch rockets from Earth, fly jet planes, reach orbits at any tilt, fly by an attitude ball and stage list, dock ships in orbit, walk on other worlds, drive rovers, mine fuel, set up relay satellites, train a crew, and run a career. Dark graphite cockpit panels over a bright launch pad. Space flight simulator, rocket builder, orbital mechanics game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="home">
+<canvas id="view" tabindex="0" aria-label="Rocket view"></canvas>
+<canvas id="map" hidden aria-label="Orbit map"></canvas>
+<div id="load"><h1>Farpost</h1><p>Sorting the mail…</p><p class="ai">This game was made by AI</p></div>
+
+<section id="title" class="only-title" aria-label="Main menu"><h1>Farpost</h1><p class="ai">This game was made by AI</p><nav></nav></section>
+
+<header id="bar"><strong>Farpost</strong><span id="purse"></span><span id="menu"></span></header>
+
+<nav id="home" class="only-home" aria-label="Space center"></nav>
+
+<section id="craft" class="only-yard card">
+  <input id="name" maxlength="24" aria-label="Ship name" placeholder="Name your ship" autocomplete="off" spellcheck="false">
+  <select id="preset" aria-label="My rockets"></select>
+  <button id="undo" title="Undo (⌘Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
+  <button id="go" class="main">Launch</button>
+</section>
+<aside id="parts" class="card only-yard" aria-label="Parts"><div id="tabs" role="tablist"></div><div id="bins"><input id="find" type="search" placeholder="Find a part" aria-label="Find a part" autocomplete="off" spellcheck="false"><div id="shelf"></div></div></aside>
+<aside id="ship" class="card only-yard" aria-label="Your rocket"><h2>Stack <small id="topst"></small></h2><ol id="stack"></ol><div id="sides"></div></aside>
+<section id="sum" class="card only-yard" aria-label="Report"></section>
+<aside id="tunnel" class="card only-yard" aria-label="Wind tunnel" hidden></aside>
+<div id="tip" class="card" hidden></div><img id="ghost" alt="" hidden>
+
+<section id="clock" class="only-fly card"><div><span id="met"></span><b id="warp">1×</b></div><div id="warps"></div></section>
+<section id="nums" class="only-fly card"></section>
+<section id="alt" class="only-fly card" aria-label="Autopilot panel">
+  <div class="win" data-k="spd"><small>SPD</small><button data-d="-1" aria-label="Less speed">−</button><b></b><button data-d="1" aria-label="More speed">+</button></div>
+  <div class="win" data-k="hdg"><small>HDG</small><button data-d="-1" aria-label="Heading left">−</button><b></b><button data-d="1" aria-label="Heading right">+</button></div>
+  <div class="win" data-k="alt"><small>ALT</small><button data-d="-1" aria-label="Lower height">−</button><b></b><button data-d="1" aria-label="Higher">+</button></div>
+  <div class="win" data-k="vs"><small>V/S</small><button data-d="-1" aria-label="Sink faster">−</button><b></b><button data-d="1" aria-label="Climb faster">+</button></div>
+  <div id="keys"><button id="ap1" title="Autopilot on or off">AP1</button><button id="fd" title="Flight director: steer until the green cross is in the middle">FD</button><button id="athr" title="Autothrust holds the speed you dialled in">A/THR</button><button id="appr" title="Fly back and land on the runway">APPR</button></div>
+</section>
+<section id="res" class="only-fly card"></section>
+<section id="acts" class="only-fly"></section>
+<section id="stages" class="only-fly"><div id="list" class="card"></div><button id="fire" class="main" data-a="stage"></button></section>
+<section id="dial" class="only-fly card">
+  <div id="modes"></div>
+  <label id="thr"><input id="throttle" type="range" min="0" max="100" value="100" aria-label="Throttle"><i id="thrg" hidden title="Recommended throttle"></i><span id="thrv">100%</span></label>
+  <div id="pfd"><canvas id="gauge" width="640" height="620" aria-label="Flight display"></canvas><button id="spd" title="Switch between ground, orbit and target speed"></button><button id="altk" title="Switch between height above sea level and above ground"></button></div>
+  <div id="du"><canvas id="sys" width="620" height="586" aria-label="Engine, navigation and docking display"></canvas><div><button data-du="ewd">Engine</button><button data-du="nd">Nav</button><button data-du="dk">Dock</button></div></div>
+  <div id="gee"><div><i></i></div><span id="geev"></span></div>
+</section>
+<section id="burn" class="only-fly card" hidden></section>
+<section id="port" class="only-fly card" hidden><canvas id="portv" width="620" height="586" aria-label="Docking display"></canvas></section>
+<section id="crew" class="only-fly card" hidden><img alt="Your courier"><button data-a="out">Go outside</button></section>
+<div id="touch" class="only-fly"><div><button data-hold="a" aria-label="Nose left">←</button><button data-hold="d" aria-label="Nose right">→</button></div><div><button data-hold="s" aria-label="Nose up">↑</button><button data-hold="w" aria-label="Nose down">↓</button></div></div>
+<div id="tminus" class="only-fly" aria-hidden="true" hidden><b></b><small></small></div>
+<section id="outside" class="only-fly card" hidden></section>
+<section id="coach" class="card" aria-live="polite" hidden></section>
+<div id="pop" class="card" role="menu" hidden></div>
+<section id="shoot" class="card" hidden></section><div id="tone" aria-hidden="true"></div><div id="mark" hidden></div><div id="ring" hidden></div>
+<div id="toast" role="status"></div>
+<dialog id="dlg" class="card"></dialog>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/boost.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/route.js"></script>
+<script src="js/career.js"></script>
+<script src="js/free.js"></script>
+<script src="js/firm.js"></script>
+<script src="js/line.js"></script>
+<script src="js/letters.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/crew.js"></script>
+<script src="js/flag.js"></script>
+<script src="js/ship.js"></script>
+<script src="js/base.js"></script>
+<script src="js/view.js"></script>
+<script src="js/tunnel.js"></script>
+<script src="js/cockpit.js"></script>
+<script src="js/stars.js"></script>
+<script src="js/map.js"></script>
+<script src="js/music.js"></script>
+<script src="js/pad.js"></script>
+<script src="js/log.js"></script>
+<script src="js/school.js"></script>
+<script src="js/title.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
