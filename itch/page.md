@@ -81,4 +81,4 @@ Farpost is still being worked on. Found a bug? Use the "Report a bug" button in 
 ## Pictures to upload
 
 - Cover image: `cover.png`
-- Screenshots: `shot-1.png` to `shot-5.png`
+- Screenshots: `shot-1.png` to `shot-6.png`, in that order (building, booster landing, Moon walk, plane, star port, space center)
