@@ -40,7 +40,7 @@ function open(c, o, t) {                     // o: d, name, w, b, every, people,
   if (o.sat && q.bay < crate(o.sat).n) return { why: 'It needs a cargo hold to carry satellites.' }; if (p && !o.sat && !(o.people && q.people) && !(o.crates && q.bay)) return { why: 'It has no room for passengers or crates. Add a Passenger deck or a cargo hold.' };
   const cost = F.price(c, q.price); if (c.money < cost) return { why: `It costs $${Math.round(cost)}M and you have $${Math.round(c.money)}M.` };
   const r = { id: 'l' + ++c.n, d: P.clean(o.d), ship: o.name, name: `${p ? p.name : C.the(body(w))} line`, w, b: p?.id || null, n: 1, every: o.every || 0, people: !!p && !!o.people, crates: !!p && !!o.crates, sat: o.sat || null, want: o.want || 1, cap: q.people, seats: q.seats, bay: q.bay, way: q.days, far: !!q.far, cost: q.flight, worth: q.worth, on: true, why: '', next: t, free: t, out: [], up: [], back: [], stay: 0, runs: 0, made: 0 };
-  F.pay(c, -cost, `Ship for the ${r.name}`); if (c.lineT === undefined) c.lineT = t; lines(c).push(r); return { r };
+  F.pay(c, -cost, `Ship for the ${r.name}`); if (c.lineT === undefined) c.lineT = t; lines(c).push(r); pads(c); return { r };
 }
 const grow = (c, r) => { const q = F.price(c, look(r.d, r.w, !!r.b).price || 0); if (!q || c.money < q || r.n >= 6) return false; r.n++; F.pay(c, -q, `Ship for the ${r.name}`); return true; };
 function shut(c, r) { if (r.out.length) return 0; const v = +(r.worth * (1 - 0.1 * F.has(c, 'shop')) * r.n).toFixed(1); c.lines = lines(c).filter(q => q !== r); F.pay(c, v, `Sold the ships of the ${r.name}`); return v; }
@@ -50,10 +50,20 @@ function next(r) {
   let best = null; for (const f of r.out) { const t = f.t + (f.k === 0 ? way(r) : f.k === 1 ? way(r) + (r.b ? STAY : DAY) : 2 * way(r) + (r.b ? STAY : DAY)); if (!best || t < best.t) best = { t, f, k: f.k + 1 }; }
   if (r.on && r.out.length < r.n) { const t = Math.max(r.next, r.free); if (!best || t < best.t) best = { t, k: 0 }; } return best;
 }
+// Every line has a pad of its own: the same number at the space center and at its base. The striped pad at a base is the player's.
+const SPOTS = Array.from({ length: MOST }, (_, i) => [130 + (i % 4) * 85, i < 4 ? -330 : -420]), ROOM = 45, metres = (a, u, w) => S.angle(a, u) * body(w).R;
+function pads(c) {
+  for (const r of lines(c)) {
+    if (!r.slot) r.slot = SPOTS.findIndex((_, i) => !lines(c).some(q => q.slot === i + 1)) + 1; const p = post(c, r); if (r.pad || !p) continue;
+    const b = body(r.w), E = S.east(p.u), N = S.cross3(E, p.u), at = (o, x, z) => S.unit(S.add(S.add(o, E, x / b.R), N, z / b.R)), taken = [p.pad, ...lines(c).filter(q => q.b === r.b && q.pad).map(q => q.pad)]; let best = null;
+    for (let i = 0; i < 90; i++) { const a = i * 2.4, d = 95 + i * 1.5, o = at(p.u, Math.cos(a) * d, Math.sin(a) * d); if (taken.some(q => metres(q, o, r.w) < ROOM)) continue; const h = [[0, 0], [11, 0], [-11, 0], [0, 11], [0, -11]].map(([x, z]) => S.rawHeight(b, ...at(o, x, z))), k = Math.max(...h) - Math.min(...h) + (b.sea && Math.min(...h) < 2 ? 1e3 : 0); if (!best || k < best.k - 0.05) best = { k, o }; }
+    r.pad = best.o;
+  }
+}
 // Bring every line up to time t. have(kind, world) says how many of those satellites still work there.
 // frozen: you are crossing to another star yourself. Lines around the Sun wait for you, ships between the stars fly on.
 function run(c, t, have = () => 0, frozen = false) {
-  const out = [], all = lines(c); if (!all.length) { c.lineT = t; return out; } const from = c.lineT ?? t; if (t < from) return out;
+  pads(c); const out = [], all = lines(c); if (!all.length) { c.lineT = t; return out; } const from = c.lineT ?? t; if (t < from) return out;
   const hold = frozen ? t - from : t - from - 730 * DAY; if (hold > 0) { for (const r of all) if (!r.far) { r.next += hold; r.free += hold; for (const f of r.out) f.t += hold; } }        // nobody runs a timetable for centuries: after a very long time away they pick it up again
   const sent = {}; for (let i = 0; i < 2e4; i++) {
     let e = null; for (const r of all) { const q = next(r); if (q && q.t <= t && (!e || q.t < e.t)) e = { ...q, r }; } if (!e) break; const { r, f } = e, p = post(c, r), at = Math.max(e.t, 0), home = F.price(c, r.cost);
@@ -80,6 +90,6 @@ function run(c, t, have = () => 0, frozen = false) {
   c.lineT = t; return out;
 }
 const soon = c => lines(c).map(next).filter(Boolean).reduce((a, q) => Math.min(a, q.t), Infinity), there = c => lines(c).filter(r => r.b && r.out.some(f => f.k === 1));
-const api = { DAY, EVERY, MOST, ROOMS, days, places, look, lines, open, grow, shut, travel, far, oftens, next, run, soon, there, gap, round, rooms, riders, post };
+const api = { DAY, EVERY, MOST, ROOMS, days, places, look, lines, open, grow, shut, pads, SPOTS, travel, far, oftens, next, run, soon, there, gap, round, rooms, riders, post };
 if (typeof module !== 'undefined') module.exports = api; root.Line = api;
 })(typeof window !== 'undefined' ? window : globalThis);

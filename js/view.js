@@ -332,7 +332,7 @@ class View {
       for (let j = j0 - 17; j <= j0 + 17; j++) { const cl = Math.cos(j * c / R); if (cl < 0.05) continue; const W = Math.round(Sim.TAU * R * cl / c), s0 = Math.round(lon / Sim.TAU * W); for (let i = -20; i <= 20 && k < this.pn; i++) {
         const u = ((s0 + i) % W + W) % W, h = Sim.hash(u, j, 1, b.seed); if (h > 0.62) continue;
         const a = (s0 + i + Sim.hash(u, j, 2, 1) - 0.5) / W * Sim.TAU, l = (j + Sim.hash(u, j, 3, 1) - 0.5) * c / R, x = Math.cos(l) * Math.cos(a), y = Math.cos(l) * Math.sin(a), w = Math.sin(l);
-        if (b.i === HOME) { const [X, Z] = Sim.siteOf([x, y, w]); if (Math.hypot(X, Z) < 130 || Math.hypot(X - Sim.LANDING.x, Z - Sim.LANDING.z) < 115 || Math.hypot(X - 130, Z + 75) < 40 || Math.hypot((X + 265) / 235, (Z + 70) / 285) < 1 || X > RUNWAY.x0 - 250 && X < RUNWAY.x1 + 250 && Math.abs(Z - RUNWAY.z) < 85) continue; } if (f.landed && len(add([x, y, w], up0, -1)) * R < 9) continue;
+        if (b.i === HOME) { const [X, Z] = Sim.siteOf([x, y, w]); if (Math.hypot(X, Z) < 130 || Math.hypot(X - Sim.LANDING.x, Z - Sim.LANDING.z) < 115 || Math.hypot(X - 130, Z + 75) < 40 || this.port0 && Math.abs(X - 255) < 240 && Math.abs(Z + 370) < 105 || Math.hypot((X + 265) / 235, (Z + 70) / 285) < 1 || X > RUNWAY.x0 - 250 && X < RUNWAY.x1 + 250 && Math.abs(Z - RUNWAY.z) < 85) continue; } if (f.landed && len(add([x, y, w], up0, -1)) * R < 9) continue;
         const e = rawHeight(b, x, y, w); if (b.sea && e < 3) continue;
         const g = Sim.hash(u, j, 4, 1), sz = b.sea ? 0.8 + 2.2 * g * g : 0.3 + 2.6 * g ** 4; up.set(x, y, w); q.setFromUnitVectors(Y, up);
         m.compose(new V3(x * (R + e) - this.po[0], y * (R + e) - this.po[1], w * (R + e) - this.po[2]).addScaledVector(up, b.sea ? sz * 0.7 : 0), q, new V3(sz, sz * (b.sea ? 1.05 + 0.5 * h : 0.6), sz)); A.setMatrixAt(k, m);
@@ -341,6 +341,11 @@ class View {
       A.count = k; A.instanceMatrix.needsUpdate = true; A.instanceColor.needsUpdate = true;
     }
     A.position.set(this.po[0] - f.x, this.po[1] - f.y, this.po[2] - f.z);
+  }
+  // the Starline at the space center: [{ n, x, z, d }], with d the design standing there, or null while it is away
+  setLines(l) {
+    const door = () => { if (!this.port0) return; this.spots.port = [Base.PORT.x, 30, Base.PORT.z]; this.base.doors.port = this.port0.children[0].userData.hall; }, key = JSON.stringify(l); if (key === this.lkey) return door(); this.lkey = key; if (this.port0) { this.pad.remove(this.port0); this.port0.traverse(m => m.isMesh && m.geometry.dispose()); } if (!l.length) { this.port0 = null; this.lamp(null); delete this.base.doors.port; return; }
+    const g = this.port0 = new T.Group(); g.add(Base.terminal(Line.SPOTS)); for (const q of l) if (q.d) { const s = Sim.assemble(q.d), m = shipMesh(s); m.position.set(q.x, -0.14 - bottomOf(s), q.z); g.add(m); } this.pad.add(g); door();
   }
   // other ships close by, planted flags, and the on-screen place of the target
   neighbours(f, rot, o) {
@@ -359,8 +364,8 @@ class View {
   bases(f, o) {                         // they turn with the ground, and so does everything here: f is the ship as local() gives it
     const b = f.b, list = !o.yard && this.posts && f.alt < 6e4 ? this.posts.filter(p => p.body === f.body) : [], seen = new Set(); this.huts ||= new Map();
     for (const p of list) {
-      const D = add(mul(p.u, b.R + height(b, ...p.u)), f.pos, -1), d = len(D); if (d > 4e4) continue; seen.add(p.id); let m = this.huts.get(p.id); if (m && m.userData.l !== p.l) { this.raze(p.id); m = null; }
-      if (!m) { const E = east(p.u), N = cross3(E, p.u), h0 = height(b, ...p.u), at = (x, z) => unit(add(add(p.u, E, x / b.R), N, z / b.R)), k = add(p.pad, p.u, -1); m = Base.post(p.l, (x, z) => height(b, ...at(x, z)) - h0, [dot(k, E) * b.R, dot(k, N) * b.R]); m.userData.l = p.l; this.scene.add(m); this.huts.set(p.id, m); }
+      const D = add(mul(p.u, b.R + height(b, ...p.u)), f.pos, -1), d = len(D); if (d > 4e4) continue; seen.add(p.id); let m = this.huts.get(p.id); const pk = p.l + ':' + (p.more || []).map(q => q.n); if (m && m.userData.l !== pk) { this.raze(p.id); m = null; }
+      if (!m) { const E = east(p.u), N = cross3(E, p.u), h0 = height(b, ...p.u), at = (x, z) => unit(add(add(p.u, E, x / b.R), N, z / b.R)), spot = u => { const k = add(u, p.u, -1); return [dot(k, E) * b.R, dot(k, N) * b.R]; }; m = Base.post(p.l, (x, z) => height(b, ...at(x, z)) - h0, spot(p.pad), (p.more || []).map(q => ({ n: q.n, at: spot(q.u) }))); m.userData.l = pk; this.scene.add(m); this.huts.set(p.id, m); }
       m.position.set(...D); const U = p.u, E = east(U); m.quaternion.setFromRotationMatrix(M4.makeBasis(vec(E), vec(U), vec(cross3(E, U)))); const r = m.userData.ray; r.scale.x = r.scale.z = Math.max(1, d / 260); r.scale.y = Math.max(1, d / 1500); r.visible = d > 60;
     }
     for (const id of [...this.huts.keys()]) if (!seen.has(id)) this.raze(id);
