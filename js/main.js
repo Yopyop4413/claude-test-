@@ -515,8 +515,8 @@ function houses() {
   }
 }
 const grown = n => n < 30 ? 1 : n < 100 ? 2 : n < 200 ? 3 : 4, allHomes = () => Object.keys(homes).flatMap(k => homes[k].map(q => ({ ...q, body: +k })));
-// crates left by a base or a town are carried in once you have gone
-function tidy() { const l = [...bases().map(p => ({ u: p.u, body: Career.idx(p.w) })), ...allHomes()], n = flags.length; flags = flags.filter(q => !(q.crate && q.u && l.some(p => p.body === q.body && apart(p.u, q.u, q.body) < 5e3))); if (flags.length < n) store.set('flags', flags); }
+// crates left by a base or a town are carried in: one by one while you watch, or all at once when you have gone
+function tidy(slow) { const l = [...bases().map(p => ({ u: p.u, body: Career.idx(p.w) })), ...allHomes()], n = flags.length; let one = false; flags = flags.filter(q => !(q.crate && q.u && l.some(p => p.body === q.body && apart(p.u, q.u, q.body) < 5e3) && (!slow || !one && (q.n = (q.n || 0) + 1) > 14 && (one = true)))); if (flags.length < n) { store.set('flags', flags); if (slow) planted(); } }
 function camp() {                      // tell the view, the map and the autopilot where they are
   const l = bases().map(p => ({ id: p.id, name: p.name, body: Career.idx(p.w), u: p.u, pad: p.pad, l: Firm.level(p) })); houses(); const own = allHomes(); for (const q of own) { const p = l.find(p => p.body === q.body && apart(p.u, q.u, q.body) < 3e3); if (p) p.l = Math.max(p.l, grown(q.n)); else l.push({ id: q.id, name: `${BODIES[q.body].name} town`, body: q.body, u: q.u, pad: q.pad, l: grown(q.n) }); } view.posts = map.posts = l; if (yard) return;
   const g = Firm.goal(firm(), flight.b.id); const near = own.filter(q => q.body === flight.body).sort((a, b) => b.n - a.n)[0]; flight.mark = g ? { body: flight.body, u: g.pad, name: g.name } : near ? { body: flight.body, u: near.pad, name: `${flight.b.name} town` } : levelGround(); Firm.feed(firm() || { posts: [] }, flight.t); let said = false;
@@ -682,7 +682,7 @@ function jobs() {
     const f = flight; for (const q of Free.check(fp, f)) { keepFree(); if (q.m > q.was) { snd.ding(); voice.say(`${Free.MEDAL[q.m]} medal`); toast(`${pips3(q.m)}<span><b>${q.q.name}: ${Free.MEDAL[q.m].toLowerCase()}</b>${q.q.u(q.v)}</span>`, 'goal', 6500); } }
     for (const j of Free.deliver(fp, f, !!walker && !walker.float)) { keepFree(); snd.ding(); voice.say('Delivery done'); toast(`<b>Delivery done</b><br>${j.text}`, '', 6500); }
   }
-  camp(); if (firm() && !yard) for (const r of Firm.check(firm(), flight, !!walker && !walker.float, fleet)) {
+  camp(); if (!yard && flight.landed && !bulk) tidy(true); if (firm() && !yard) for (const r of Firm.check(firm(), flight, !!walker && !walker.float, fleet)) {
     keepFree(); snd.ding(); voice.say(r.bonus ? 'Project complete' : 'Contract complete'); toast(`<b>${r.bonus ? `${Firm.plan(r.j.prog).name} is finished: ` : 'Contract done: '}${money(r.got + r.rent + r.bonus)}</b><br>${r.j.text}${r.next ? `<br>Next: ${r.next.text}` : ''}`, '', 7500); if (r.grew) toast(`<b>${esc(firm().name)} is now a ${r.grew.toLowerCase()}</b>`, '', 7500);
   }
   if (!career || yard) return; for (const j of Career.check(career, flight, !!walker && !walker.float)) { snd.ding(); voice.say('Job complete'); const x = Career.extras(fleet, flight.t); career.points = +(career.points + x.points).toFixed(1); career.money += x.money; toast(`<b>Job done: ${money(j.got)}</b><br>${j.text}${x.points || x.money ? `<br>Your satellites add ${[x.money && money(x.money), x.points && `${x.points} research points`].filter(Boolean).join(' and ')}` : ''}`, '', 6500); keep(); } }
