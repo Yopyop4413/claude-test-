@@ -190,14 +190,11 @@ dialog:has(.tree){max-width:min(900px,96vw);width:900px}
 .lid :is(#bar,#craft,#parts,#ship,#clock,#nums,#alt,#res,#coach,#toast,#port,#purse){margin-top:36px}.lid{--lid:36px}.lid #bar #purse{margin-top:0}
 @media(min-width:1101px) and (max-width:1640px){.fly:has(#athr:not([hidden])) #alt{top:56px}.fly:has(#athr:not([hidden])) #coach{top:112px}}   /* planes have a wider panel, which needs its own row */
 a.btn{display:inline-block;background:var(--red);color:#fff;text-decoration:none;font-weight:700;border-radius:var(--r1);padding:10px 16px}a.btn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-/* Everyone who plays should know: this game was made by AI. One mark, a white AI tile with the words beside it, on every screen. */
-#load .ai,#title .ai,dialog.card::after,.home #bar::before,.yard #ship::after,.fly #clock::after{font:600 14px/18px var(--f);color:var(--ink);background:var(--ai) left center/26px 18px no-repeat;padding:0 0 0 36px;margin:0;white-space:nowrap}
+/* Everyone who plays should know: this game was made by AI. One mark, a white AI tile with the words beside it, on the loading screen, the main menu and the pause menu. */
+#load .ai,#title .ai,dialog.card:has(.paused)::after{font:600 14px/18px var(--f);color:var(--ink);background:var(--ai) left center/26px 18px no-repeat;padding:0 0 0 36px;margin:0;white-space:nowrap}
 #title .ai{font-size:16px;line-height:24px;background-size:35px 24px;padding-left:47px}#load .ai{justify-self:center;margin-top:18px;color:#fff}
-dialog.card::after{content:"This game was made by AI";display:block;margin-top:18px;color:var(--soft)}
-.home #bar::before{content:"This game was made by AI";margin-left:auto;order:1}.home #menu{margin-left:0;order:2}
-.yard #ship::after{content:"This game was made by AI";color:var(--soft);flex:none;align-self:center;margin-top:auto;font-size:13px;padding-left:34px}
-.fly #clock{padding-bottom:32px}.fly #clock::after{content:"Made by AI";position:absolute;left:10px;bottom:9px;font-size:12px;line-height:15px;background-size:21px 15px;padding-left:29px;color:var(--soft)}
-@media(max-width:700px){.home #bar::before{content:"Made by AI";font-size:12px}.yard #ship::after{content:"Made by AI"}.fly #clock{padding-bottom:10px}.fly #clock::after{bottom:auto;left:auto;top:4px;right:8px;font-size:11px;line-height:12px;background-size:17px 12px;padding-left:22px}}
+dialog.card:has(.paused)::after{content:"This game was made by AI";display:block;margin-top:18px;color:var(--soft)}
+.home #menu{margin-left:auto;order:2}
 .wx{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:6px 0 14px}.wx div{background:rgba(255,255,255,.06);border-radius:var(--r1);padding:7px 9px;font-size:12px}.wx b{display:block;color:var(--soft);font-size:11.5px}
 
 @media(max-width:1100px){.map #res{display:none}.map #acts{top:66px;max-height:calc(50vh - 80px);overflow:auto}}
@@ -209,7 +206,7 @@ dialog.card::after{content:"This game was made by AI";display:block;margin-top:1
  #ship{right:0;top:0;bottom:0;width:204px;padding:52px 8px 6px;border-radius:0}#ship h2{font-size:16px}#sides{max-height:70%}.yard #bar{height:48px;padding-right:2px}.yard #menu{background:none}#menu button{width:38px;height:38px}
  #craft{left:220px;right:210px;top:5px;padding:4px}#craft select,#craft #redo{display:none}#sum{left:220px;right:210px;bottom:5px;margin:auto;width:fit-content;max-width:none;padding:6px 10px;gap:4px 14px}#sum .s,#sum .say{display:none}#sum .big{font-size:16px}.tools{flex-wrap:nowrap;overflow-x:auto}.tools button{flex:none}
  #title{justify-content:center;gap:10px;padding:14px 24px}#title h1{font-size:60px;padding-bottom:12px}#title h1::after{height:5px}#title nav button{font-size:16px;min-height:34px;padding-block:3px 5px}#title nav small{display:none}#title .ai{font-size:13px}
- .fly :is(#alt,#res,#nums),#fire kbd,#crew img{display:none}#menu{margin-top:0}.fly #bar{height:48px;padding-right:6px}.fly #clock{left:6px;top:6px;width:150px;padding:7px 9px 23px}#met{font-size:16px}.fly #clock::after{top:auto;right:auto;left:9px;bottom:5px;font-size:11px;line-height:12px;background-size:17px 12px;padding-left:22px}#warps{margin-top:0}
+ .fly :is(#alt,#res,#nums),#fire kbd,#crew img{display:none}#menu{margin-top:0}.fly #bar{height:48px;padding-right:6px}.fly #clock{left:6px;top:6px;width:150px;padding:7px 9px}#met{font-size:16px}#warps{margin-top:0}
  #stages{left:6px;bottom:6px;width:140px;gap:4px}#list{padding:3px;max-height:150px}#list .s:not(.on){display:none}#fire{min-height:44px;font-size:15px}
  #dial{grid-template-columns:64px 30px 205px 22px;gap:0 4px;padding:6px}#modes button{min-height:30px}#throttle{width:28px}#gee div{width:20px}#gee,#thr{font-size:11.5px}#gee{overflow:hidden}
  #acts{right:6px;top:52px;width:150px;max-height:calc(100vh - 150px);overflow:auto}#burn{right:6px;bottom:6px;width:226px;max-height:calc(100vh - 60px)}#crew{right:6px;bottom:58px}.map #dial,.map #touch,body:has(#burn:not([hidden])) #acts{display:none}
@@ -251,8 +248,8 @@ dialog.card{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0
 @media(max-width:700px){.card{padding:10px;border-radius:14px}#dial{padding:6px;border-radius:16px 16px 0 0}#home button>.i{padding:7px 2px 7px 9px;border-radius:0}#acts .pilot{padding:9px;border-radius:14px}#acts .pilot b{font-size:14px}}
 @media(max-height:500px) and (min-width:560px){.card{padding:8px;border-radius:14px}#dial{padding:6px;border-radius:14px 14px 0 0}#parts{padding:0}#ship{padding:52px 8px 6px}#tabs{padding:4px 0}#acts .pilot{padding:8px;border-radius:14px}}
 #burn .looks{flex-wrap:wrap;gap:4px}#burn .looks button{padding:0 9px;font-size:12px;min-height:28px;border-radius:99px;flex:none}
-@media(max-width:700px){#burn .looks{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#burn .looks button{min-height:36px}.fly #clock{padding:22px 10px 8px}.fly #clock::after{left:10px;right:auto;top:7px}}
-@media(max-width:480px){#menu button{width:34px;height:34px}.home #menu button{width:32px}#bar{gap:6px}.home #bar::before{font-size:12px;background-size:20px 14px;padding-left:25px}.fly #menu{width:144px;border-radius:20px;margin-top:22px}#list .s{font-size:12px}#list .s svg{display:none}}
+@media(max-width:700px){#burn .looks{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#burn .looks button{min-height:36px}}
+@media(max-width:480px){#menu button{width:34px;height:34px}.home #menu button{width:32px}#bar{gap:6px}.fly #menu{width:144px;border-radius:20px;margin-top:22px}#list .s{font-size:12px}#list .s svg{display:none}}
 @media(prefers-reduced-transparency:reduce){:root{--glass:#1c1e22;--blur:none}}
 :root.plain{--glass:rgba(24,26,30,.9);--blur:none}.plain dialog::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.6)}
 #burn .big{white-space:nowrap}@media(min-width:1101px) and (max-width:1320px){#burn{width:232px}}
